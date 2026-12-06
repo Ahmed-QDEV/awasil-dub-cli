@@ -1,0 +1,10 @@
+{
+  "id": "sunset",
+  "name": { "ar": "غروب", "en": "Sunset" },
+  "text": "#FFF4E5",
+  "active": "#FF6B35",
+  "outline": "#2B0F00",
+  "outlineWidth": 4,
+  "shadow": 2,
+  "pillText": "#FFFFFF"
+}

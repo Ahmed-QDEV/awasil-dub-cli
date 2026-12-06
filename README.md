@@ -1,0 +1,130 @@
+# Awasil Dub CLI — v1.0.0
+
+Replaces the **English speech** of a video (or audio file) with **Urdu speech**. Everything else in the original audio — Arabic recitation, the Salam greeting, pauses, music, any other sound —
+stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
+
+يستبدل الكلام الإنجليزي في الفيديو (أو الملف الصوتي) بصوت أردي، ويُبقي كل ما سواه (العربي، السلام عليكم، السكتات، أي صوت آخر) كما هو تماماً وفي مكانه.
+
+## Quick start
+```bash
+pip install -U whisper-ctranslate2      # transcription engine
+# FFmpeg must also be installed:  ffmpeg -version
+npm install
+npm start
+```
+Node 18+. The only npm packages are `chalk` and `inquirer`. Tested here on Linux; the owner's machine is Windows/PowerShell — see "Limits" below.
+
+## The steps (main menu)
+| # | Step | You do | Tool does |
+|---|------|--------|-----------|
+| 1 | Transcribe | pick a **video or an audio file**; answer ONE question: clean wind/noise from the copy used for finding the words? | silence level fitted to the recording → cut at pauses → language per chunk → transcribe each in its own language → split mixed English/Arabic lines and the Salam greeting (both halves) → `review.txt` |
+| 2 | Review | edit `review.txt` (EN = replaced, AR/UR = kept) | offers to split older mixed lines, lists sound that no line covers, validates — then **builds the translation request by itself** (numbered English lines + Arabic as context, **short lines marked `SHORT`**) and creates `translation_ur.txt` holding `past here`; optional automatic translation with checking and retry |
+| 3 | Urdu audio + assembly | paste the AI's reply into `translation_ur.txt`, then make the Urdu voice; **answer every question ONCE, at the start** | voice copy (optional) → loudness → fit → `dub_fit.mp3` → video/audio result → optional shutdown |
+| 4 | **Video editing** | pick the finished dub (or any video) | **Lip-sync** (first entry of the menu) and **Awasil Captions**: transcribe → translate / review → caption look → export |
+
+Menu numbering history: before v0.9.0 "build the translation request" was its own step 3; until v0.14.0 menu 4 was lip-sync itself; since v0.15.0 it is *Video editing* and lip-sync is an option inside it (again the first entry of its menu since v1.0.0).
+
+Step 1 starts with the one cleaning question (default **No**; the last answer becomes the next default) and shows a **time-left estimate** (`pass 2/3 · 41% · ≈ 12 min left`) with a loading animation. The Whisper models are **large-v3** (default) and **medium** — nothing smaller is offered (a saved smaller choice is moved to medium once). The first use of a model downloads it.
+**The clock:** every step prints the machine's time when it starts, and every operation that takes more than a minute prints `<what> ended at HH:MM:SS (took …)`.
+
+## The job folder
+Everything lives in `Jobs/<date>_<name>/`; each step can be run on a different day.
+```
+review.txt  translation_request*.txt  translation_ur.txt   ← you read / edit / paste
+tts/                                                         ← you work in it (Urdu audio files; tts/_vc = the copied voice, to compare)
+output/                                                      ← what you take away
+operations/                                                  ← the tool's own files — do not open (job.json, work/, lipsync/ …)
+```
+`lipsync/` is inside `operations/`; `tts/` stays outside because you put audio files there and listen to `tts/_vc`. Folders made by an older version are tidied automatically (files are moved, never deleted).
+**You may rename the job folder by hand** — the folder name IS the job's name: the tool follows it, corrects `job.json` and shows the new name everywhere. Each job in the lists shows what was done to it, e.g. `Dubbed · voice copied (MeanVC2) · National Geographic style · lip-sync`. Data contracts: [SCHEMA.md](SCHEMA.md).
+
+## STEP 3 in detail — one stop, then the tool works alone
+After the Urdu text and audio exist, the tool asks **everything at once** and then needs nobody:
+1. make the Urdu sound like the speaker? (engine · whose voice · convert everything without stopping, or stop after ONE sentence so you can listen first)
+2. the result: **video** or **audio only** (asked only when the source has a picture)
+3. may the picture be slowed down where the Urdu still does not fit? (video result only)
+4. dubbing style: **Standard** or **National Geographic**
+5. a short **PREVIEW** first (about 30 s, `output/preview.mp3`, and `preview.mp4` for a video result)? "Yes" makes the tool stop **once** after it and ask whether to go on; the voice copies already made are reused by the whole run, nothing is done twice
+
+With an API route, the key, the voice/region, the price and "Go?" are checked inside this same stop. **There is no shutdown option:** the computer must simply stay ON and awake (no sleep or automatic shutdown in the system's power settings) until the step says it is finished.
+
+**Resume:** stop the run (or answer "no" after the preview) and run step 3 again: everything already made is reused — the Urdu audio in `tts/`, the copied voices in `tts/_vc` — and the audio-source question is not asked again (covered by a smoke test).
+
+The audio-source menu (before the stop) is: **Run the free LOCAL model for me** first (the "pip install …" phrase is shown only while it is not installed — the tool checks) · generate with an API (ElevenLabs / Fish Audio / Azure, the three models) · big blocks · one file per piece · check again.
+
+### How the audio is built
+The video's own audio is the timeline. Only the English stretches are muted and filled with Urdu; every other sample is copied unchanged. The Urdu is made as loud as the Arabic that stays (EBU R128); **after a voice copy every sentence is measured again** and brought to that level automatically.
+Fitting an Urdu sentence into the room of its English one is **balanced**: three levers — **speed-up** (cap ×1.5, pitch kept), **slowed picture** (never below ×0.85; video result and your consent only) and **borrowed silence** (up to half of it) — are never pushed to their limit one after another, because over-using one is audible or visible. Every sentence gets the *gentlest tier* that makes it fit; a tier allows each lever only a share of its range:
+| Tier | speed-up | picture | silence borrowed |
+|---|---|---|---|
+| gentle (50 %) | ≤ ×1.25 | ≥ ×0.925 | ≤ 25 % of it |
+| moderate (70 %) | ≤ ×1.35 | ≥ ×0.895 | ≤ 35 % of it |
+| firm (85 %) | ≤ ×1.43 | ≥ ×0.873 | ≤ 43 % of it |
+| full limits | ≤ ×1.5 | ≥ ×0.85 | ≤ 50 % of it |
+
+A sentence that would still be cut goes to the next tier (and the sentence just before it may help). Inside a tier the order is: speed-up → slowed picture → silence → only then the ending is **cut** (and reported). The report says how many sentences needed which tier.
+
+**The dub is never longer than the original** (audio-only results included: a clip that would run past the end is faded out there). The kept speech is never moved or covered.
+**Short lines:** a line spoken in under ~1.5 s cannot hold a whole Urdu sentence (it would need ×4–5). The AI request marks such lines `(SHORT 0.4 s)` and the AI may merge them with a neighbour (`[L003] <whole sentence>` then `[L004] =`); the tool checks the merge (neighbours only, one of them short, silence ≤ 1 s) and the timeline gets one event over the whole group.
+**Natural pauses:** 0.3 s between Urdu sentences · 0.45 s before the Arabic recitation (floor 0.15 s) · 0.3 s after it (Settings → Pauses). The timing report counts the stretches that ended closer than asked.
+**National Geographic style:** the original stays **faintly** under the Urdu (12 LU quieter, not muted) and the whole mix is brought to broadcast loudness **−24 LUFS, true peak ≤ −2 dBTP**. **Honest note:** National Geographic's own dubbing document is not public — I did not find it. The numbers are the public broadcast values plus research on voice-over; they are editable (Settings → Dubbing style and fitting). If your channel gives you its delivery spec, put its numbers there.
+**Files in `output/`:** `dub_fit.mp3` · `dub_fit.mp4` (video result) · `timing_report.txt` · `dub_fit_lipsync.mp4` (step 4). There is **no `test_dub.mp3` any more** (it was a second full render that could overlap the Arabic and nobody listens to it in an unattended run); one left by an older version is removed when step 3 finishes successfully.
+
+## STEP 4 — Video editing
+Opened from main menu → 4, in four parts plus **Lip-sync as the first entry of its menu** (it makes a new video, `dub_fit_lipsync.mp4`, from the dub picked in the job list — **lip-sync first, captions last**). The screens are the same as in steps 1–3, in **English only**.
+| Part | What happens |
+|---|---|
+| 1 · Video & transcription | pick one of the videos steps 1–3 made (or any file) and the spoken language. Whisper times every word; a transcript is cached per video + language + model |
+| 2 · Translation & review | translate with an AI (Claude · DeepSeek · local Ollama — **the same keys as step 2**), or import an SRT; edit by number, in a file, find & replace, mark Quran verses |
+| 3 · Caption look | *style* (full sentence · highlight · pop · circle · capsule) + *frame* (original / vertical) + a **font entry**; a preview image |
+| 4 · Export | the full video with captions, **short clips** chosen by the AI, an optional SRT |
+* **Captions for a video this tool dubbed use the tool's OWN Urdu text and the timing it really used** (`plan_fit.json`) — no second transcription (you may say no to transcribe it again, which also hears the kept Arabic). At the end of every export and of every lip-sync operation a **simple report** is printed (what was made, size, time, the recommended computer). The lip-synced video is `output/dub_fit_lipsync.mp4`, listed in the report.
+* **All look settings live in the font entry.** The default entries (system font, *Amiri Bold + Amiri Quran*, every file in `fonts/`) are **locked**; to customise, add a new font under a new name. Themes (`themes/*.json`) are only *starting colours*.
+* Amiri fonts ship in `fonts/` with their licences (SIL OFL 1.1 — keep the two `OFL-*.txt` files). **Safe area:** no caption ink inside 20 % of the left, right and bottom edges.
+* Results go to **`Captions/`**; internals in **`Captions/operations/`**. The AI keys are in the shared key file (`~/.awasil-cli-settings.json`), not in `settings.json`.
+* Urdu transcription is the weakest spot (Whisper large-v2 ≈ 22.6 % word error on clean speech): read part 2 carefully, or import an SRT.
+
+## Which languages
+Settings has two source-language options. **Language to translate and dub** (default English) and **Language to ignore** (default Arabic — kept exactly as recorded; **off** = dub the whole recording). The target is always Urdu. The dubbing list has the **18 languages** Whisper transcribes at **≤ 10 % error** on clean read speech. **Every language is shown with its transcription success rate** (100 − WER; CER for Japanese/Chinese/Thai), e.g. `Spanish — 97.0% transcribed correctly — excellent`.
+**The principle for the ignored language is the script:** a language whose letters are easy to tell apart from the dubbed language's letters can be ignored even above 10 % error (Arabic, Chinese, Korean, Hindi, Hebrew, Greek, Thai, Tamil, Bulgarian, Macedonian …), because it is never translated and the letters themselves tell the two apart — which makes the automatic hiding (`…` in `review.txt`) and the automatic split of lines that mix the two easy and reliable. A language written in the **same** letters as the dubbed one (English + French) can only be ignored if it is itself ≤ 10 %, and mixed lines are then not split automatically (you split them by hand in step 2). Urdu, the target, can never be the ignored language. The split works for any two scripts (Latin, Arabic, Cyrillic, Han, Hangul, Devanagari, Greek, Hebrew, Thai …); Chinese/Japanese written without spaces are split less precisely.
+
+## Voice copy — two engines (optional, local)
+Step 3 asks once whether the Urdu should sound like the speaker. Two engines, both local and **neither bundled** (Settings → Voice-copy engine):
+| Engine | Size | Needs | Note |
+|---|---|---|---|
+| **Seed-VC** (default) | ≈ 5.6 GB (estimate) | its own Python environment (3.10–3.12), an NVIDIA card recommended | GPL-3.0 as listed by a mirror; repository archived; installs without `resemblyzer` (Windows build error) |
+| **MeanVC2** | ≈ 0.4 GB (estimate; the install question shows the servers' real sizes) | nothing else; runs on the processor through `audio.cpp` (Apache-2.0) | small and made to be fast. **Not tested here on real Urdu or on Windows** — listen to the trial sentence |
+
+Everything it copies goes to `tts/_vc/`; the originals in `tts/` are never touched. A saved voice (`voices/<name>/`, a 15–25 s recording on your computer only) can be reused. Use only voices you have the right to use. RVC is deliberately **not** offered (it needs per-voice training on a GPU — not suited to a tool that must work from one short sample on a machine without an NVIDIA card).
+**Settings → Downloads and disk space** lists everything the tool downloaded or installed with its size (measured when installed, estimated otherwise; totals in gray) and, for each installed item, a **yellow, copyable removal command**. The tool never deletes anything by itself.
+
+## Optional: automatic lip-sync (STEP 4 → Lip-sync, HeyGen · Sync Labs)
+Only the Urdu stretches are sent (never Arabic, never pauses). Key → models → price estimate → **a warning that faces and the dubbed audio leave your computer and your consent (default: No)** → **ONE clip first** → the rest → put back into the video. Nothing is sent twice if you stop and run again. ElevenLabs has no public route for lip-syncing an existing video (the tool prints the manual steps). HeyGen has no price endpoint — the number shown is a rough estimate. Keys: `HEYGEN_API_KEY` / `SYNC_API_KEY` or the shared key file. **Never paste a key into a chat; if you did, revoke it.** Not yet tried against the real services.
+
+## Optional automation (Settings → API)
+Off by default; the manual route always works. **Translation:** Claude, DeepSeek, Kimi, local Ollama. **Urdu voice:** ElevenLabs (Eleven v3), Fish Audio, Azure Speech (ur-PK) — sentence by sentence; **one voice for every sentence** (`tts/_voice.json` stops a later run with other settings from mixing voices). **OpenAI/ChatGPT is deliberately unsupported.** The text you send goes to the provider you choose; the tool shows the character count and offers one piece first.
+
+## Recommended computer (estimates)
+Also printed at the start of the tool, at the end of every report (step 3, step 4, `timing_report.txt`) and in Settings → *Recommended computer*. **All figures are estimates** — published CPU speeds of the speech-recognition model disagree (0.5×–2.5× the audio length). Without a graphics card:
+| Level | Processor | Memory | Free disk |
+|---|---|---|---|
+| minimum | 4 cores | 8 GB | 15 GB |
+| **recommended** | 8 cores | 16 GB | 30 GB |
+| comfortable | 12 cores | 32 GB | 60 GB + an NVIDIA card with 8 GB (makes transcription ≈ 10–15× and Seed-VC practical; **measured by the owner: Seed-VC on a CPU-only PC took about 12 hours for 10 minutes of speech**) |
+A 10-minute video on the recommended computer takes roughly: step 1 text 10–40 min (large-v3) · step 3 local Urdu voice 1–5 min · fitting + mixing + video 2–8 min. The computer must stay on and awake the whole run.
+
+## Limits (read these)
+* Everything was tested with a fake transcription engine, synthetic audio and real FFmpeg **on Linux**. **Nothing was run on your Windows machine, on real hardware, or with the real MeanVC2 / Seed-VC / HeyGen / Sync Labs / provider servers.**
+* National Geographic style: the official spec was not found (see above). Picture slow-down re-encodes the **whole** video (re-encoding only the stretches that need it was considered and NOT done: it risks a broken join).
+* Download sizes not yet installed are estimates. Cleaning wind/noise for the analysis copy was checked on synthetic signals only.
+* The API route may still ask for a key or a voice inside the run if they are missing (the single stop covers the questions of the tool, not a missing key).
+
+## Next update (requested, NOT done in 1.0.0)
+1. Works on **Linux and Hugging Face** (Spaces). 2. Ready to export as a **package independent of any runner** (a self-contained folder / installable package). 3. Ready to **upload to GitHub** (`.gitignore` is in place; the **licence** is the owner's decision; CI is optional). Details in [DEVELOPMENT.md](DEVELOPMENT.md) → Roadmap.
+
+## Checks
+`npm test` runs the release guard (`scripts/check-release.mjs`: version = README title = newest CHANGELOG heading, docs present, every logic module has a test) and then **every** unit test file — it does not stop at the first failure and prints a summary at the end. `npm run smoke` runs **every** whole-menu-flow test the same way; `npm run test:all` runs both; `npm run check` runs the release guard alone.
+Docs: [USER_GUIDE.md](USER_GUIDE.md) (Arabic) · [SCHEMA.md](SCHEMA.md) · [DEVELOPMENT.md](DEVELOPMENT.md) · [CHANGELOG.md](CHANGELOG.md) (Arabic, every version and the milestones).
+
+## License
+Source-available, **permission required**: personal non-commercial use is free; selling, commercial use, redistribution or derivative works need the owner's written permission or agreement. See [`LICENSE`](LICENSE). Third-party programs and fonts keep their own licenses.

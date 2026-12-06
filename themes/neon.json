@@ -1,0 +1,10 @@
+{
+  "id": "neon",
+  "name": { "ar": "نيون", "en": "Neon" },
+  "text": "#F4F4FF",
+  "active": "#00E5FF",
+  "outline": "#1B0B3A",
+  "outlineWidth": 4,
+  "shadow": 0,
+  "pillText": "#0B0620"
+}

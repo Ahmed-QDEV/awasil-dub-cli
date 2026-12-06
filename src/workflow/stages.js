@@ -1,0 +1,1258 @@
+// stages.js — the menu steps. Numbering: 1 Transcribe · 2 Review (also builds the translation request) · 3 Urdu audio + assembly · 4 Video editing (src/captions/).
+// Lip-sync lives here (lipSync) but since v0.15.0 it is opened from inside STEP 4 "Video editing" → part 4 (export); it used to be menu item 4 itself.
+import { runPreview } from "./preview.js";
+import { stepReport, step3Facts } from "../pipeline/summary.js";
+import { machineInfo } from "../pipeline/requirements.js";
+import fs from "node:fs";
+import path from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import config from "../config.js";
+import { getSettings, saveSettings } from "../settings.js";
+import { log } from "../utils/logger.js";
+import { say, status, askMenu, askConfirm, askFile, askText, askSecret, pause } from "../utils/ui.js";
+import { resolveWhisperInvocation } from "../utils/whisperLocator.js";
+import { formatDuration, formatTime } from "../utils/time.js";
+import { createJob, jobPath, listJobs, loadJob, readJson, writeJson, saveJob, statusAtLeast, statusLabel, tidyAllJobs } from "../jobs.js";
+import { transcribeJob } from "../pipeline/transcribe.js";
+import { cleanChoices, normaliseCleanMode } from "../pipeline/analysisFilter.js";
+import { timed, clockText } from "../utils/clock.js";
+import { slowdownSummary, buildWarpedAudio, buildWarpedVideo } from "../pipeline/slowdown.js";
+import { planBalanced, tierSummary } from "../pipeline/fitting.js";
+import { MIX_STYLES, normaliseMixStyle, natgeoOptions, natgeoSummary } from "../pipeline/natgeo.js";
+import { parseReview, renderReview } from "../pipeline/reviewFile.js";
+import { findMixedLines, repairMixed } from "../pipeline/autofix.js";
+import { jobLangs, settingsLangs, checkPair } from "../pipeline/languages.js";
+import { parseCustomPhrases } from "../pipeline/keepPhrases.js";
+import { pickPython } from "../utils/python.js";
+import { frameLevels, uncoveredSound } from "../pipeline/levels.js";
+import { buildScript, linesOf, splitParts, renderRequest, parseTranslation, checkMerges, isUnfilled, scriptChanges, PLACEHOLDER } from "../pipeline/promptBuilder.js";
+import { buildTimeline } from "../pipeline/timeline.js";
+import { exportTtsTexts, findTtsAudio, writeReadme, writeHelperScripts } from "../pipeline/ttsExport.js";
+import { prepareUrdu, speechTargetLufs, renderDub, removeDraftFiles } from "../pipeline/assemble.js";
+import { pickReference, buildReference } from "../pipeline/voiceRef.js";
+import { seedVcDirOf, checkSeedVc, applyPrepare, planSetup, hasWinget, pythonInstallCommand, commandText, gitHead, CUDA_TORCH_EXAMPLE, SEEDVC_PYTHON_HINT, SEEDVC_PYTHON_OK, SEEDVC_PYTHON_AUTO } from "../pipeline/seedVcSetup.js";
+import { VC_PARAMS, ENGINES, engineOf, vcDirOf, referencePath, applyConverted, staleOutdated, convertAll, discardConverted } from "../pipeline/voiceConvert.js";
+import { checkMeanVc, planDownloads, installMeanVc, manualRoute } from "../pipeline/meanVcSetup.js";
+import { fmtSize, sizeText, listComponents } from "../pipeline/downloads.js";
+import { formatEta } from "../pipeline/eta.js";
+import { ffmpeg } from "../utils/ffmpeg.js";
+import { listVoices, saveVoice } from "../pipeline/voiceLibrary.js";
+import { probeVideo, muxDub } from "../pipeline/video.js";
+import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
+import { LIPSYNC_PROVIDERS, SYNC_FALLBACK_MODELS, HEYGEN_RATES } from "../api/lipsyncProviders.js";
+import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api/lipsyncRun.js";
+import { planSchedule } from "../pipeline/schedule.js";
+import { analyzeTiming, formatReport } from "../pipeline/report.js";
+import { hasKey, setKey, getKey } from "../api/keys.js";
+import { TRANSLATE_PROVIDERS } from "../api/aiProviders.js";
+import { translateWithApi } from "../api/translateRun.js";
+import { TTS_PROVIDERS, isFishCloud, checkFishReferenceId } from "../api/ttsProviders.js";
+import { checkVoiceLock, writeVoiceLock, restoreVoice, staleAllAudio, voiceIdentity } from "../api/voiceLock.js";
+import { createLineSplitter } from "../utils/lineSplit.js";
+import { generateTts, planTts } from "../api/ttsRun.js";
+import { buildBlocks } from "../pipeline/blocks.js";
+import { exportBlocks, findBlockAudio, splitBlock } from "../pipeline/blockRun.js";
+
+// ------------------------------------------------------------------------------------------
+async function pickJob(minStatus, what) {
+  const tidied = tidyAllJobs(); // Batch v0.12.0: jobs made by an older version get their internal files moved into operations/
+  if (tidied) say.info(`${tidied} job folder(s) from an older version were tidied: the files you never touch were moved into their "operations" folder. Nothing was deleted or changed.`);
+  const jobs = listJobs().filter((j) => statusAtLeast(j, minStatus));
+  if (!jobs.length) {
+    say.warn(`No job is ready for this step yet (${what}).`);
+    return null;
+  }
+  const id = await askMenu("Which video?", [
+    ...jobs.map((j) => ({ name: `${j.id}   [${statusLabel(j)}]`, value: j.id })),
+    { name: "← Back", value: null },
+  ]);
+  return id ? jobs.find((j) => j.id === id) : null;
+}
+
+function openInEditor(file) {
+  try {
+    const cmd = process.platform === "win32" ? ["cmd", ["/c", "start", "", file]] : process.platform === "darwin" ? ["open", [file]] : ["xdg-open", [file]];
+    spawn(cmd[0], cmd[1], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+  } catch { /* the path is printed anyway */ }
+}
+
+// ------------------------------------------------------------------------------------------
+// STEP 1 — transcribe (English + Arabic, each word in its own language)
+// ------------------------------------------------------------------------------------------
+// v1.0.0: a long operation reports the machine's clock when it took more than a minute; the picture slowed by the timeline warp is kept here
+const T = (label, fn) => timed(label, fn, { print: say.clock });
+const SLOWED_VIDEO = "video_slowed.mp4";
+/** The picture the dub's timeline belongs to: the slowed copy when step 3 had to slow the picture, otherwise the source video. */
+export const timelineVideoOf = (job) => (job.slowed?.windows > 0 && fs.existsSync(jobPath(job, "work", SLOWED_VIDEO)) ? jobPath(job, "work", SLOWED_VIDEO) : job.sourcePath);
+
+export async function step1() {
+  say.title("STEP 1 — Transcribe the video or the audio");
+  if (spawnSync(config.audio.ffmpegBin, ["-version"]).error) return say.err("FFmpeg is not installed / not on PATH.");
+  if (!resolveWhisperInvocation().found) { say.err("Transcription engine missing. Install it with:"); return say.cmd("pip install -U whisper-ctranslate2"); }
+
+  const file = await askFile("Path to the video or audio file (drag the file here, empty = back):", { extensions: config.audio.extensions });
+  if (!file) return;
+  const s = getSettings();
+  // v1.0.0: wind and rumble are mistaken for speech by the silence detector and by Whisper. Only the copy used for FINDING the words is cleaned; the original sound is never changed.
+  s.analysisClean = await askMenu(
+    "Clean the recording before the words are extracted? (only the copy used for finding the words — your original sound is never changed)",
+    cleanChoices(), normaliseCleanMode(s.analysisClean),
+  );
+  try { saveSettings({ analysisClean: s.analysisClean }); } catch (e) { log(`could not save analysisClean: ${e.message}`); } // the last answer is the next default
+  const L1 = settingsLangs(s);
+  const pairProblem = checkPair(s.dubLang, s.ignoreLang);
+  if (pairProblem) return say.err(`${pairProblem} Fix it in Settings.`);
+  say.info(`Models: text = ${s.whisperModel}, language detection = ${L1.off ? "not needed" : s.detectModel} · dubbed: ${L1.dubName} · ignored: ${L1.off ? "nothing (the whole recording is dubbed)" : L1.ignoreName} · silence ${s.silenceDb} dB  (change in Settings)`);
+  // Batch v0.9.0: no "Start?" question any more (the owner does not want it) — the time left is shown while it works. A model never used before is downloaded first.
+  // v1.0.0: say how big the download is, and only when the model is really not on this computer yet
+  const rowsNow = listComponents(s);
+  for (const m of [...new Set([s.whisperModel, s.detectModel])]) {
+    const row = rowsNow.find((r) => r.id === `whisper-${m}`);
+    if (row && !row.installed) say.info(`The Whisper model "${m}" is not on this computer yet: it is downloaded the first time (${sizeText(row.id)}) and that can take a while.`);
+  }
+
+  const job = createJob(file);
+  try {
+    const { stats, warnings, speeds } = await T("Transcription", () => transcribeJob({ job, settings: s, onStatus: (t) => { status(null); say.info(t); }, onLine: status, log }));
+    status(null);
+    try { saveSettings({ speedHints: speeds }); } catch (e) { log(`could not save speedHints: ${e.message}`); } // a first estimate for the next run
+    for (const w of warnings) say.warn(w);
+    say.ok(`Done: ${stats.units} segments — ${stats.en} ${L1.dubName}${L1.off ? "" : `, ${stats.ar} ${L1.ignoreName}`}, ${stats.uncertain} marked "?" for you to check.`);
+    say.plain(`Review file: ${say.path(jobPath(job, "review.txt"))}`);
+    say.info("Next: step 2 — review/edit the text.");
+  } catch (e) {
+    status(null);
+    say.err(e.message);
+    log(`step1 failed: ${e.stack}`);
+    say.info(`Nothing is lost: the job folder is ${jobPath(job, "")}`);
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// STEP 2 — human review
+// ------------------------------------------------------------------------------------------
+export async function step2(preset) {
+  say.title("STEP 2 — Review the transcript");
+  const job = preset || (await pickJob("transcribed", "run step 1 first"));
+  if (!job) return;
+  const file = jobPath(job, "review.txt");
+  const L = jobLangs(job); // the languages THIS job was transcribed with (not necessarily today's settings)
+  const backup = jobPath(job, "work", "review.original.txt");
+  if (!fs.existsSync(backup)) fs.copyFileSync(file, backup);
+
+  await offerRepair(job, file);
+  await offerCoverage(job, file);
+
+  say.plain(`Open and edit this file in any text editor (Notepad works):\n  ${say.path(file)}`);
+  say.info(`Fix wrong words, fix the ${L.labels.ar}/${L.labels.en} tags, adjust the times of the ${L.off ? L.dubName : L.ignoreName} lines, then remove the "?" marks you have checked.`);
+  if (await askConfirm("Open it now in your default editor?")) openInEditor(file);
+
+  for (;;) {
+    await pause("Press Enter when you have saved your edits");
+    const { units, issues } = parseReview(fs.readFileSync(file, "utf8"), { duration: job.duration, L });
+    const errors = issues.filter((i) => i.level === "error");
+    for (const i of issues) (i.level === "error" ? say.err : say.warn)(`line ${i.line}: ${i.message}`);
+    const unsure = fs.readFileSync(file, "utf8").split(/\r?\n/).filter((l) => /\]\s*[A-Za-z]{2,3}\?/.test(l)).length;
+    if (errors.length) {
+      say.info("Fix the errors above, save the file, and press Enter again.");
+      continue;
+    }
+    if (unsure) say.warn(`${unsure} line(s) still have a "?" — fine if you checked them.`);
+    writeJson(job, "units.json", units);
+    job.status = "reviewed";
+    saveJob(job);
+    const en = units.filter((u) => u.lang === "en");
+    const kept = units.filter((u) => u.lang !== "en");
+    say.ok(`Saved ${units.length} segments: ${en.length} ${L.dubName} (${formatDuration(en.reduce((a, u) => a + u.end - u.start, 0))}) will be replaced by Urdu; ${kept.length} ${L.off ? "kept" : `${L.ignoreName}/Urdu`} (${formatDuration(kept.reduce((a, u) => a + u.end - u.start, 0))}) stay untouched.`);
+    break;
+  }
+  // Batch v0.9.0: the request is built right away, no question (it only writes files; the owner's translation file is never touched).
+  const built = buildRequest(job);
+  if (await offerAutoTranslate(job, built.items, getSettings())) {
+    if (await askConfirm("Continue to step 3 (the Urdu audio) now?")) await step3(job);
+  }
+}
+
+/** Lines that hold English AND Arabic are found from their text and split — no new listening, only the original audio's pauses. */
+async function offerRepair(job, file) {
+  const L = jobLangs(job);
+  if (!L.mixedSplit) return; // v1.0.0: the automatic split works from the letters, so it fits every pair whose scripts differ (see languages.js)
+  const cur = parseReview(fs.readFileSync(file, "utf8"), { duration: job.duration, L, mask: false }); // unmasked: the mixed lines are found BY their Arabic letters
+  if (cur.issues.some((i) => i.level === "error")) return;
+  const mixed = findMixedLines(cur.units, parseCustomPhrases(getSettings().keepPhrases), L.scripts);
+  if (!mixed.length) return;
+  say.warn(`${mixed.length} line(s) hold ${L.dubName} AND ${L.ignoreName} with no pause between them. As they are, the ${L.ignoreName} in them would be muted and replaced:`);
+  mixed.slice(0, 10).forEach((u) => say.plain(`   ${formatTime(u.start)} – ${formatTime(u.end)}  ${u.text.replace(/\s+/g, " ").slice(0, 70)}`));
+  if (mixed.length > 10) say.plain(`   … and ${mixed.length - 10} more`);
+  say.info("They can be split automatically from their text and the pauses in the original audio (an estimate — the new lines are marked ? so you can listen and adjust).");
+  if (!(await askConfirm("Split them now?", true))) return;
+  let rawUnits = [];
+  try { rawUnits = readJson(job, "units.raw.json"); } catch { /* optional: only used to measure the speaker's Arabic pace */ }
+  try {
+    const r = await repairMixed({ job, units: cur.units, rawUnits, settings: { ...getSettings(), silenceDb: job.silenceDb ?? getSettings().silenceDb }, onStatus: status, scripts: L.scripts });
+    status(null);
+    fs.copyFileSync(file, jobPath(job, "work", "review.before_autofix.txt"));
+    fs.writeFileSync(file, renderReview(r.units, { source: path.basename(job.sourcePath), duration: job.duration, L }), "utf8");
+    say.ok(`${r.fixed.length} line(s) split (backup: work/review.before_autofix.txt). Pace of this speaker (letters per second of sound): English ${r.rates.en.toFixed(1)}${r.rates.measured.en >= 3 ? ` (${r.rates.measured.en} lines)` : " (default)"}, Arabic ${r.rates.ar.toFixed(1)}${r.rates.measured.ar >= 3 ? ` (${r.rates.measured.ar} lines)` : " (default)"}.`);
+    for (const f of r.fixed) {
+      say.plain(`   ${formatTime(f.before.start)} – ${formatTime(f.before.end)}  →  ` + f.after.map((p) => `${p.lang.toUpperCase()} ${formatTime(p.start)}–${formatTime(p.end)}${p.snapped ? " (at a pause)" : ` (estimated, ±${(p.uncertainty || 0.5).toFixed(1)} s)`}`).join("  |  "));
+    }
+    say.info("Listen to the new lines (marked ?) and adjust their times if a cut is off.");
+    r.failed.forEach((u) => say.warn(`Could not split ${formatTime(u.start)} – ${formatTime(u.end)} — do it by hand.`));
+  } catch (e) {
+    status(null);
+    say.err(`Automatic split failed: ${e.message}. Your file was not changed.`);
+    log(`repairMixed failed: ${e.stack}`);
+  }
+}
+
+/** Sound that no line covers: English words that slipped through would stay in English. Listed, and optionally added as lines to fill in. */
+async function offerCoverage(job, file) {
+  const wav = jobPath(job, "work", "analysis_16k.wav");
+  if (!fs.existsSync(wav)) return;
+  const L = jobLangs(job);
+  const cur = parseReview(fs.readFileSync(file, "utf8"), { duration: job.duration, L });
+  if (cur.issues.some((i) => i.level === "error")) return;
+  let miss;
+  try {
+    miss = uncoveredSound(await frameLevels(wav), cur.units, { thr: job.silenceDb ?? getSettings().silenceDb });
+  } catch (e) {
+    return log(`coverage check failed: ${e.message}`);
+  }
+  if (!miss.length) return;
+  say.warn(`${miss.length} stretch(es) of sound are not covered by any line. If one is a ${L.dubName} word, it would stay in ${L.dubName}:`);
+  miss.slice(0, 15).forEach((m) => say.plain(`   ${formatTime(m.start)} – ${formatTime(m.end)}   (${(m.end - m.start).toFixed(2)} s)`));
+  if (miss.length > 15) say.plain(`   … and ${miss.length - 15} more`);
+  const c = await askMenu("What do you want to do with them?", [
+    { name: `Add them to the review file as ${L.labels.en}? lines — I will type the word, or delete a line if it is only noise`, value: "add" },
+    { name: "Ignore them", value: "ignore" },
+  ]);
+  if (c !== "add") return;
+  const units = [...cur.units, ...miss.map((m) => ({ lang: "en", start: m.start, end: m.end, text: "???", uncertain: true }))].sort((a, b) => a.start - b.start).map((u, i) => ({ ...u, id: `u${String(i + 1).padStart(3, "0")}` }));
+  fs.copyFileSync(file, jobPath(job, "work", "review.before_coverage.txt"));
+  fs.writeFileSync(file, renderReview(units, { source: path.basename(job.sourcePath), duration: job.duration, L }), "utf8");
+  say.ok(`${miss.length} line(s) added with the text ???  — type the ${L.dubName} word on each (listen at that time), or delete the line. The tool will not accept ??? when you finish.`);
+}
+
+// ------------------------------------------------------------------------------------------
+// The translation request — built at the end of step 2 (Batch v0.9.0: it used to be its own step 3, with a question before it)
+// ------------------------------------------------------------------------------------------
+/** Writes lines.json and the request file(s), and creates translation_ur.txt with "past here" if there is none. No questions. */
+export function buildRequest(job) {
+  const s = getSettings();
+  const L = jobLangs(job);
+  let before = null;
+  try { before = readJson(job, "lines.json").items; } catch { /* first build */ }
+  const items = buildScript(readJson(job, "units.json"));
+  writeJson(job, "lines.json", { items });
+  for (const f of fs.readdirSync(jobPath(job, ""))) if (/^translation_request.*\.txt$/.test(f)) fs.unlinkSync(jobPath(job, f));
+  const parts = splitParts(items, s.promptPartChars);
+  const names = parts.map((p, i) => {
+    const name = parts.length === 1 ? "translation_request.txt" : `translation_request_part${i + 1}.txt`;
+    fs.writeFileSync(jobPath(job, name), renderRequest(p, { partIndex: i + 1, partCount: parts.length, L, shortSec: getSettings().shortLineSec }), "utf8");
+    return name;
+  });
+  // Batch v0.9.0: the file the AI's reply goes into exists from now on, holding "past here". NEVER written over an existing file (empty or full).
+  const replyFile = jobPath(job, "translation_ur.txt");
+  const existed = fs.existsSync(replyFile);
+  if (!existed) fs.writeFileSync(replyFile, `${PLACEHOLDER}\n`, "utf8");
+  job.status = "prompted";
+  saveJob(job);
+
+  say.ok(`Translation request built: ${linesOf(items).length} ${L.dubName} lines to translate; ${items.filter((i) => i.kind === "keep").length} ${L.off ? "" : `${L.ignoreName}/Urdu `}recordings stay untouched (shown to the AI as context).`);
+  for (const n of names) say.plain(`  ${say.path(jobPath(job, n))}`);
+  say.info(parts.length > 1 ? "Send each part to your AI in a separate message, and paste ALL the replies, one after another, into this ONE file:" : "Send it to your AI, then paste its reply into this file:");
+  say.plain(`  ${say.path(replyFile)}`);
+  const stale = existed && !isUnfilled(fs.readFileSync(replyFile, "utf8")) ? scriptChanges(before, items) : null;
+  if (!existed) say.info(`The file contains the words “${PLACEHOLDER}” — replace them with the reply (or paste the reply under them; that works too).`);
+  else if (!stale) say.info("The translation file already exists and was left as it is.");
+  else {
+    say.info("The translation file already exists and was left as it is (nothing was written over it).");
+    if (stale.countChanged) say.warn(`The review changed the number of ${L.dubName} lines (${stale.oldCount} → ${stale.newCount}). The translation in that file was made for the old lines — ask the AI again for the changed part.`);
+    else if (stale.textChanged) say.warn(`${stale.textChanged} ${L.dubName} line(s) changed since the previous request. Their translation in that file may no longer match.`);
+  }
+  return { items, names, replyFile, created: !existed };
+}
+
+/** Optional: translate through an API instead of pasting by hand. Returns true if a translation file was written. */
+async function offerAutoTranslate(job, items, s) {
+  const usable = Object.entries(TRANSLATE_PROVIDERS)
+    .filter(([id, p]) => (p.keyName ? hasKey(p.keyName) : id === s.translateProvider))
+    .sort(([a], [b]) => (a === s.translateProvider ? -1 : b === s.translateProvider ? 1 : 0));
+  if (!usable.length) {
+    say.info("Tip: save an API key in Settings → API to translate automatically instead of pasting by hand.");
+    return false;
+  }
+  const choice = await askMenu("Translate automatically with an API?", [
+    ...usable.map(([id, p]) => ({ name: `Yes — ${p.label}`, value: id })),
+    { name: "No — I will paste it into my AI myself", value: null },
+  ]);
+  if (!choice) return false;
+  say.info(`Note: the ${jobLangs(job).dubName} text of the video is sent to that provider.`);
+  try {
+    const r = await translateWithApi({ items, providerId: choice, settings: s, L: jobLangs(job), onProgress: (t) => status(t) });
+    status(null);
+    const out = jobPath(job, "translation_ur.txt");
+    if (r.accepted === 0) {
+      say.err("No line came back in a usable form, so your existing translation file (if any) was left untouched.");
+      r.failed.slice(0, 5).forEach((f) => say.warn(f));
+      return false;
+    }
+    if (fs.existsSync(out) && !isUnfilled(fs.readFileSync(out, "utf8"))) fs.copyFileSync(out, jobPath(job, "translation_ur.prev.txt")); // Batch v0.9.0: a file that only holds "past here" is not worth a backup
+    fs.writeFileSync(out, r.text, "utf8");
+    saveSettings({ translateProvider: choice });
+    say.ok(`${r.accepted} of ${r.total} lines translated and checked → ${say.path(out)}`);
+    r.failed.slice(0, 10).forEach((f) => say.warn(f));
+    if (r.failed.length) say.info("Run step 2 again to retry, or add the missing lines by hand — step 3 will list exactly what is missing.");
+    return r.accepted > 0;
+  } catch (e) {
+    status(null);
+    say.err(e.message);
+    log(`auto-translate failed: ${e.stack}`);
+    return false;
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// STEP 3 — Urdu audio + assembly (test mix first, with the speed-up report)   [was step 4 before v0.9.0]
+// ------------------------------------------------------------------------------------------
+export async function step3(preset) {
+  const stepStart = Date.now();
+  say.title("STEP 3 — Urdu audio and assembly");
+  const job = preset || (await pickJob("prompted", "finish step 2 first"));
+  if (!job) return;
+  const s = getSettings();
+  const items = readJson(job, "lines.json").items;
+  const lines = linesOf(items);
+
+  // 3a — read the translation
+  const def = jobPath(job, "translation_ur.txt");
+  let file = def;
+  if (!fs.existsSync(def)) {
+    say.warn(`Expected the AI's reply in:\n  ${def}`);
+    file = await askFile("…or give the path to the translated file (empty = back):");
+    if (!file) return;
+  }
+  const reply = fs.readFileSync(file, "utf8");
+  // Batch v0.9.0: ONE clear message when the file was never filled (it still holds "past here"), instead of a list of every missing line
+  if (isUnfilled(reply)) {
+    say.err("The translation file is not filled in yet: paste the AI's reply into it, then run this step again.");
+    return say.plain(`  ${say.path(file)}`);
+  }
+  const { byId, errors, warnings } = parseTranslation(reply, lines);
+  // v1.0.0: lines the AI merged ("=") must be short neighbours — otherwise it is reported like any other mistake in the reply
+  const merges = checkMerges(items, byId, { shortSec: s.shortLineSec, maxGapSec: s.mergeMaxGapSec });
+  errors.push(...merges.errors);
+  warnings.push(...merges.warnings);
+  if (merges.groups.length && !merges.errors.length) say.info(`${merges.groups.length} group(s) of short lines were merged by the AI into one sentence each (${merges.groups.map((g) => g.join("+")).slice(0, 6).join(", ")}${merges.groups.length > 6 ? " …" : ""}).`);
+  if (!byId.size) {
+    say.err("No line in the form [L001] … was found in the translation file. It must hold the AI's reply, one line per [L…] line.");
+    return say.plain(`  ${say.path(file)}`);
+  }
+  warnings.slice(0, 15).forEach((w) => say.warn(w));
+  if (warnings.length > 15) say.warn(`… and ${warnings.length - 15} more warnings.`);
+  if (errors.length) {
+    errors.slice(0, 25).forEach((e) => say.err(e));
+    if (errors.length > 25) say.err(`… and ${errors.length - 25} more.`);
+    say.info("Fix the translation file (ask the AI to redo only those lines) and run step 3 again. Nothing was changed.");
+    return;
+  }
+  const events = buildTimeline(items, byId);
+  const pieces = events; // the "ur" events are the pieces that need speech
+  writeJson(job, "timeline.json", events);
+
+  // 3b — Urdu texts for speech, produced BY YOU
+  const ttsDir = jobPath(job, "tts");
+  const { count, staled } = exportTtsTexts(pieces, ttsDir);
+  writeReadme(ttsDir, count);
+  writeHelperScripts(ttsDir, { voice: s.ttsVoice, rate: s.ttsRate });
+  if (staled.length) say.warn(`${staled.length} text(s) changed since their audio was made — that audio was moved to tts/_stale/: ${staled.join(", ")}`);
+
+  const vid = fs.existsSync(job.sourcePath) ? await probeVideo(job.sourcePath).catch(() => ({ hasVideo: false })) : { hasVideo: false };
+  // v1.0.0: ONE stop. Every question of this step is asked once, before the work (the audio source first — it decides whether there is anything to do — then the rest).
+  // After it the tool runs on its own until everything is written, so the computer can be left (and, if you chose so, shut down by itself).
+  let plan = null;
+  const askOnce = async () => (plan ??= await askBeforeWork({ s, vid }));
+
+  let { missing } = findTtsAudio(pieces, ttsDir);
+  say.ok(`${count} Urdu texts are in:  ${say.path(ttsDir)}`);
+  while (missing.length) {
+    say.plain(`\nAudio still needed for ${missing.length} of ${count} texts (u0001.txt → u0001.mp3 …).`);
+    const how = await askMenu("How do you want to get the Urdu audio?", await audioSourceChoices(s, { announce: true }));
+    if (how === "back") return say.info("Your progress is kept. Run step 3 again when the audio is ready.");
+    if (how === "manual") {
+      say.plain(`\n1. Open the folder:  ${say.path(ttsDir)}`);
+      say.plain("2. Make one audio file per text, same base name (u0001.txt → u0001.mp3/.wav/.m4a …).");
+      say.plain("   • Use any Urdu text-to-speech you like, one text at a time; or");
+      say.plain("   • run make_urdu_audio.bat (Windows) / make_urdu_audio.sh (Mac/Linux) — free edge-tts voices, needs internet and, once:");
+      say.cmd("pip install edge-tts");
+      say.plain("   • or make_urdu_audio_local.py — free local model, offline after first download.");
+      say.plain("3. Come back here and choose “check again”.");
+    }
+    if (["local", "api", "blocks"].includes(how)) {
+      const pre = how === "api" ? await apiPreflight(pieces, ttsDir) : null; // v1.0.0: the provider, key, voice and "go?" are asked here, inside the single stop
+      if (how === "api" && !pre) continue;
+      await askOnce(); // the other questions come now, before anything is processed
+      status("Starting …"); // opening a model/provider takes a moment — the animation runs from the choice until the real work prints something
+      if (how === "local") await T("The local Urdu model", () => runLocalScript(path.join(ttsDir, "make_urdu_audio_local.py")));
+      if (how === "api") await T("The Urdu audio from the API", () => runApiTts(pieces, ttsDir, pre));
+      if (how === "blocks") await T("The Urdu audio blocks", () => runBlocksFlow(job, pieces, ttsDir));
+      status(null);
+    }
+    ({ missing } = findTtsAudio(pieces, ttsDir));
+    if (missing.length) say.warn(`Missing: ${missing.slice(0, 12).join(", ")}${missing.length > 12 ? ` … (+${missing.length - 12})` : ""}`);
+  }
+  say.ok("All Urdu audio found.");
+  await askOnce();
+  say.plain("\nFrom here the tool works on its own. Leave the computer ON and awake (no sleep, no automatic shutdown in the system's power settings) until it says the step is finished.");
+
+  const sched = {
+    cap: s.tempoCap, guard: s.guardSec, minGap: s.pauseBetweenSec, audioDuration: job.duration, borrowSilence: s.silenceBorrow !== false,
+    gapBetween: s.pauseBetweenSec, gapBeforeKeep: s.pauseBeforeRecitationSec, gapBeforeKeepMin: s.pauseBeforeRecitationMinSec, gapAfterKeep: s.pauseAfterRecitationSec,
+  };
+  const originalAudio = jobPath(job, "original_audio.wav");
+  let targetCache = null;
+  const getTarget = async () => (targetCache ??= await speechTargetLufs({ events, originalAudio, probeDir: jobPath(job, "work", "probe") }));
+
+  // v1.0.0: optional PREVIEW (asked in the single stop at the start): about 30 s, same voice/fit/style; its voice copies are reused by the whole run
+  if (plan.preview) {
+    const goOn = await runPreview({
+      job, events, found: findTtsAudio(pieces, ttsDir).found, plan, s, sched, vid, out: jobPath(job, "output"), getTarget, say, status, T,
+      voiceConvert: (subset) => voiceConvertStep({ job, items, ttsDir, found: subset, pre: plan.voice }),
+      ask: (message) => askConfirm(message, true),
+    });
+    if (!goOn) { say.info("Stopped after the preview. Run step 3 again to make the whole dub; the voice copies already made are reused."); return; }
+  }
+
+  // 3b2 — optional: make the Urdu sound like the speaker. The originals in tts/ are never touched.
+  const voice = await T("The voice copy", () => voiceConvertStep({ job, items, ttsDir, found: findTtsAudio(pieces, ttsDir).found, pre: plan.voice }));
+  const found = voice.files;
+  job.voiceCopy = voice.converted > 0 ? { engine: voice.engine, converted: voice.converted, total: found.size } : null;
+
+  // 3c — test audio + timing report (the video's own audio is the timeline; only the English is replaced)
+  status("Preparing Urdu audio …");
+  const prepared = await T("Preparing the Urdu audio", () => prepareUrdu({ ttsFiles: found, rawDir: jobPath(job, "work", "ur_raw"), onProgress: (d, t) => status(`Preparing Urdu audio ${d}/${t}`) }));
+  status(null);
+  // Batch v0.8.0: the Urdu is matched to the loudness of the Arabic that stays in the video (LUFS), not to a raw average level
+  const target = await getTarget();
+  say.info(target.basis === "kept"
+    ? `Urdu loudness matched to the Arabic/Urdu kept from the video: ${target.lufs.toFixed(1)} LUFS (measured on ${target.n} stretches).`
+    : target.basis === "replaced" ? `Nothing is kept in this video, so the Urdu is matched to the English it replaces: ${target.lufs.toFixed(1)} LUFS.` : "No reference speech found; Urdu loudness set to -20 LUFS.");
+  // v1.0.0: after the voice copy the level of every sentence is measured AGAIN (above: prepareUrdu measures the files that are really used) and brought to that target — automatically, no question
+  if (job.voiceCopy) say.info(`Loudness after the voice copy: the ${job.voiceCopy.converted} copied sentence(s) were measured again and set to the same level as the rest (automatic).`);
+  const urDur = new Map([...prepared].map(([id, v]) => [id, v.duration]));
+  const urText = new Map(events.filter((e) => e.type === "ur").map((e) => [e.ttsId, e.text]));
+  const analysis = analyzeTiming({ events, urDur, ...sched });
+  const reportText = formatReport(analysis);
+  const out = jobPath(job, "output");
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, "timing_report.txt"), reportText, "utf8");
+
+  const mixWav = jobPath(job, "work", "dub_fit.wav");
+  const render = async (name, mode, { keepMix = null, ev = events, orig = originalAudio, dur = job.duration, mix = null, givenPlan = null } = {}) => {
+    status(`Building ${name} …`);
+    const sp = givenPlan || planSchedule(ev, urDur, { ...sched, mode, audioDuration: dur });
+    const r = await T(`Building ${name}`, () => renderDub({
+      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix,
+      onProgress: (d, t) => status(`Building ${name} ${d}/${t}`),
+    }));
+    status(null);
+    say.ok(`${name}  (${formatDuration(r.duration)})  →  ${say.path(path.join(out, name))}`);
+    return { ...r, plan: sp };
+  };
+  // v1.0.0: no separate "test_dub.mp3" any more — it was a second full render that could overlap the Arabic, and nobody listens to it in a run that works unattended.
+  // The numbers it served are in timing_report.txt; a leftover one from an older version is removed when this step has finished (removeDraftFiles, below).
+  say.plain("\n" + reportText);
+  say.info(`Saved: ${path.join(out, "timing_report.txt")}`);
+
+  // v1.0.0: BALANCED fitting (fitting.js): each sentence gets the gentlest tier of (speed-up · slowed picture · borrowed silence) that makes it fit — none of the three is pushed to its limit
+  // while the others are untouched. The picture is slowed only for a video result and with the owner's consent.
+  const extra = [];
+  let fitEv = events;
+  let fitOrig = originalAudio;
+  let fitDur = job.duration;
+  let slowed = null;
+  const allowSlow = plan.want === "video" && plan.slow && vid.hasVideo;
+  const bal = planBalanced({ events, durations: urDur, sched, audioDuration: job.duration, minFactor: s.videoSlowMin, allowSlow });
+  const tierLine = tierSummary(bal);
+  if (tierLine) { say.info(tierLine); extra.push(`BALANCE: ${tierLine}`); }
+  if (allowSlow) {
+    if (bal.windows.length) {
+      say.info(slowdownSummary(bal));
+      const dir = jobPath(job, "work", "warp");
+      const warpedWav = path.join(dir, "original_warped.wav");
+      status("Slowing the picture where the Urdu does not fit (the picture is re-encoded) …");
+      await T("Slowing the picture", async () => {
+        await buildWarpedAudio({ originalWav: originalAudio, windows: bal.windows, duration: job.duration, workDir: dir, outWav: warpedWav });
+        await buildWarpedVideo({ video: job.sourcePath, windows: bal.windows, duration: Math.max(job.duration, vid.duration || 0), fps: vid.fps, workDir: dir, outVideo: jobPath(job, "work", SLOWED_VIDEO) });
+      });
+      status(null);
+      fitOrig = warpedWav; fitDur = bal.audioDuration; slowed = bal;
+      extra.push(`PICTURE SLOWDOWN: ${slowdownSummary(bal)}`);
+    } else extra.push("PICTURE SLOWDOWN: not needed.");
+  }
+  fitEv = bal.events;
+  job.slowed = slowed ? { windows: slowed.windows.length, minFactor: slowed.minFactorUsed, addedSec: slowed.addedSec } : null;
+  job.mixStyle = plan.mixStyle;
+
+  // Batch v0.8.0: the final version is ALWAYS "speed up each stretch only as much as needed" — the owner decided not to be asked.
+  const natgeo = plan.mixStyle === "natgeo" ? { style: "natgeo", opts: natgeoOptions(s), audioDuration: fitDur } : null;
+  const fit = await render("dub_fit.mp3", "fit", { keepMix: mixWav, ev: fitEv, orig: fitOrig, dur: fitDur, mix: natgeo, givenPlan: bal.plan });
+  if (natgeo) {
+    const lines = natgeoSummary({ ducks: fit.ducks, norm: fit.norm, opts: fit.opts });
+    lines.forEach((l) => say.info(l));
+    extra.push(...lines.map((l) => `STYLE: ${l}`));
+  }
+  writeJson(job, "plan_fit.json", { audioDuration: fitDur, plan: fit.plan, slowed: slowed ? slowed.windows : [], mixStyle: plan.mixStyle });
+  if (slowed) writeJson(job, "timeline.json", fitEv); // the lip-sync flow cuts its clips on the timeline the dub (and the slowed picture) really have
+  job.status = "dubbed";
+  saveJob(job);
+  const cutRows = fit.plan.filter((c) => c.status === "cut");
+  const borrowed = fit.plan.filter((c) => c.status === "borrowed").length;
+  if (borrowed) say.info(`${borrowed} sentence(s) took part of the silence around them (at most half of it) because even the speed-up${slowed ? " and the slowed picture" : ""} were not enough.`);
+  if (cutRows.length) {
+    say.warn(`${cutRows.length} sentence(s) do not fit even at ×${s.tempoCap}${slowed ? ", with the slowed picture" : ""} and the silences — their ending is cut off in dub_fit.mp3. Best fix: shorten their Urdu translation (or let the AI merge short lines), then run step 3 again (only those sentences need new audio):`);
+    cutRows.slice(0, 12).forEach((c) => say.plain(`   ${c.lineId}  at ${formatTime(c.origStart)}  needs ×${c.needTempo.toFixed(2)}  ${(urText.get(c.ttsId) || "").slice(0, 48)}`));
+    if (cutRows.length > 12) say.plain(`   … and ${cutRows.length - 12} more (see timing_report.txt)`);
+  } else say.ok("Every sentence fits: nothing is cut off.");
+  extra.push(`FINAL: ${cutRows.length} cut off · ${borrowed} used part of a silence · dub length ${fitDur.toFixed(1)} s (the original audio: ${job.duration.toFixed(1)} s; the dub is never longer than the picture it belongs to).`);
+  fs.writeFileSync(path.join(out, "timing_report.txt"), `${reportText}\n${extra.join("\n")}\n`, "utf8");
+
+  // the result the owner chose at the start
+  if (!vid.hasVideo) say.info("The source has no picture (or it was moved), so the result is audio only: dub_fit.mp3.");
+  else if (plan.want !== "video") say.info("The result is audio only, as chosen: dub_fit.mp3.");
+  else {
+    status("Putting the dubbed audio on the video …");
+    const r = await T("Putting the audio on the video", () => muxDub({ video: slowed ? jobPath(job, "work", SLOWED_VIDEO) : job.sourcePath, audio: mixWav, outPath: path.join(out, "dub_fit.mp4") }));
+    status(null);
+    say.ok(`dub_fit.mp4  →  ${say.path(path.join(out, "dub_fit.mp4"))}${r.reencoded || slowed ? "  (the picture was re-encoded)" : "  (the picture is untouched)"}`);
+    say.info("For matching lips to the Urdu: step 4 (Video editing) → Lip-sync (the first entry).");
+  }
+  // v1.0.0: the step succeeded (every file above is written): a draft left by an older version is of no use any more — removed, and said so
+  const gone = await removeDraftFiles(out);
+  if (gone.length) say.info(`Removed the old draft file${gone.length > 1 ? "s" : ""} ${gone.join(", ")} (replaced by dub_fit.mp3).`);
+  // v1.0.0: the simple report (terminal + end of timing_report.txt), with the recommended computer
+  const rep = stepReport({
+    title: "step 3 (the Urdu dub)", files: ["dub_fit.mp3", "dub_fit.mp4", "preview.mp3", "preview.mp4", "timing_report.txt"].map((f) => path.join(out, f)),
+    lengths: { "dub_fit.mp3": fit.duration, "dub_fit.mp4": fit.duration },
+    facts: step3Facts({ plan: fit.plan, slowed, voiceCopy: job.voiceCopy, tierLine, cap: s.tempoCap, preview: plan.preview }).concat(fs.existsSync(path.join(out, "dub_fit_lipsync.mp4")) ? ["dub_fit_lipsync.mp4 (lip-sync) is also in output/."] : []),
+    tookSec: (Date.now() - stepStart) / 1000, machine: machineInfo(),
+  });
+  say.plain("\n" + rep.join("\n"));
+  fs.appendFileSync(path.join(out, "timing_report.txt"), "\n" + rep.join("\n") + "\n", "utf8");
+  say.clock(`Step 3 finished at ${clockText()}`);
+}
+
+/** The audio-source menu. The free local model is FIRST; the install hint is shown only while it is not installed. v1.0.0 */
+export async function audioSourceChoices(s, { check = checkLocalTts, announce = false } = {}) {
+  let installed = false;
+  if (announce) status("Checking whether the local model is installed …");
+  try { installed = !!(await check(s)); } catch { installed = false; }
+  if (announce) status(null);
+  return [
+    { name: `Run the free LOCAL model for me${installed ? "" : "  (needs once: pip install transformers torch scipy)"}`, value: "local" },
+    { name: "Generate it with an API — ElevenLabs / Fish Audio / Azure, the three models (automatic)", value: "api" },
+    { name: "A few BIG audio blocks (recommended when you make the audio yourself): you make 3–7 audio files, the tool cuts them into pieces", value: "blocks" },
+    { name: "One audio file per piece — I will do it myself (any app/site)", value: "manual" },
+    { name: "I made the files — check again", value: "check" },
+    { name: "← Back (come back later)", value: "back" },
+  ];
+}
+
+/**
+ * v1.0.0 — the ONE stop: everything that has to be decided for this step, asked together. After it nothing is asked again (the trial sentence of the voice copy included,
+ * unless "pause to listen" or "preview first" is chosen here), so the owner can leave the computer working. It must stay ON and awake: the tool tells the owner so.
+ * @returns {Promise<{voice:object, want:"video"|"audio", slow:boolean, mixStyle:string, preview:boolean}>}
+ */
+async function askBeforeWork({ s, vid }) {
+  say.plain("\nAll the questions of this step come now, once — then the tool works on its own.");
+  const voice = await askVoiceCopy({ s, ownRef: !!String(s.voiceRefFile || "").trim() });
+  if (voice.on) {
+    voice.check = await askMenu("How should the voice copy be checked?", [
+      { name: "Convert everything without stopping (best when you leave the tool running) — you can listen afterwards in the tts/_vc folder", value: "auto" },
+      { name: "Stop after ONE sentence so I can listen first (a question will come in the middle)", value: "listen" },
+    ], s.voiceCheck === "listen" ? "listen" : "auto");
+  }
+  let want = "audio";
+  let slow = false;
+  if (vid.hasVideo) {
+    want = await askMenu("What do you want as the result?", [
+      { name: "A video: the original video with the dubbed audio on it", value: "video" },
+      { name: "Audio only (dub_fit.mp3)", value: "audio" },
+    ], s.lastResult === "audio" ? "audio" : "video");
+    if (want === "video") {
+      slow = (await askMenu(`If a sentence still does not fit even at ×${s.tempoCap}, may the picture be slowed down (never below ×${s.videoSlowMin}) around it? The video is then re-encoded.`, [
+        { name: "Yes — only where it is needed", value: "yes" },
+        { name: "No — keep the picture at its own speed", value: "no" },
+      ], s.videoSlow === false ? "no" : "yes")) === "yes";
+    }
+  } else say.info("The source has no picture (or it was moved), so the result is audio only.");
+  const mixStyle = await askMenu("Which dubbing style?", Object.entries(MIX_STYLES).map(([value, name]) => ({ name, value })), normaliseMixStyle(s.mixStyle));
+  // v1.0.0 (owner 2026-12-04): asked HERE, at the start — a short preview to listen to first, or not. "Yes" makes the one place where the tool stops later: after the preview it asks whether to go on.
+  const preview = (await askMenu(`Make a short PREVIEW first (about ${s.previewSec} seconds you can listen to) before the whole dub?`, [
+    { name: "No — make the whole dub now; nothing more will be asked", value: "no" },
+    { name: "Yes — a preview first; the tool stops ONCE after it and asks whether to go on", value: "yes" },
+  ], "no")) === "yes";
+  try { saveSettings({ voiceCheck: voice.check || s.voiceCheck, lastResult: vid.hasVideo ? want : s.lastResult, videoSlow: vid.hasVideo && want === "video" ? slow : s.videoSlow, mixStyle }); } catch (e) { log(`could not save the answers: ${e.message}`); }
+  return { voice, want, slow, mixStyle, preview };
+}
+
+// ------------------------------------------------------------------------------------------
+// Batch v0.10.0 — optional: the Urdu in the speaker's voice (Seed-VC, local). Returns the files to use (converted where valid, the original elsewhere).
+// It never blocks the core path: every problem is reported and the original voice is kept.
+// ------------------------------------------------------------------------------------------
+export async function offerSeedVcSetup(dir, chk, s) {
+  say.plain("\nSeed-VC is not ready on this computer:");
+  chk.problems.forEach((p) => say.plain(`  • ${p}`));
+  say.warn(`Installing it downloads ${sizeText("seedvc")}. An NVIDIA graphics card is strongly recommended; on the CPU it can be very slow.`);
+  say.info("Use only voices you have the right to use. Seed-VC is a separate project (GPL-3.0 as listed by a mirror; its repository is archived) — the tool does not include it.");
+  // v0.14.0: Seed-VC pins PyTorch 2.4.0, which exists only for Python 3.10–3.12 (3.13 fails). So it gets its OWN environment, made from a suitable Python that the tool finds — or installs.
+  let plan = planSetup({ dir, commit: s.seedVcCommit });
+  say.info(plan.envExists
+    ? "Seed-VC's own Python environment already exists; the tool will use it."
+    : plan.base
+      ? `Seed-VC will get its own Python environment, made from Python ${plan.base.version} (your other Pythons are not touched).`
+      : `No Python ${SEEDVC_PYTHON_OK.join(" / ")} was found on this computer (Seed-VC does not work with newer ones such as 3.13). The tool can install Python ${SEEDVC_PYTHON_AUTO.version} for it.`);
+  const what = await askMenu("Seed-VC", [
+    { name: "Install it now (the tool fixes the Python part by itself — you can watch the output)", value: "install" },
+    { name: "Show me the commands; I will run them myself", value: "show" },
+    { name: "Skip the voice conversion this time", value: "skip" },
+  ]);
+  if (what === "skip") return null;
+  if (what === "show") {
+    say.plain("\nRun these in PowerShell (one line at a time), then run step 3 again:");
+    if (plan.needPython) { say.cmd(commandText(pythonInstallCommand())); say.info("   (then close and reopen PowerShell)"); }
+    plan.cmds.forEach((c) => say.cmd(commandText(c)));
+    return null;
+  }
+  if (plan.needPython) {
+    const win = process.platform === "win32";
+    if (!win || !hasWinget()) {
+      say.err(`Python ${SEEDVC_PYTHON_AUTO.version} is needed and could not be installed automatically here. Install it yourself from ${SEEDVC_PYTHON_AUTO.downloadPage}, then run step 3 again; the tool will find it.`);
+      return null;
+    }
+    const inst = pythonInstallCommand();
+    if (!(await askConfirm(`Install Python ${SEEDVC_PYTHON_AUTO.version} now with Windows' own installer (winget; ${sizeText("python310")})? Your other Pythons stay as they are.`, true))) return null;
+    say.info(`→ ${inst.label}`);
+    const r = spawnSync(inst.cmd, inst.args, { stdio: "inherit" });
+    if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
+    saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } }); // so Settings → Downloads can show how to remove it
+    plan = planSetup({ dir, commit: s.seedVcCommit });
+    if (plan.needPython) { say.err("Python was installed, but this window cannot see it yet. Close PowerShell, open it again, and run step 3 again — nothing is lost."); return null; }
+  }
+  for (const c of plan.cmds) {
+    say.info(`→ ${c.label}`);
+    try {
+      const left = applyPrepare(c);
+      if (left > 0) log(`seed-vc: ${left} line(s) of requirements.txt were left out (evaluation-only packages)`);
+    } catch (e) {
+      say.err(`This step failed (${c.label}): ${e.message}\n  Is the Seed-VC download complete? Delete the folder ${dir} and run step 3 again.`);
+      return null;
+    }
+    const r = spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" });
+    if (r.status !== 0) {
+      say.err(`This step failed (${c.label}). You can run it yourself:`);
+      say.cmd(commandText(c));
+      say.info("Scroll up to the first line that says \"error\": it names the package that failed. Nothing already downloaded is lost — running step 3 again continues from here.");
+      return null;
+    }
+  }
+  const head = gitHead(dir);
+  if (head && !s.seedVcCommit) saveSettings({ seedVcCommit: head });
+  const again = checkSeedVc({ dir });
+  if (!again.ok) { again.problems.forEach((p) => say.err(p)); return null; }
+  return again;
+}
+
+/**
+ * v1.0.0: MeanVC2 is not ready → show the REAL sizes (asked from the servers), then install it, show the steps, or skip. Returns the check result, or null.
+ * `deps` (tests): fetchFn, run, platform.
+ */
+export async function offerMeanVcSetup(s, chk, deps = {}) {
+  const { fetchFn = fetch, run = spawnSync, platform = process.platform } = deps;
+  say.plain("\nMeanVC2 is not ready on this computer:");
+  chk.problems.forEach((p) => say.plain(`  • ${p}`));
+  say.info("MeanVC2 (Apache-2.0) is a small model that copies a voice from a short recording and runs on the processor through audio.cpp (Apache-2.0). The tool does not include either.");
+  say.info("Use only voices you have the right to use. How well it does with Urdu has not been tested here — listen to the trial sentence before you accept it.");
+  status("Asking the servers for the real file sizes …");
+  const plan = await planDownloads(s, { fetchFn, platform });
+  status(null);
+  for (const i of plan.items) say.plain(`  • ${i.kind === "runner" ? "the audio.cpp program" : "the MeanVC2 model"}: ${i.name} — ${i.size ? fmtSize(i.size) : "size unknown"} (from the server)`);
+  if (plan.items.length) say.info(`To download now: ${fmtSize(plan.totalBytes)} in total (the servers' own figures).`);
+  else say.warn(`If you install it, the download is ${sizeText("meanvc2")}.`);
+  plan.problems.forEach((p) => say.warn(p));
+  const what = await askMenu("MeanVC2", [
+    ...(plan.items.length ? [{ name: "Install it now (the tool downloads and unpacks it; you can watch the progress)", value: "install" }] : []),
+    { name: "Show me the steps; I will do them myself", value: "show" },
+    { name: "Skip the voice conversion this time", value: "skip" },
+  ]);
+  if (what === "skip") return null;
+  if (what === "show") {
+    say.plain("\nDo these, then run step 3 again:");
+    manualRoute(s, platform).steps.forEach((x) => say.plain(`  ${x}`));
+    return null;
+  }
+  const r = await installMeanVc(s, plan, { fetchFn, run, platform, onProgress: ({ got, total, item }) => status(`Downloading ${item.name}: ${fmtSize(got)}${total ? ` of ${fmtSize(total)}` : ""}`) });
+  status(null);
+  if (!r.ok) {
+    say.err(r.reason);
+    say.info("Nothing half-downloaded is kept. The manual steps:");
+    manualRoute(s, platform).steps.forEach((x) => say.plain(`  ${x}`));
+    return null;
+  }
+  const again = checkMeanVc(s, { run, platform });
+  if (!again.ok) { again.problems.forEach((p) => say.err(p)); return null; }
+  say.ok("MeanVC2 is installed.");
+  return again;
+}
+
+/** Keeps the reference recording as a named voice for later videos (the name and the "replace?" answer were asked BEFORE the work). Never throws. */
+function saveVoiceAs(file, name, replace) {
+  try {
+    const r = saveVoice({ dir: config.voices.dir, name, from: file, seconds: 0, note: "saved from a video", replace });
+    say.ok(`Saved the voice "${r.name}"  (${say.path(r.file)}).`);
+  } catch (e) {
+    say.warn(`The voice was not saved: ${e.message}`);
+  }
+}
+
+/** Is the local Urdu model usable (Python + torch + transformers + scipy found)? Used only to decide whether the install hint is shown. */
+export function checkLocalTts(_s, { pick = pickPython } = {}) {
+  return !!pick(["torch", "transformers", "scipy"]).ok;
+}
+
+/**
+ * v1.0.0 — the voice-copy questions that must be asked BEFORE the work starts (one stop): on/off (and which engine), whose voice, whether to keep the sample.
+ * Also makes sure the engine is installed (that has its own questions only when something is missing). Nothing is converted here.
+ * @returns {Promise<{on:boolean, engine?:string, profile?:string, saveName?:string, ready?:object}>}
+ */
+async function askVoiceCopy({ job, s, ownRef }) {
+  const off = { on: false };
+  if (s.voiceConvert === "off") return off;
+  let engine = engineOf(s); // "seedvc" (the default) or "meanvc2"
+  if (s.voiceConvert !== "on") {
+    const other = engine === "seedvc" ? "meanvc2" : "seedvc";
+    const a = await askMenu("Make the Urdu sound like the speaker?", [
+      { name: `Yes — with ${ENGINES[engine].label}, on this computer; I check ONE sentence with you before the rest`, value: "yes" },
+      { name: `Yes — with ${ENGINES[other].label} instead`, value: "other" },
+      { name: "Not now", value: "no" },
+      { name: "Never (you can change it in Settings)", value: "never" },
+    ]);
+    if (a === "never") { saveSettings({ voiceConvert: "off" }); return off; }
+    if (a === "no") return off;
+    saveSettings({ voiceConvert: "on" });
+    if (a === "other") { engine = other; saveSettings({ voiceEngine: other }); }
+  }
+  const sNow = { ...getSettings(), voiceEngine: engine };
+  // whose voice (saved voices): order — the owner's own file (Settings) → the voice set as the default → a choice now when voices are saved → a sample cut from this video
+  let profile = sNow.voiceProfile || "";
+  if (!ownRef && !profile) {
+    const saved = listVoices(config.voices.dir);
+    if (saved.length) {
+      profile = await askMenu("Whose voice should the Urdu copy?", [
+        { name: "The speaker in THIS video (a sample is cut from it)", value: "" },
+        ...saved.map((v) => ({ name: `Saved voice: ${v.name}${v.seconds ? `  (${v.seconds}s)` : ""}`, value: v.name })),
+      ]);
+    }
+  }
+  // a sample cut from THIS video can be kept for the next videos — decided now, saved only after the trial sentence is approved by ear
+  let saveName = "";
+  let replace = false;
+  if (!ownRef && !profile && (await askConfirm("Keep this voice for the next videos? It will be offered as a choice every time (Settings → Saved voices).", false))) {
+    say.warn("Use only voices you have the right to use.");
+    saveName = await askText("A name for this voice:", "");
+    if (saveName && listVoices(config.voices.dir).some((v) => String(v.name).toLowerCase() === saveName.trim().toLowerCase())) {
+      replace = await askConfirm(`A voice named "${saveName}" already exists. Replace it?`, false);
+      if (!replace) saveName = "";
+    }
+  }
+  const ready = await prepareVoiceEngine(sNow, engine);
+  if (!ready) return off;
+  return { on: true, engine, profile, saveName, replace, ready };
+}
+
+/** Checks (and, if the owner agrees, installs) the chosen voice-copy engine. null = continue with the original Urdu voice. */
+async function prepareVoiceEngine(s, engine) {
+  const params = { ...VC_PARAMS, steps: Number(s.vcSteps) || VC_PARAMS.steps };
+  if (engine === "meanvc2") {
+    status("Checking MeanVC2 …");
+    let mv = checkMeanVc(s);
+    status(null);
+    if (!mv.ok) {
+      mv = await offerMeanVcSetup(s, mv);
+      if (!mv) { say.info("Continuing with the original Urdu voice."); return null; }
+    }
+    say.ok(`MeanVC2 will run on: ${mv.backend}${mv.backend === "cpu" ? " (the processor)" : ""}`);
+    Object.assign(params, { engine: "meanvc2", model: path.basename(mv.model), backend: mv.backend }); // part of every sentence's fingerprint
+    return { params, ctxBase: { engine: "meanvc2", exe: mv.exe, model: mv.model, backend: mv.backend } };
+  }
+  const dir = seedVcDirOf(s);
+  status("Checking Seed-VC …");
+  let chk = checkSeedVc({ dir });
+  status(null);
+  if (!chk.ok) {
+    chk = await offerSeedVcSetup(dir, chk, s);
+    if (!chk) { say.info("Continuing with the original Urdu voice."); return null; }
+  }
+  const head = gitHead(dir);
+  if (s.seedVcCommit && head && head !== s.seedVcCommit) say.warn(`The Seed-VC folder is at version ${head.slice(0, 10)}, not ${s.seedVcCommit.slice(0, 10)} (the one first used).`);
+  if (chk.pythonVersion && !SEEDVC_PYTHON_OK.includes(chk.pythonVersion)) say.warn(`Python ${chk.pythonVersion} is in use; Seed-VC is made for ${SEEDVC_PYTHON_OK.join(" / ")} (the project suggests ${SEEDVC_PYTHON_HINT}) and may fail.`);
+  if (chk.device === "cpu") say.warn(`PyTorch found no graphics card to use, so conversion would run on the CPU — possibly very slow. The trial sentence below shows how slow. With an NVIDIA card, PyTorch usually needs its CUDA build, e.g.:\n  ${CUDA_TORCH_EXAMPLE}\n(an example — check pytorch.org for the exact command for your card).`);
+  else say.ok(`Seed-VC will run on: ${chk.device}`);
+  return { params, ctxBase: { engine: "seedvc", python: chk.python, dir, device: chk.device } };
+}
+
+/**
+ * `pre` = the answers of askVoiceCopy / askBeforeWork (asked before the work). Converts with the engine that was prepared there.
+ * @returns {{files:Map<string,string>, converted:number, engine?:string}}  the files to use (converted where valid, the original elsewhere)
+ */
+async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
+  const none = { files: found, converted: 0 };
+  if (!pre?.on) return none;
+  const s = getSettings();
+  const engine = pre.engine;
+  const E = ENGINES[engine];
+  const { params, ctxBase } = pre.ready;
+
+  // the reference sample (whose voice was chosen at the start; the owner's own file in Settings still comes first)
+  const original = jobPath(job, "original_audio.wav");
+  const sRun = { ...s, voiceProfile: s.voiceProfile || pre.profile || "" };
+  const ref = referencePath(sRun, jobPath(job, "work"), config.voices.dir);
+  if (ref.missingProfile) say.warn(`The saved voice "${ref.missingProfile}" was not found any more; a sample is cut from this video instead.`);
+  if (ref.profile) say.info(`Using the saved voice "${ref.profile}".`);
+  if (ref.own && !fs.existsSync(ref.file)) { say.warn(`Your reference file was not found: ${ref.file}`); return none; }
+  if (!ref.own && !fs.existsSync(ref.file)) {
+    status("Choosing a clean sample of the speaker's voice …");
+    const a16 = jobPath(job, "work", "ref_analysis_16k.wav");
+    fs.mkdirSync(path.dirname(a16), { recursive: true });
+    await ffmpeg(["-i", original, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", a16]);
+    const pick = pickReference(await frameLevels(a16), items);
+    fs.rmSync(a16, { force: true });
+    status(null);
+    if (!pick.segments.length) {
+      say.warn(`No reference sample could be cut from the video (${pick.reason}). Record 15–25 s of the speaker alone and give its path in Settings → Make the Urdu sound like the speaker, then run step 3 again.`);
+      return none;
+    }
+    await buildReference(original, pick.segments, ref.file);
+    if (pick.short) say.warn(`Only ${pick.total.toFixed(1)} s of clean speech was found (15–25 s is best).`);
+  }
+  say.ok(`Reference sample (the voice to copy):  ${say.path(ref.file)}`);
+  say.info("It must be ONE clean voice — no music, no Arabic. Listen to it afterwards; if it is wrong, delete it (or set your own file in Settings) and run step 3 again.");
+
+  const ctx = { ...ctxBase, refFile: ref.file, params };
+  const staled = staleOutdated(found, ttsDir, ref.file, params);
+  if (staled.length) say.warn(`${staled.length} converted sentence(s) no longer matched their source/reference/settings — moved to tts/_vc/_stale/ and converted again.`);
+  const ids = [...found.keys()];
+  const progress = ({ done, total, etaSec }) => status(`Converting the voice ${done}/${total} · ${etaSec ? `≈ ${formatEta(etaSec)} left` : "finishing"}`);
+
+  // The owner chose at the start: "listen" = stop after ONE sentence (the only question that can still come); "auto" = no stop at all.
+  if (pre.check === "listen" && !applyConverted(found, ttsDir, ref.file, params).used.length) {
+    const first = ids[0];
+    say.info(`Trying ONE sentence first (${first}) …`);
+    status(`Converting ${first} (the first run ${engine === "seedvc" ? "also downloads" : "loads"} the model) …`);
+    const t0 = Date.now();
+    const trial = await convertAll({ ids: [first], found, ttsDir, ctx, maxFailRun: 1 });
+    status(null);
+    if (trial.failed.length) {
+      say.err(trial.failed[0].error);
+      say.info("Continuing with the original Urdu voice.");
+      return none;
+    }
+    const sec = (Date.now() - t0) / 1000;
+    const out = path.join(vcDirOf(ttsDir), `${first}.wav`);
+    say.ok(`Converted in ${formatEta(sec)}:  ${say.path(out)}`);
+    say.plain(`  Original for comparison:  ${say.path(found.get(first))}`);
+    if (ids.length > 1) say.info(`All ${ids.length} sentences would take at most about ${formatEta(sec * ids.length)} (the first run is slower: it loads the model).`);
+    const go = await askMenu("Listen to the converted sentence. Convert all the others like this?", [
+      { name: "Yes — convert all", value: "all" },
+      { name: "No — keep the original Urdu voice (this time)", value: "no" },
+    ]);
+    if (go !== "all") { discardConverted(ttsDir, [first]); return none; }
+  } else say.info(`Converting all ${ids.length} sentences with ${E.label} without stopping. Listen afterwards: the copies are in tts/_vc/ (the originals stay in tts/).`);
+  const res = await convertAll({ ids, found, ttsDir, ctx, onProgress: progress });
+  status(null);
+  res.failed.slice(0, 8).forEach((f) => say.warn(`${f.id}: ${f.error.split("\n")[0]} — kept its original voice.`));
+  if (res.failed.length > 8) say.warn(`… and ${res.failed.length - 8} more sentences kept their original voice.`);
+  if (res.stopped) say.err(`${E.label} kept failing, so the conversion was stopped. Continuing with the original voice.`);
+  const { files, used } = applyConverted(found, ttsDir, ref.file, params);
+  say.ok(`${used.length} of ${ids.length} sentences are now in the speaker's voice (tts/_vc/); the rest keep the original voice.`);
+  // v1.0.0: the voice was chosen to be kept at the start (a sample cut from THIS video; a saved voice or your own file is already kept)
+  if (used.length && pre.saveName && !ref.own && !ref.profile) saveVoiceAs(ref.file, pre.saveName, !!pre.replace);
+  return { files, converted: used.length, engine };
+}
+
+// ------------------------------------------------------------------------------------------
+// Optional lip-sync: only the stretches where Urdu replaced English need a new mouth   [step 5 before v0.9.0, step 4 until v0.14.0, now inside STEP 4 "Video editing"]
+// ------------------------------------------------------------------------------------------
+/** `jobId` (from the video picked in Video editing) skips the question "which video?". */
+export async function lipSync({ jobId } = {}) {
+  say.title("Lip-sync (optional)");
+  const job = jobId ? loadJob(jobId) : await pickJob("dubbed", "finish step 3 first");
+  if (!job) return;
+  const s = getSettings();
+  const mixWav = jobPath(job, "work", "dub_fit.wav");
+  if (!fs.existsSync(jobPath(job, "plan_fit.json")) || !fs.existsSync(mixWav)) return say.err("Run step 3 again first: it makes the final audio that the clips are cut from.");
+  const vid = fs.existsSync(timelineVideoOf(job)) ? await probeVideo(timelineVideoOf(job)).catch(() => ({ hasVideo: false })) : { hasVideo: false };
+  if (!vid.hasVideo) return say.err("The source file has no picture (or it was moved), so there is nothing to lip-sync.");
+  const dir = jobPath(job, "lipsync");
+  const c = await askMenu("What do you want to do?", [
+    { name: "Send the clips to a lip-sync service AUTOMATICALLY (API: asks which models exist, shows the price, you approve)", value: "api" },
+    { name: "Export the clips to send to a lip-sync service BY HAND (only where Urdu replaced English)", value: "export" },
+    { name: "Put the lip-synced clips back into the video", value: "compose" },
+    { name: "← Back", value: null },
+  ]);
+  if (!c) return;
+  const ctx = { job, s, vid, mixWav, dir };
+  try {
+    if (c === "export") {
+      // Batch v0.11.0: cutting again wipes lipsync/ (returned clips and the job list too) — never without asking
+      const hasResults = fs.existsSync(path.join(dir, "done")) && fs.readdirSync(path.join(dir, "done")).length > 0;
+      if ((hasResults || fs.existsSync(jobsPath(dir))) && !(await askConfirm("Cutting the clips again DELETES the lip-synced clips already returned and the list of jobs sent to a service. Continue?", false))) return;
+      await cutClips(ctx, { confirm: true });
+    } else if (c === "api") {
+      await lipsyncApiFlow(ctx);
+    } else {
+      await composeBack(ctx);
+    }
+  } catch (e) {
+    status(null);
+    say.err(e.message);
+    log(`lip-sync failed: ${e.stack}`);
+  }
+}
+
+/** Cuts lipsync/seg_NNN.mp4 + audio (local only; nothing is sent anywhere). */
+async function cutClips({ job, s, vid, mixWav, dir }, { confirm }) {
+  const { plan, audioDuration } = readJson(job, "plan_fit.json");
+  const maxLen = Number(s.lipsyncMaxSegSec) || 0;
+  const segments = planSegments({ plan, events: readJson(job, "timeline.json"), audioDuration, pad: s.lipsyncPadSec, mergeGap: s.lipsyncMergeGapSec, maxLen });
+  const total = segments.reduce((a, g) => a + g.end - g.start, 0);
+  say.plain(`${segments.length} clip(s), ${formatDuration(total)} in total, out of ${formatDuration(audioDuration)} of video (${((100 * total) / audioDuration).toFixed(0)}%). Arabic and pauses keep their original lips and are not included — services bill by the minute, so this is also cheaper.`);
+  const long = segments.filter((g) => g.long);
+  if (long.length) say.warn(`${long.length} clip(s) are longer than your limit (${maxLen} s) because ONE sentence is that long — a sentence is never cut in the middle: ${long.map((g) => g.n).join(", ")}`);
+  if (confirm && !(await askConfirm("Cut the clips now?", true))) return false;
+  const r = await exportSegments({ segments, sourceVideo: timelineVideoOf(job), dubWav: mixWav, outDir: dir, video: vid, onProgress: (d, t) => status(`Cutting clips ${d}/${t}`) });
+  status(null);
+  say.ok(`${r.manifest.segments.length} clips in:  ${say.path(dir)}`);
+  if (confirm) say.info("Read lipsync/README.txt: send each clip to a lip-sync service, save every result in lipsync/done/ with the SAME name, then choose “Put the lip-synced clips back”.");
+  return true;
+}
+
+async function composeBack({ job, vid, mixWav, dir }) {
+  const manifest = readJson(job, "lipsync/segments.json");
+  const { found, missing } = findDone(manifest, dir, fs);
+  if (!found.length) return say.warn(`No returned clips found. Put them in:  ${say.path(path.join(dir, "done"))}  (same names: seg_001.mp4 …).`);
+  if (missing.length) say.warn(`${missing.length} clip(s) have no lip-synced version yet (${missing.slice(0, 10).join(", ")}${missing.length > 10 ? " …" : ""}): they keep their original frames.`);
+  const out = jobPath(job, "output", "dub_fit_lipsync.mp4");
+  await composeLipsync({ sourceVideo: timelineVideoOf(job), dubWav: mixWav, clips: found, video: vid, workDir: jobPath(job, "work", "compose"), outPath: out, onProgress: status });
+  status(null);
+  say.ok(`dub_fit_lipsync.mp4  (${found.length} lip-synced clip(s))  →  ${say.path(out)}`);
+  say.plain("\n" + stepReport({ title: "lip-sync (step 4)", files: [out], facts: [`${found.length} clip(s) lip-synced${missing.length ? `, ${missing.length} kept their original frames` : ""}. The file is in output/ next to dub_fit.mp4.`], machine: machineInfo() }).join("\n"));
+}
+
+const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+
+/**
+ * Batch v0.11.0 — the automatic route. Order, every time: which service → key → which models EXIST (asked of the service) → the service's own price estimate →
+ * explicit consent that shows what leaves this computer → ONE clip first → the rest. Any refusal (key, plan, payment) stops and says what to do by hand instead.
+ */
+async function lipsyncApiFlow(ctx) {
+  const { job, vid, dir } = ctx;
+  let s = ctx.s;
+  const ORDER = ["heygen", "syncso", "elevenlabs"];
+  const pid = await askMenu("Which lip-sync service?", [
+    ...Object.entries(LIPSYNC_PROVIDERS).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([k, p]) => ({ name: `${p.label}${p.api && !hasKey(p.keyName) ? "   (no key saved yet)" : ""} — ${p.note}`, value: k })),
+    { name: "← Back", value: null },
+  ]);
+  if (!pid) return;
+  const provider = LIPSYNC_PROVIDERS[pid];
+  if (!fs.existsSync(path.join(dir, "segments.json"))) {
+    say.info("The clips are not cut yet — cutting them now (local only, nothing is sent).");
+    status("Cutting clips …");
+    await cutClips(ctx, { confirm: false });
+  }
+  if (!provider.api) {
+    say.plain(`\n${provider.label}\n`);
+    provider.manual.forEach((l, i) => say.plain(`  ${i + 1}. ${l}`));
+    say.plain(`\nThe clips are here:  ${say.path(dir)}`);
+    return;
+  }
+  const manifest = readJson(job, "lipsync/segments.json");
+  const maxLen = Number(s.lipsyncMaxSegSec) || 0;
+  if (maxLen && manifest.segments.some((g) => g.duration > maxLen + 0.01 && !g.long)) say.warn(`Some clips are longer than your limit (${maxLen} s): cut the clips again (“by hand” option) to apply it.`);
+  if (!hasKey(provider.keyName)) {
+    try { setKey(provider.keyName, await askSecret(`Paste your ${provider.label} API key (saved on this computer only):`)); } catch (e) { return say.err(e.message); }
+  }
+  const key = getKey(provider.keyName);
+  s = saveSettings({ lipsyncProvider: pid });
+
+  // which models EXIST — ask the service itself
+  status(`Asking ${provider.label} which models it offers …`);
+  let models = [];
+  let fromService = provider.modelsFromService !== false; // HeyGen has no list to ask: its two modes come from its documentation
+  try {
+    models = await provider.listModels({ key, settings: s });
+  } catch (e) {
+    status(null);
+    if (e.code === "API_AUTH") return say.err(`${e.message}\nThe key or the plan was refused. You can still do the lip-sync by hand (“by hand” option).`);
+    say.warn(`Could not ask the service which models it has (${e.message}). Using the names from its documentation.`);
+    fromService = false;
+  }
+  status(null);
+  if (!models.length) { models = SYNC_FALLBACK_MODELS; fromService = false; }
+  const ordered = [...models].sort((a, b) => (b.name === s.lipsyncModel) - (a.name === s.lipsyncModel));
+  const model = await askMenu(fromService ? "Models this service offers" : "Modes / models (from the service's documentation — it has no list to ask)", ordered.map((m) => ({ name: `${m.name}${m.version ? ` ${m.version}` : ""}${m.description ? ` — ${m.description}` : ""}${m.name === s.lipsyncModel ? "   (last used)" : ""}`, value: m.name })));
+  s = saveSettings({ lipsyncModel: model });
+
+  const todo = pendingSegments(manifest, dir);
+  if (!todo.length) { say.ok("Every clip already has a result in lipsync/done/."); return composeBack(ctx); }
+  const up = describeUpload(todo, dir);
+  const oversize = todo.filter((g) => fs.statSync(path.join(dir, g.file)).size >= (provider.directLimit ?? Infinity));
+  if (oversize.length) say.warn(`${oversize.length} clip(s) are too big for ${provider.label}'s direct upload (${mb(provider.directLimit)}): ${oversize.slice(0, 10).map((g) => g.n).join(", ")}. They will fail. Set a shorter “lipsyncMaxSegSec” in settings.json (e.g. 20) and cut the clips again.`);
+
+  // the service's own price estimate (and whether the plan allows the longest clip). A missing estimate never blocks anything.
+  status("Asking for a price estimate …");
+  let est = null;
+  let longCheck = null;
+  try {
+    est = await provider.estimate({ key, settings: s, model, duration: up.seconds, fps: vid.fps });
+    longCheck = await provider.estimate({ key, settings: s, model, duration: up.longest, fps: vid.fps });
+  } catch (e) {
+    status(null);
+    if (e.code === "API_AUTH") return say.err(`${e.message}\nThe key or the plan was refused. You can still do the lip-sync by hand (“by hand” option).`);
+    say.warn(`No price estimate (${e.message}).`);
+  }
+  status(null);
+  say.plain(`\n${up.clips} clip(s) with no result yet · ${formatDuration(up.seconds)} of video (billed by the second) · the longest ${up.longest.toFixed(1)} s · ${mb(up.bytes)} to upload`);
+  if (est?.source === "published rates") {
+    say.plain(`Rough estimate: ≈ $${est.usd.toFixed(2)} for ${formatDuration(up.seconds)} (${provider.label}'s developer pricing page: $${HEYGEN_RATES[model]}/second in "${model}" mode). The service has no price endpoint and its own pages quote different rates ($0.84 or $2.00 per minute for speed) — check the price in your account before you agree.`);
+  } else {
+    say.plain(est
+      ? `Estimated price: ${est.usd !== null ? `≈ $${est.usd.toFixed(2)}` : "?"}${est.credits !== null ? ` (${est.credits} credits)` : ""} — the service's own estimate; its real price is what counts.`
+      : "No estimate from the service: check its pricing page before you agree.");
+  }
+  if (longCheck && longCheck.allowed === false) {
+    say.warn(`Your plan does not allow a clip as long as the longest one (${up.longest.toFixed(1)} s)${longCheck.limit ? `; the limit it reports is ${longCheck.limit}` : ""}${longCheck.requiredPlan ? `; a “${longCheck.requiredPlan}” plan would` : ""}. Those clips will be refused. Set “lipsyncMaxSegSec” in settings.json, cut the clips again, or do it by hand.`);
+  }
+  say.warn(`This sends the PICTURE (the faces) of those clips and the dubbed audio to ${provider.label}. Only the stretches where Urdu replaced English — never the Arabic and never the pauses.`);
+  if (!(await askConfirm(`Send them to ${provider.label} now?`, false))) return say.info("Nothing was sent.");
+
+  const run = (only) => runLipsyncApi({ manifest, dir, providerId: pid, settings: s, key, model, only, onProgress: ({ done, total }) => status(`Lip-sync ${done}/${total} — waiting for the service (this takes minutes) …`) });
+  const report = (r) => {
+    status(null);
+    if (r.done.length) say.ok(`${r.done.length} clip(s) saved in ${say.path(path.join(dir, "done"))}`);
+    r.warnings.forEach((w) => say.warn(w));
+    r.failed.slice(0, 10).forEach((f) => say.warn(`clip ${f.n} failed: ${String(f.error).split("\n")[0]}`));
+    if (r.failed.length > 10) say.warn(`… and ${r.failed.length - 10} more failed.`);
+    if (r.stopped) say.err(`${r.stopped}\nNothing more was sent. Clips that were already accepted keep their job ids (lipsync/_jobs.json). You can do the rest by hand (“by hand” option).`);
+    else if (r.pending.length) say.info(`${r.pending.length} clip(s) are still being made (${r.pending.slice(0, 10).join(", ")}). Run this option again later: they are not sent twice.`);
+  };
+
+  if (todo.length > 1 && (await askConfirm("Try only the FIRST clip first? (recommended — you see the result before paying for the rest)", true))) {
+    const r = await run([todo[0].n]);
+    report(r);
+    if (!r.done.length) return;
+    say.plain(`  Result:    ${say.path(path.join(dir, "done", todo[0].file))}\n  Original:  ${say.path(path.join(dir, todo[0].file))}`);
+    if (!(await askConfirm("Look at the result. Send the remaining clips?", true))) return;
+  }
+  report(await run(null));
+  if (findDone(manifest, dir, fs).found.length && (await askConfirm("Put the lip-synced clips back into the video now?", true))) await composeBack(ctx);
+}
+
+async function runLocalScript(script) {
+  const pick = pickPython(["torch", "transformers", "scipy"]);
+  if (!pick.ok) {
+    if (!pick.found.length) return say.err("Python was not found. Install Python 3 from python.org (tick “Add python.exe to PATH”), then try again.");
+    say.err("None of the Python installations found has torch, transformers and scipy together:");
+    for (const f of pick.found) say.plain(`   ${f.exe}   missing: ${f.missing.join(", ")}`);
+    const f = pick.found[0];
+    say.plain("Install them into the one the tool tries first:");
+    say.cmd(`${[f.cmd, ...f.args].join(" ")} -m pip install transformers torch scipy`);
+    say.info("Already installed them with another Python? Pin it: set DUB_PYTHON to its full python.exe path (PowerShell) and open a NEW terminal:");
+    return say.cmd('setx DUB_PYTHON "C:\\...\\python.exe"');
+  }
+  say.info(`Using Python: ${pick.python.exe}`);
+  say.info("Running the local model (the first run downloads it) …");
+  // Batch v0.9.0: the program's output is PIPED (it used to go straight to the terminal and tore the loading animation apart). Real lines are printed as they come;
+  // progress-bar redraws (tqdm "\r") only update the animated status line.
+  let tail = [];
+  const keep = (l) => { tail = [...tail, l].slice(-8); };
+  status("Loading the local model …");
+  await new Promise((resolve) => {
+    const out = createLineSplitter({ onLine: (l) => { keep(l); say.plain(l); }, onProgress: (l) => status(l) });
+    const err = createLineSplitter({ onLine: (l) => { keep(l); say.plain(l); }, onProgress: (l) => status(l) });
+    const ch = spawn(pick.python.cmd, [...pick.python.args, script], { stdio: ["inherit", "pipe", "pipe"], env: { ...process.env, PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8" } });
+    ch.stdout.on("data", (c) => out.feed(c.toString("utf8")));
+    ch.stderr.on("data", (c) => err.feed(c.toString("utf8")));
+    ch.on("error", (e) => { status(null); say.err(`Could not run Python: ${e.message}`); resolve(); });
+    ch.on("close", (code) => {
+      out.flush();
+      err.flush();
+      status(null);
+      if (code) say.err(`The script stopped (exit ${code}). The messages above say why.`);
+      resolve();
+    });
+  });
+}
+
+/**
+ * v1.0.0: everything the API route has to ASK (provider, key, region, voice id, a clash of voice settings, "first piece only?", "go?") — done inside the single stop, before the
+ * tool starts working on its own. Returns what runApiTts needs, or null (nothing is sent).
+ */
+export async function apiPreflight(pieces, ttsDir) {
+  let s = getSettings();
+  const order = Object.entries(TTS_PROVIDERS).sort(([a], [b]) => (a === s.ttsProvider ? -1 : b === s.ttsProvider ? 1 : 0));
+  let id = await askMenu("Voice provider", [
+    ...order.map(([k, p]) => ({ name: `${p.label}${hasKey(p.keyName) ? "" : "   (no key saved yet)"} — ${p.note}`, value: k })),
+    { name: "← Back", value: null },
+  ]);
+  if (!id) return null;
+  status("Starting …"); // Batch v0.9.0: the animation between the choice and the first real output
+  let provider = TTS_PROVIDERS[id];
+  if (!hasKey(provider.keyName) && !provider.keyOptional?.(s)) {
+    const key = await askSecret(`Paste your ${provider.label} API key (saved on this computer only):`);
+    try {
+      setKey(provider.keyName, key);
+    } catch (e) {
+      say.err(e.message);
+      return null;
+    }
+  }
+  if (id === "azure" && !s.azureRegion) s = saveSettings({ azureRegion: await askText("Azure Speech region (e.g. westeurope, uaenorth):") });
+  if (id === "elevenlabs" && !s.elevenlabsVoiceId) s = saveSettings({ elevenlabsVoiceId: await askText("ElevenLabs voice id:") });
+  // Batch v0.9.0: the Fish Audio cloud needs the id of the cloned voice — the SAME one for every sentence (else the server may pick another voice each time)
+  if (id === "fishaudio" && isFishCloud(s.fishBaseUrl) && !String(s.fishReferenceId || "").trim()) {
+    say.info("Fish Audio needs the id of your cloned voice, the same for every sentence. Copy it from the voice's page in your Fish Audio dashboard (not its name).");
+    const v = await askText("Fish Audio voice id:");
+    const chk = checkFishReferenceId(v);
+    if (!chk.ok) { say.err("No voice id given, so nothing was sent."); return null; }
+    if (chk.warn) {
+      say.warn(chk.warn);
+      if (!(await askConfirm("Use it anyway?", false))) return null;
+    }
+    s = saveSettings({ fishReferenceId: v.trim() });
+  }
+
+  // Batch v0.9.0: was this audio made with the same voice settings? (tts/_voice.json) Other settings would make some sentences sound like another person.
+  const lock = checkVoiceLock({ ttsDir, providerId: id, settings: s, pieces });
+  if (lock.state === "differs") {
+    say.warn("The voice settings are not the ones that made the audio already in tts/ — sentences made now would sound like a different voice:");
+    lock.diffs.forEach((d) => say.plain(`   ${d}`));
+    const c = await askMenu("What do you want to do?", [
+      { name: "Make ALL the Urdu audio again with the new settings (the old audio is moved to tts/_stale)", value: "regen" },
+      { name: "Go back to the old settings (nothing is lost)", value: "old" },
+    ]);
+    if (c === "old") {
+      const r = restoreVoice(lock.saved);
+      if (!r) { say.err("The recorded voice belongs to a provider this version does not know. Choose “Make ALL … again” instead."); return null; }
+      s = saveSettings(r.patch);
+      id = r.providerId;
+      provider = TTS_PROVIDERS[id];
+      lock.state = "same";
+      say.ok("Back to the old voice settings.");
+    } else {
+      const moved = staleAllAudio(pieces, ttsDir);
+      say.info(`${moved.length} audio file(s) moved to tts/_stale/.`);
+      lock.state = "new";
+    }
+  }
+
+  const all = planTts(pieces, ttsDir);
+  const firstOnly = all.pieces > 1 && (await askConfirm("Try only the FIRST piece first, so you can listen before spending on the rest?", true));
+  const plan = firstOnly ? planTts(pieces, ttsDir, { only: 1 }) : all;
+  say.info(`${plan.pieces} piece(s), ${plan.characters} characters will be sent to ${provider.label}.`);
+  say.info(provider.voiceLabel(s)); // Batch v0.9.0: which voice, before the question
+  if (!(await askConfirm("Go?"))) return null;
+  return { id, s, provider, firstOnly, lock };
+}
+
+async function runApiTts(pieces, ttsDir, pre = null) {
+  pre ??= await apiPreflight(pieces, ttsDir);
+  if (!pre) return;
+  const { id, s, firstOnly, lock } = pre;
+  try {
+    if (lock.state !== "same") writeVoiceLock(ttsDir, voiceIdentity(id, s)); // the first run records the voice; later runs must match it
+    const r = await generateTts({ pieces, ttsDir, providerId: id, settings: s, only: firstOnly ? 1 : null, onProgress: (d, t) => status(`Generating ${d}/${t} …`) });
+    status(null);
+    saveSettings({ ttsProvider: id });
+    say.ok(`${r.generated} of ${r.requested} audio file(s) created in ${say.path(ttsDir)}`);
+    r.failed.slice(0, 10).forEach((f) => say.warn(`${f.id}: ${f.error}`));
+    if (r.failed.length) say.info("Choose the API option again to retry only the failed ones.");
+    if (firstOnly) say.info("Listen to u0001.mp3 now. If you like it, choose the API option again to do all the rest.");
+    return r.generated > 0;
+  } catch (e) {
+    status(null);
+    say.err(e.message);
+    log(`api tts failed: ${e.stack}`);
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// BIG-BLOCK MODE — few large audio files, cut back into pieces by the tool
+// ------------------------------------------------------------------------------------------
+async function runBlocksFlow(job, pieces, ttsDir) {
+  const s = getSettings();
+  const missingIds = new Set(findTtsAudio(pieces, ttsDir).missing);
+  const blocks = buildBlocks(pieces.filter((p) => p.type === "ur" && missingIds.has(p.ttsId)), { maxChars: s.blockChars });
+  if (!blocks.length) return;
+  const blocksDir = path.join(ttsDir, "blocks");
+  const { staled } = exportBlocks(blocks, blocksDir, { voice: s.ttsVoice, rate: s.ttsRate });
+  if (staled.length) say.warn(`Block audio whose text changed was moved to blocks/_stale/: ${staled.join(", ")}`);
+  say.ok(`${missingIds.size} pieces → ${blocks.length} block(s):  ${say.path(blocksDir)}`);
+  for (const b of blocks) say.plain(`   ${b.id}.txt   ${b.pieces.length} pieces · ${b.chars} characters`);
+  say.plain("\nTurn each block text into ONE audio file with the same name (B01.txt → B01.mp3 / .wav / .m4a …).");
+  say.info("Paste the whole text into any Urdu voice (site/app), or run make_blocks_audio.bat/.sh (edge-tts), or let an API do it from here.");
+  say.info("Do not edit the text. Each piece is its own paragraph ending with ۔ so the voice pauses there — that is how the tool finds the cuts.");
+
+  const workDir = jobPath(job, "work", "blocks");
+  for (;;) {
+    const { found } = findBlockAudio(blocks, blocksDir);
+    const hasCuts = blocks.some((b) => fs.existsSync(path.join(blocksDir, `${b.id}.cuts.txt`)));
+    const c = await askMenu(`Block audio found: ${found.size} of ${blocks.length}`, [
+      { name: "Split the block audio into pieces now", value: "split" },
+      ...(hasCuts ? [{ name: "Re-cut using my edited cuts file(s)", value: "recut" }] : []),
+      { name: "← Back (come back later)", value: "back" },
+    ]);
+    if (c === "back") return;
+    // look again NOW: the files may have been added while the menu was open
+    const now = findBlockAudio(blocks, blocksDir);
+    if (!now.found.size) { say.warn(`No block audio yet. Missing: ${now.missing.join(", ")}`); continue; }
+    if (now.missing.length) say.warn(`Not found yet (skipped for now): ${now.missing.join(", ")}`);
+
+    const reviewed = await splitAll({ blocks, found: now.found, ttsDir, blocksDir, workDir, settings: getSettings(), useCutsFile: c === "recut" });
+    if (!reviewed) continue;
+    const flagged = reviewed.filter((r) => r.flagged);
+    if (flagged.length) {
+      say.warn(`${flagged.reduce((a, r) => a + r.flagged, 0)} piece(s) marked CHECK (the tool is unsure about those cuts).`);
+      for (const r of flagged) say.plain(`   ${say.path(r.cutsFile)}`);
+      say.info("Open the file, listen to the block around the CHECK times, and fix the times if a cut is wrong.");
+      if (await askConfirm("Review the cuts file(s) now?", true)) {
+        for (const r of flagged) openInEditor(r.cutsFile);
+        await pause("Press Enter when you have saved your edits");
+        await splitAll({ blocks, found: now.found, ttsDir, blocksDir, workDir, settings: getSettings(), useCutsFile: true });
+      }
+    }
+    if (!findTtsAudio(pieces, ttsDir).missing.length) return;
+  }
+}
+
+async function splitAll({ blocks, found, ttsDir, blocksDir, workDir, settings, useCutsFile }) {
+  const out = [];
+  for (const b of blocks) {
+    if (!found.has(b.id)) continue;
+    try {
+      const r = await splitBlock({ block: b, audioPath: found.get(b.id), ttsDir, blocksDir, workDir, settings, useCutsFile, onStatus: status, log });
+      status(null);
+      const how = { asr: "listening + text alignment", length: "pauses + text length", manual: "your cuts file" }[r.method];
+      say.ok(`${b.id}: ${r.plan.length} piece(s) cut — found by ${how}${r.flagged ? `, ${r.flagged} marked CHECK` : ""}`);
+      r.warnings.forEach((w) => say.warn(w));
+      out.push({ id: b.id, ...r });
+    } catch (e) {
+      status(null);
+      say.err(`${b.id}: ${e.message}`);
+      log(`split ${b.id} failed: ${e.stack}`);
+      return null;
+    }
+  }
+  return out;
+}

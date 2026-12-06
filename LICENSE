@@ -1,0 +1,34 @@
+Awasil Dub CLI — Source-Available License, Permission Required
+
+Copyright (c) 2026 Ahmed-QDEV (the "Owner"). All rights reserved except as stated below.
+
+1. WHAT YOU MAY DO WITHOUT ASKING
+   You may read this source code, and download and run the software for your own personal,
+   non-commercial use (for example, to dub your own videos for yourself).
+
+2. WHAT NEEDS THE OWNER'S WRITTEN PERMISSION OR AGREEMENT
+   Without a prior written permission or agreement with the Owner you may NOT:
+   a. sell, rent, license or otherwise make money from the software, in whole or in part;
+   b. use it commercially, including to provide a paid service or to produce work for pay;
+   c. copy, republish, redistribute or host the software or its source code, in whole or in part;
+   d. create, publish or distribute modified versions or derivative works of it.
+   To ask for permission, contact the Owner through the GitHub profile Ahmed-QDEV.
+
+3. NOTICES
+   Any copy you are allowed to keep must keep this license and the copyright notice.
+
+4. THIRD-PARTY SOFTWARE AND SERVICES
+   This license covers only the code written for this project. The programs and services it
+   works with (for example FFmpeg, Whisper / faster-whisper, Seed-VC, Piper and other local
+   models, and online voice services such as Fish Audio) belong to their own owners and are
+   under their own licenses and terms, which you must follow yourself. Nothing here changes them.
+
+5. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. TO THE
+   MAXIMUM EXTENT PERMITTED BY LAW THE OWNER IS NOT LIABLE FOR ANY CLAIM, DAMAGE OR LOSS ARISING
+   FROM THE USE OF THE SOFTWARE, INCLUDING COSTS OF ONLINE SERVICES AND THE CONTENT YOU DUB.
+   YOU ARE RESPONSIBLE FOR HAVING THE RIGHTS TO THE VIDEOS, AUDIO AND VOICES YOU PROCESS.
+
+6. FUTURE VERSIONS
+   The Owner may release later versions under different terms. Each version is licensed under
+   the license file that came with it.

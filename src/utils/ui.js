@@ -1,0 +1,169 @@
+// ui.js — all terminal interaction in one place.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import chalk from "chalk";
+import inquirer from "inquirer";
+import { getSettings } from "../settings.js";
+
+// ------------------------------------------------------------------------------------------
+// Batch v0.9.0: the status line has a loading animation (braille dots) in front of its text.
+//  • The timer only runs while there IS a status text; status(null) stops it. It is unref'd, so it can never keep the program alive.
+//  • Every prompt (ask*) stops it first, and every say.* line clears the status line before printing, so nothing is drawn over a question or a message.
+//  • Not a terminal (pipes, tests, logs) → no animation: the text is printed as before.
+// ------------------------------------------------------------------------------------------
+export const SPINNER_FRAMES = {
+  braille: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+  ascii: ["|", "/", "-", "\\"],
+};
+export const SPINNER_INTERVAL_MS = 80;
+/** Frame i of a style; an unknown style falls back to braille. Pure. */
+export function spinnerFrame(i, style = "braille") {
+  const f = SPINNER_FRAMES[style] || SPINNER_FRAMES.braille;
+  return f[((i % f.length) + f.length) % f.length];
+}
+function spinnerStyle() {
+  const env = String(process.env.DUB_SPINNER || "").toLowerCase();
+  if (SPINNER_FRAMES[env]) return env;
+  try {
+    const st = getSettings().spinner;
+    if (SPINNER_FRAMES[st]) return st;
+  } catch { /* defaults */ }
+  return "braille";
+}
+
+let lastLen = 0;
+let currentText = null;
+let timer = null;
+let frameNo = 0;
+let style = "braille";
+
+function wipe() {
+  if (lastLen) process.stdout.write("\r" + " ".repeat(lastLen) + "\r");
+  lastLen = 0;
+}
+function draw() {
+  if (currentText === null) return;
+  const width = Math.max(10, (process.stdout.columns || 100) - 4);
+  const t = currentText.length > width ? currentText.slice(0, width - 1) + "…" : currentText;
+  const line = `${spinnerFrame(frameNo++, style)} ${t}`;
+  process.stdout.write("\r" + chalk.gray(line) + (lastLen > line.length ? " ".repeat(lastLen - line.length) : ""));
+  lastLen = line.length;
+}
+function stopTimer() {
+  if (timer) clearInterval(timer);
+  timer = null;
+}
+
+/** One self-updating status line with an animation (cleared and stopped by status(null)). */
+export function status(text) {
+  if (!process.stdout.isTTY) return text && console.log(chalk.gray(text));
+  if (!text) {
+    stopTimer();
+    currentText = null;
+    wipe();
+    return;
+  }
+  currentText = String(text);
+  if (!timer) {
+    style = spinnerStyle();
+    timer = setInterval(draw, SPINNER_INTERVAL_MS);
+    timer.unref?.();
+  }
+  draw();
+}
+/** Shows `text` with the animation while `fn` runs; always stops it afterwards. */
+export async function withSpinner(text, fn) {
+  status(text);
+  try {
+    return await fn();
+  } finally {
+    status(null);
+  }
+}
+// v1.0.0: a command the person has to TYPE is always yellow, so it stands out from the explanation around it.
+//  • say.cmd(text) / cmd(text) colour a command explicitly;
+//  • any line of a message that is only a command (indented, starting with a known program) is coloured automatically, so error texts and hints
+//    that carry a command on their own line are covered too. isCommandLine() is pure (tests).
+const COMMAND_START = /^\s{2,}(?:\.[\\/]|\$env:|(?:cd|pip3?|python3?|py|git|winget|npm|npx|huggingface-cli|ollama|brew|choco|scoop|Remove-Item|rm|unzip|Expand-Archive)(?=\s|$))/;
+export const isCommandLine = (line) => COMMAND_START.test(String(line));
+export const cmd = (t) => chalk.yellow(t);
+const colourCommands = (s) => String(s).split("\n").map((l) => (isCommandLine(l) ? chalk.yellow(l) : l)).join("\n");
+/** Any normal line first clears the status line (the next tick draws it again below), so the two never mix. */
+const out = (s) => {
+  if (process.stdout.isTTY && currentText !== null) wipe();
+  console.log(colourCommands(s));
+};
+
+export const say = {
+  title: (t) => out("\n" + chalk.bold.cyan(t)),
+  info: (t) => out(chalk.gray(t)),
+  ok: (t) => out(chalk.green("✔ ") + t),
+  warn: (t) => out(chalk.yellow("⚠ ") + t),
+  err: (t) => out(chalk.red("✖ ") + t),
+  plain: (t = "") => out(t),
+  /** v1.0.0: one command to type, indented, yellow. Several lines → each one. */
+  cmd: (t) => String(t).split("\n").forEach((l) => out("  " + chalk.yellow(l))),
+  path: (t) => chalk.underline(t),
+  /** v1.0.0: a clock line ("🕐 14:05:09 …") — the tool start, a step start, the end of every operation that took more than a minute. */
+  clock: (t) => out(chalk.gray("🕐 ") + chalk.gray(t)),
+};
+/** v1.0.0: gray text for a menu line (the summary totals in Settings). */
+export const gray = (t) => chalk.gray(t);
+
+export function banner() {
+  console.log(chalk.bold.cyan("\n  AWASIL DUB CLI") + chalk.gray("  — replaces the English speech with Urdu; everything else stays as it is\n"));
+}
+
+/** `def` (v0.15.0, optional) = the value or the index the arrow starts on. */
+export async function askMenu(message, choices, def) {
+  status(null); // Batch v0.9.0: the animation must never run under a question
+  const q = { type: "list", name: "v", message, choices, pageSize: 12 };
+  if (def !== undefined) q.default = def;
+  const { v } = await inquirer.prompt([q]);
+  return v;
+}
+export async function askText(message, def = "") {
+  status(null); // Batch v0.9.0: the animation must never run under a question
+  const { v } = await inquirer.prompt([{ type: "input", name: "v", message, default: def }]);
+  return v.trim();
+}
+export async function askConfirm(message, def = true) {
+  status(null); // Batch v0.9.0: the animation must never run under a question
+  const { v } = await inquirer.prompt([{ type: "confirm", name: "v", message, default: def }]);
+  return v;
+}
+export async function askNumber(message, def, { min = -Infinity, max = Infinity } = {}) {
+  status(null); // Batch v0.9.0: the animation must never run under a question
+  const { v } = await inquirer.prompt([{
+    type: "input", name: "v", message, default: String(def),
+    validate: (x) => (Number.isFinite(Number(x)) && Number(x) >= min && Number(x) <= max) || `Enter a number between ${min} and ${max}`,
+  }]);
+  return Number(v);
+}
+export async function askSecret(message) {
+  status(null); // Batch v0.9.0: the animation must never run under a question
+  const { v } = await inquirer.prompt([{ type: "password", name: "v", message, mask: "*" }]);
+  return v.trim();
+}
+export async function pause(message = "Press Enter to continue") {
+  status(null); // Batch v0.9.0: the animation must never run under a question
+  await inquirer.prompt([{ type: "input", name: "v", message }]);
+}
+
+/** Accepts drag-and-dropped paths (quotes, trailing space, ~) and checks the file exists. */
+export function cleanPath(raw) {
+  let p = String(raw).trim().replace(/^["']|["']$/g, "").replace(/\\ /g, " ");
+  if (p.startsWith("~")) p = path.join(os.homedir(), p.slice(1));
+  return path.resolve(p);
+}
+export async function askFile(message, { extensions } = {}) {
+  for (;;) {
+    const raw = await askText(message);
+    if (!raw) return null;
+    const p = cleanPath(raw);
+    if (!fs.existsSync(p) || !fs.statSync(p).isFile()) { say.err(`File not found: ${p}`); continue; }
+    if (extensions && !extensions.includes(path.extname(p).toLowerCase())) { say.err(`Unsupported file type. Supported: ${extensions.join(" ")}`); continue; }
+    return p;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "emerald",
+  "name": { "ar": "زمرّدي", "en": "Emerald" },
+  "text": "#F4FFF8",
+  "active": "#5CFF9D",
+  "outline": "#0B3D2E",
+  "outlineWidth": 4,
+  "shadow": 1,
+  "pillText": "#06281D"
+}

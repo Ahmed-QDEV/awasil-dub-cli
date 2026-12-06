@@ -1,0 +1,11 @@
+{
+  "id": "box",
+  "name": { "ar": "صندوق داكن", "en": "Dark Box" },
+  "text": "#FFFFFF",
+  "active": "#FFC400",
+  "outline": "#000000",
+  "outlineWidth": 0,
+  "shadow": 0,
+  "pillText": "#111111",
+  "box": { "color": "#000000", "opacity": 0.6, "padX": 0.5, "padY": 0.18, "radius": 0.35 }
+}

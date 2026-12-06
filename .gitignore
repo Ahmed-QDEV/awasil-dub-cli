@@ -1,0 +1,9 @@
+node_modules/
+Jobs/
+logs/
+settings.json
+*.log
+voices/
+models/
+__pycache__/
+Captions/

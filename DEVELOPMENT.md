@@ -1,0 +1,255 @@
+# Development notes
+
+## Design in one paragraph
+The video's own audio is the timeline and it never moves. English stretches are muted and filled with Urdu clips; every other sample (Arabic/Urdu speech,
+pauses, music, noise) is copied unchanged. Urdu clips are placed by a pure scheduler (`schedule.js`) and mixed by a streaming mixer (`mixer.js`).
+Nothing is concatenated, so no pause or kept sound can be shifted or shortened.
+
+## Module map
+```
+bin/dub-cli.js              entry → src/index.js (main menu, Settings, API menu)
+src/config.js               paths, env overrides, persisted-setting defaults
+src/settings.js             settings.json (beside the tool) merged over defaults
+src/jobs.js                 Jobs/<id>/job.json, statuses created→transcribed→reviewed→prompted→dubbed
+src/workflow/stages.js      the interactive steps 1–3 (1 transcribe · 2 review + builds the request · 3 Urdu audio) + `lipSync()` (+ optional API branches, big-block flow). Menu 4 is src/captions (below); lip-sync is opened from inside it · v1.0.0: `askBeforeWork()` = the ONE stop (voice copy, result, picture slow-down, style, finish); `audioSourceChoices()` (local model first); the order of fitting is cap → `planWithSlowdown` → `borrowRoom` → cut; `removeDraftFiles()` at the very end
+src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
+  chunker.js                silencedetect output → speech chunks cut inside pauses
+  languages.js              the 18 dubbing languages (Whisper FLEURS error ≤ 10 %) + Arabic for the ignore list only (IGNORE_EXTRA) · script · resolveLangs → roles en (dubbed) / ar (ignored) · checkPair · jobLangs
+  langPick.js               detected code → role (mapDetectedRoles) · uncertainty flags · merging · fallback scoring
+  voiceLibrary.js           saved voices: voices/<name>/reference.wav + voice.json · safe names · never overwrites without `replace`
+  stt.js                    whisper-ctranslate2 launcher (batches of bare file names) + JSON parser (segments, words)
+  mixed.js                  script of a word; runs of English / Arabic inside a line (pure)
+  keepPhrases.js            the Salam greeting (many Latin spellings) + user-listed phrases that stay in their original voice (pure)
+  levels.js                 50 ms frame levels → silence level that fits the recording; sound that no line covers (English that slipped through)
+  video.js                  probe the picture; put the dubbed audio on the original video (stream copy when possible)
+  lipsync.js                clips for a lip-sync service (Urdu stretches only), and putting the returned clips back
+  autofix.js                repairs mixed English+Arabic lines of the review file from text + pauses + the speaker's pace (step 2)
+  (src/utils/clock.js)      v1.0.0: clockText() · timed(label, fn): prints "<label> ended at HH:MM:SS (took …)" for operations > 60 s
+  fitting.js                v1.0.0: BALANCED fitting: tiers 50/70/85/100 % of (speed cap · picture floor · borrowed silence); planBalanced raises only the sentences still cut (uses planWithSlowdown's per-event caps / borrowShares / minFactors)
+  preview.js                v1.0.0: pickPreviewWindow — the ~30 s stretch with most Urdu sentences, whole sentences only (pure); workflow/preview.js runs it
+  requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines, compactLines
+  summary.js                v1.0.0: the simple terminal report (stepReport, step3Facts) — also appended to timing_report.txt and printed at the end of step-4 operations
+  (captions/ownText.js)     v1.0.0: Urdu cues for a tool-dubbed video from the tool's own translation + plan_fit.json timing (no Whisper)
+  (src/utils/python.js)     picks the Python that really has the modules for helper scripts (DUB_PYTHON, py -3, python, python3)
+  (src/utils/fishLocal.js)  commands / download for the local Fish Audio model (huggingface_hub with the right Python)
+  transcribe.js             step 1 orchestration (passes + the time-left tracker)
+  eta.js                    time left: etaFrom / formatEta / tracker (pure, injected clock)
+  reviewFile.js             review.txt render/parse/validate
+  promptBuilder.js          script (line/keep items) · request text · tolerant reply parser/validator
+  timeline.js               script + Urdu → events on the ORIGINAL timeline
+  schedule.js               WHERE each Urdu clip goes and HOW MUCH it is sped up (test | fit | global) + recommendations
+  report.js                 timing report built on schedule.js
+  mixer.js                  streaming mix on the original timeline (mute spans, add clips, cut at a wall)
+  voiceRef.js               Seed-VC reference sample: pickReference (pure, frame levels + script) · buildReference (ffmpeg → work/voice_ref.wav)
+  seedVcSetup.js            where Seed-VC is · git clone/pip commands (pip reads requirements-awasil.txt: filterRequirements/applyPrepare drop resemblyzer) · checkSeedVc (inference.py, modules, device) — never ships its code
+  voiceConvert.js           per-sentence Seed-VC → tts/_vc/ · fingerprint · resume · _stale · failure policy · applyConverted (the "findTtsAudio prefers _vc" rule)
+  assemble.js               prepare Urdu (trim/level), render clips (tempo/gain), call the mixer, encode · removeDraftFiles(): deletes a leftover output/test_dub.mp3 once step 3 succeeded (v1.0.0; test_dub.mp3 is no longer built)
+  analysisFilter.js         v1.0.0: step 1's cleaning question → FFmpeg filter for the 16 kHz ANALYSIS copy only (off | wind | noise)
+  slowdown.js               v1.0.0: slow the PICTURE (≥ ×0.85) where the Urdu still does not fit at the cap: warp/plan (pure) + warped audio and video builders; the timeline is warped
+  natgeo.js                 v1.0.0: dubbing styles (standard | natgeo): duck spans, ducks (attenuate the original instead of muting), broadcastNormalize (−24 LUFS / true peak ≤ −2 dBTP), summary
+  downloads.js              v1.0.0: sizes (measured when installed, ESTIMATES when not), totals, removeCommand() per installed item — Settings → Downloads and disk space
+  meanVcSetup.js            v1.0.0: the second voice-copy engine (MeanVC2 + audio.cpp, CPU): real sizes from the servers, download/unzip, check, per-sentence conversion command — never ships either project
+  ttsExport.js              tts/uXXXX.txt, manifest (stale audio), helper scripts, audio lookup
+  blocks.js                 big-block mode: grouping, Urdu normalisation, word alignment, cut finding, cuts file (pure)
+  blockRun.js               big-block mode I/O: block texts, block audio lookup, split into tts/uXXXX.wav
+src/api/                    optional automation
+  keys.js                   env → ~/.awasil-cli-settings.json "apiKeys"; OpenAI guard
+  http.js                   timeout, retry/back-off, credential redaction
+  ttsProviders.js           elevenlabs · fishaudio · azure   (one text → one mp3; each also: check · identity · voiceLabel · restore)
+  voiceLock.js              tts/_voice.json: the voice fingerprint, compare, restore, stale all audio
+  ttsRun.js                 plan (characters) + polite generation (2 parallel, resume, abort on bad key) — per piece only
+  aiProviders.js            claude · deepseek · kimi · ollama
+  translateRun.js           part by part, validate, re-ask only failed lines (≤3 tries)
+  lipsyncProviders.js       lip-sync services behind one interface (listModels · estimate · submit · poll · download): syncso · heygen · elevenlabs (api:false → manual steps)
+  lipsyncRun.js             generic runner: lipsync/_jobs.json, content-derived Idempotency-Key, polling back-off, resume, stop on 401/402/403 and on 3 identical failures
+src/captions/               STEP 4 "Video editing" = the Awasil Captions tool (v0.4.1) merged in v0.15.0; the wizard talks only to an injectable `io`, every external program goes through `deps`
+  index.js                  entry for the main menu: defaultParts() (prompt io, integrated store, deps, hooks) · videoEditing(parts)   (tests replace any part)
+  wizard.js                 the hub (start / settings / assets / back) and the four parts; hooks.listDubbed() offers the finished dubs, hooks.lipSync({jobId}) opens the main tool's lip-sync — as the FIRST entry of the hub menu (v1.0.0, asks which finished dub) and from part 4 (the picked dub)
+  io.js                     createPromptIo(ui): print/title/ask/secret/choose/confirm/wait/progress on the tool's own prompts; classifyLine(): ✔ ❌ ⚠ ⏳ markers → ok / err / warn / status line
+  i18n.js, languages.js     English-only messages (makeT) and the Whisper source-language menu (spokenLanguageLabel shows the measured error; NOT limited to 10 %)
+  settings.js               DEFAULT_SETTINGS · mergeSettings · createIntegratedStore (settings.json → captionsTool; keys via getKey/setKey; Whisper model and ffmpeg paths from the tool) · createSettingsStore (stand-alone file, tests)
+  dubbed.js                 listDubbedVideos(): Jobs/*/output/dub_fit_lipsync.mp4 then dub_fit.mp4
+  pipeline.js, transcript.js   transcript → cues → .ass → export; cue model, word times, verse flag
+  render/                   assBuilder (ASS text, RLM marks), measure (word widths), styles
+  services/                 whisperService (locator shared with step 1) · ffmpegService · llmService + translateService (anthropic · deepseek · ollama) · fontService + fontEntries (locked defaults, user presets) · themeService
+  utils/                    helpers · process (run) · retry · srt
+```
+
+## Job folder
+```
+Jobs/2026-11-21_my-lesson/       (v0.12.0: internal files live in operations/ — see SCHEMA §1; jobPath() routes by name; v1.0.0: lipsync/ is inside operations/, tts/ stays outside; renaming the folder by hand is followed by loadJob())
+  operations/job.json              { id, sourcePath, duration, status, stats, … }
+  operations/original_audio.wav    48 kHz stereo s16 — the base of the output
+  review.txt            human-edited transcript          (step 1 → 2)
+  operations/units.raw.json        what the tool produced
+  operations/units.json            validated units after review     (step 2)
+  operations/lines.json            { items: [line|keep …] }         (end of step 2)
+  translation_ur.txt    the AI reply; created with "past here"  (end of step 2, never overwritten)
+  translation_request[_partN].txt    translation_ur.txt [+ .prev.txt]
+  operations/timeline.json         ordered events                   (step 3)
+  tts/                  uXXXX.txt → uXXXX.mp3|wav · _manifest.json · _stale/ · helper scripts
+  tts/blocks/           B01.txt → B01.mp3 · B01.cuts.txt · _manifest.json · _stale/ · make_blocks_audio.*
+  output/               dub_fit.mp3 · dub_fit.mp4 · dub_fit_lipsync.mp4 · timing_report.txt   (no test_dub.mp3 since v1.0.0; older dub_xN.NN.mp3 variants are left alone)
+  tts/_vc/              converted sentences uXXXX.wav · _manifest.json (fingerprints) · _stale/   (v0.10.0, optional)
+  operations/work/                 chunks, per-pass whisper JSON, ur_raw/, voice_ref.wav (v0.10.0), scratch
+```
+
+## Formats
+**review.txt** — `[mm:ss.mmm - mm:ss.mmm] EN|AR|UR[?] | text`; `#` comments; minutes may exceed 59. Confident `AR` lines print `…` instead of the text (it reads back as empty); `AR?` lines and AR lines containing Latin letters keep it.
+`EN` span = the part of the original that is muted and replaced. `AR`/`UR` = kept. Anything outside the lines = kept.
+
+**units.json** — `[{ id:"u001", lang:"en"|"ar"|"ur", start, end, text, uncertain:false }]`
+
+**lines.json** — `{ items: [ {kind:"line", id:"L001", unitId, start, end, text, enSec} | {kind:"keep", id:"K001", lang, start, end, text} ] }`
+One `line` per English unit (1:1 with its original span). `keep` items reach the AI only as `>>> ARABIC RECITATION …` context markers.
+
+**Translation reply** — one `[L001] <Urdu>` per line. Parser accepts markdown fences, bold, `L001:` prefixes, wrapped lines, spacing in ids; echoed `>>>` lines and stray `[AR1]`-style tokens are dropped.
+Errors: missing line, empty text. Warnings: Latin letters or digits left in Urdu, unknown ids.
+
+**timeline.json** — `[{ id, type:"ur", lineId, ttsId, text, start, end } | { id, type:"keep", lang, start, end }]`
+
+## Mixed lines (`mixed.js`, `autofix.js` — offered at the start of step 2)
+No engine, no new listening. `findMixedLines` reads the TEXT: words are classed by script (`wordScript`: Arabic vs Latin letters; neutral words join the previous one) into runs (`scriptRuns`;
+a run with < 3 Latin / < 2 Arabic letters is absorbed). For a mixed line, `splitByText`:
+1. `measurePace`: letters per second of **sound** for clean English lines and clean Arabic lines of the same file (≤ 14 per language, spread over the file; one short ffmpeg `silencedetect` each, pauses ≥ 0.15 s removed — `soundIntervals`).
+   Arabic is counted by base letters only (no diacritics). The Arabic text of hidden lines is taken from `units.raw.json`. Needs ≥ 3 lines of a kind, else defaults (Arabic 2× slower).
+2. expected sound time of each run = its letters / that pace; the span's real sound time is shared in those proportions and mapped back to the clock (`timeAtSound`), so breaths inside a recitation do not shift the estimate.
+3. each cut snaps to the nearest silence ≥ 0.05 s within ±max(0.5 s, 12 % of the span) (longer pauses preferred) — middle of the pause; with none, the estimate, moved toward the English side by clamp(4 % of the span, 0.15, 0.8) s (Arabic protected).
+Parts tile the span exactly and are marked uncertain; the file is rewritten via `renderReview` (backup in `work/`), `?` marks are preserved (`parseReview` keeps them).
+Optional engine flags are filtered against `--help` (`optionalArgs` in `stt.js`); skipped ones surface as warnings.
+
+## Scheduling rules (`planSchedule`)
+For each `ur` event *i* (in order): `start = max(orig start, prevEnd + minGap, lastKeepEnd + gapAfterKeep)`; `nextStart` = start of the next event of any kind; `keepStart` = start of the next **keep** event (or the audio end).
+v0.15.0 — two walls in front of kept speech: `wallSoft = keepStart − gapBeforeKeep` (the pause the owner wants, default 0.45 s) and `wallHard = keepStart − gapBeforeKeepMin` (the floor, 0.15 s; `guard` where there is no kept speech). `gapBetween` (0.3 s) is the wanted silence between two Urdu sentences (`margin` of the slot).
+* `slot = nextStart − margin − start`, where `margin` is `gapBeforeKeep` before a kept event, `gapBetween` before another Urdu clip, `guard` at the end · `tempo = clamp(urduSeconds / slot, 1, cap)` (fit) · same value for all (global) · 1 (test). So the wanted pause is *aimed at by speeding up*, never by cutting.
+* `end = start + urduSeconds/tempo`. fit/global: `end > wallHard` ⇒ `cut` (clip faded out at `wallHard`, `cutSec` reported); `wallSoft < end ≤ wallHard` ⇒ `tight` (the cap was reached, the pause shrank but stays ≥ the floor); `end > nextStart − margin` ⇒ `spill` (it pushes the next clip later). test: never cut; `tight` is reported and `overlap` only past the floor.
+* Old callers that pass none of the new options get the old behaviour (`gapBetween = guard`, `gapBeforeKeep = guard`, `gapAfterKeep = 0`). The settings are `pauseBetweenSec` · `pauseBeforeRecitationSec` · `pauseBeforeRecitationMinSec` · `pauseAfterRecitationSec`; `minGapSec` was removed (settings version 4).
+* `recommend()` binary-searches the smallest global speed and the smallest cap that produce no `cut`; `null` if even ×2 is not enough.
+* The kept speech and everything outside English spans is never moved — enforced structurally (the mixer only writes inside English spans and clip extents).
+* **v1.0.0 — the order when a sentence does not fit:** (1) tempo up to `cap`; (2) `planWithSlowdown` (slowdown.js, video result + consent): the picture window of the sentence is stretched (factor ≥ `videoSlowMin`, only as much as needed; room is taken from the sentence's own window first, then from the Urdu events that follow before the next kept speech); every later event is moved by `warpTime`; the original audio is warped with it (the Arabic kept lies outside the slowed windows, so it is moved, never stretched); (3) `borrowRoom` (`silenceBorrow`): up to half of the shorter of the two silences next to the sentence, then half of the other (status `borrowed`); (4) `cut` at the wall. `mixTimeline(limitToOriginal:true)` always applies: a clip that would run past the end of the original is faded out there.
+* **Merged lines** are one event (timeline.js) — the scheduler sees one longer English span and one Urdu text; `mergedLineIds` lists the folded lines.
+
+## Mixer (`mixTimeline`)
+Streams the original WAV in 5 s chunks. Outside `mutes` the original samples pass through (Float32 holds s16 exactly ⇒ bit-identical). Inside a mute: 8 ms fade **inside** the span, then 0.
+Clips (48 kHz stereo s16 WAV) are added with 5 ms fade-in, 10 ms fade-out (40 ms when cut at `maxEnd`). Output length = max(original, last clip end) — only the test file can exceed the original.
+Level: Urdu is gain-matched (±12 dB, limiter) to the mean level of the English it replaces (`speechTargetDb`).
+
+## Big-block mode (step 3, manual route)
+1. `buildBlocks` groups the Urdu pieces that still lack audio into blocks ≤ `blockChars`. Block text = one piece per paragraph, each forced to end with `۔`. Block id/hash is kept in `tts/blocks/_manifest.json`; changed text ⇒ old audio moved to `_stale/`.
+2. The user produces `B01.<ext>`. `splitBlock` decodes it (48 kHz for cutting, 16 kHz mono for analysis) and runs `silencedetect` (`blockSilenceDb`, default −40 dB).
+3. **Finding cuts** (`planCuts`):
+   * *listening*: Whisper `--language ur --word_timestamps True` (`blockSplitModel`). Words are normalised (`normalizeWord`) and aligned to the known piece texts (Needleman–Wunsch; similarity ≥ 0.4 = good).
+     Each cut = the middle of the longest silence between the last aligned word of piece *k* and the first of *k+1*. Rejected (→ fallback) if the engine heard < 30 % as many words as the text has.
+   * *pauses + length*: dynamic programming picks N−1 pauses matching each piece's expected end.
+   * Status `ok` only when evidence agrees (aligned neighbours ≥ 55 % matched + a real pause; or an unambiguous pause structure: one sentence end per piece and exactly N−1 pauses ≥ 0.4 s). A speaking-speed sanity check (0.5×–1.9× block median) adds `check`.
+4. `B01.cuts.txt` (`id  start - end  OK|CHECK | text`) is editable; `splitBlock(useCutsFile:true)` re-cuts from it. Pieces are written as `tts/uXXXX.wav`.
+The API route does **not** use blocks (sentence by sentence is safer and faster; nothing to review).
+
+## API providers (as implemented; verify before relying on them)
+| Provider | Request | Notes |
+|---|---|---|
+| ElevenLabs | `POST api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128`, `xi-api-key`, `{text, model_id, seed}` (same seed every request; ElevenLabs documents it as best-effort determinism) | Urdu: **Eleven v3** only (their docs: v2 / Flash lack Urdu) |
+| Fish Audio | `POST api.fish.audio/v1/tts`, `Authorization: Bearer`, header `model: s2.1-pro-free`, `{text, format, mp3_bitrate, reference_id, temperature, top_p, latency, prosody}` — the last four are Fish's documented defaults sent EXPLICITLY on the cloud | docs checked 2026-11-27: **no `seed` parameter, and no stated format for `reference_id`** (their example is 32 hex characters → only a warning); cloud REQUIRES a voice id; Urdu quality unverified |
+| Azure Speech | `POST {region}.tts.speech.microsoft.com/cognitiveservices/v1`, SSML, `Ocp-Apim-Subscription-Key` | voices `ur-PK-AsadNeural` / `UzmaNeural`; written from knowledge, not re-checked |
+| Claude | `POST api.anthropic.com/v1/messages` | default model `claude-sonnet-5-5` (editable) |
+| DeepSeek / Kimi / Ollama | OpenAI-*compatible* chat schema / `/api/chat` | — |
+
+Add a voice provider: entry in `TTS_PROVIDERS` (`label`, `note`, `keyName`, `check(settings)`, `identity(settings)`, `voiceLabel(settings)`, `restore(identity)`, `synth(text, settings, key) → Buffer`), its key name in `ENV_NAMES` (`keys.js`), defaults in `config.js`. OpenAI/ChatGPT must not be added (`assertNotOpenAi`).
+
+## Tests
+| Script | Covers |
+|---|---|
+| `tests/pure.test.js` | time, chunker, language logic, review file, script/prompt/reply parsing, timeline, **scheduler**, report, tts export |
+| `tests/levels.test.js` | frame levels, auto silence level, uncovered sound (a quiet word under the old fixed threshold is found), LUFS |
+| `tests/lipsync.test.js` | clip planning (200 random layouts: never over kept speech), probe, copy-mux, export, compose with real frame colours |
+| `tests/fishlocal.test.js` | suggested commands, download with an injected Python |
+| `tests/release.test.js` | version contract, the guard fails when it should, the AI prompt speaks only to the AI |
+| `tests/mixed.test.js` | script of a word, the three real mixed lines found, this speaker's pace, cut placement with a pause / without / mis-measured pace / three stretches |
+| `tests/autofix.test.js` | real audio, **no engine installed**: a mixed line split in its real pause, other lines untouched, `?` survives the file round trip, pace measured on sound time |
+| `tests/python.test.js` | picking the interpreter that has torch (simulated machine: `python` without it, `py -3` with it), none found, dedupe, `DUB_PYTHON` |
+| `tests/mixed-step1.test.js` | step 1 with a fake engine: mixed line reported not changed, hidden Arabic text, vocabulary hint only on the English pass, unsupported flags skipped |
+| `tests/blocks.test.js` | grouping, normalisation, alignment with misheard/missing words, cuts by listening and by pauses, ambiguity → CHECK, cuts file |
+| `tests/audio.test.js` | real ffmpeg: **untouched audio bit-identical**, original length kept, Urdu placed/sped/cut, test mode overlaps, WAV reader |
+| `tests/blocks-audio.test.js` | real ffmpeg: a synthetic block split by pauses and by (fake) word timestamps, fallback, edited/invalid cuts file, stale handling |
+| `tests/api.test.js` | mocked `fetch`: request shapes, retry, redaction, OpenAI block, resume, failures, translation retry, **one voice**: same voice id/params in every request, no `references`, empty Fish id refused, `_voice.json` |
+| `tests/v0_09.test.js` | v0.9.0: "past here" reply file, large-v3 + settings migration, time left (pure + fake engine that takes time), loading animation + program output splitter, probability %, block size 2999 (random layouts), menu numbering |
+| `tests/v0_10.test.js` | v0.10.0: reference sample on synthetic frames (cleanest, ≤ 25 s, no Arabic), command building with spaces/Arabic, fingerprint, resume, `_stale`, one failing sentence, 3 failures in a row, Python missing — with the FAKE Seed-VC in `tests/fake-seedvc/` |
+| `tests/v0_11.test.js` | v0.11.0: planSegments maxLen, Sync Labs and HeyGen with FAKE services (models, estimate, request shapes, small and direct upload, resume without a second create, 401, 3 identical failures, 20 MB limit) |
+| `tests/smoke-lipsync.test.js` | (v0.15.0: reached through menu 4 → Video editing → part 4 → lip-sync, the finished dub picked from the Jobs list, captions part in test mode) the lip-sync menu flow with a fake HeyGen: key → modes → estimate → consent "No" sends NOTHING → "Yes" → ONE clip → the rest → dub_fit_lipsync.mp4; the key appears nowhere |
+| `tests/v0_12.test.js` | v0.12.0: the REAL broken AI reply (one line, `\[L002]`, lost `[`, twice, no spaces in the first copy) · "no spaces" error · prompt rules and per-part line count · `operations/` routing · tidying an old job (nothing overwritten or lost) · an untidied file still found |
+| `tests/v0_14.test.js` | v0.14.0: compatible-Python search (3.10 → 3.11 → 3.12; 3.13 refused) · environment paths and commands · planSetup · winget command · cap 1.5 and its one-time settings migration · cap 1.5 vs ×1.45/×1.71 sentences |
+| `tests/smoke-seedvc-install.test.js` | v0.14.0 (+ v0.15.0: pip reads `requirements-awasil.txt` — resemblyzer left out, the original untouched; the manual route prints the same step): the installer with FAKE git/python/py/winget on PATH: only 3.13 → clear message; 3.11 → clone → venv → pip inside it (never the base Python); retry; Windows mocked: winget installs 3.10; declined / no winget; "show commands"; skip |
+| `tests/v0_13.test.js` | v0.13.0: language table and pair rules · role mapping (en+ar unchanged, es+ar, en+ru, off) · review file with other tags · AI instructions (default byte-identical, other pairs, off) · step 1 with a fake engine for es+ar, off, es+fr · saved voices (names, save/list/remove safety, reference priority, fingerprint) |
+| `tests/v0_15.test.js` | v0.15.0: pauses (wanted pause by speeding up; floor and `tight`; pause after the recitation; between sentences; 200 random layouts never closer than the floor; defaults and settings version 4; the report) · languages (18 at ≤ 10 %, Arabic only for ignore, `checkPair`) · Seed-VC list filter (`filterRequirements`, `applyPrepare`, `commandText`) · `listDubbedVideos` |
+| `tests/captions/*.test.js` (`node --test`) | Video editing: `core` (SRT, transcript model, settings store + migration, fonts/themes, ASS, English-only messages: every used key exists, none unused) · `ai` (LLM client, JSON contract, translation chunks, clips) · `fontentries` (locked/user fonts, names, validation) · `safearea` (real ffmpeg pixel check of the 20 % margin with Amiri) · `io` (marker lines, the prompt adapter) · `whisper` (engine located like step 1, arguments, cache) · `wizard` (whole flow in test mode incl. files only under `Captions/`; dubbed list; lip-sync hook with/without the job; the shared key store, a refused key) |
+| `tests/smoke-captions.test.js` | v0.15.0: main menu → 4 → styles/themes/fonts → settings: the key lands in the shared key file, not in settings.json → start/cancel → back |
+| `tests/fallback.test.js` | engine without a language field → per-language scoring, `?` marks, warning |
+| `tests/smoke-vc.test.js` | the menu flow with the Seed-VC step answered Yes: question → reference cut from the video → ONE trial sentence → the rest → assembly uses the converted audio → second run converts nothing |
+| `tests/smoke-settings.test.js` | v0.13.0: Settings → the two language options (off, refused pairs, mixed-split note) → saved voices (rights confirm, cleaned name, mono 24 kHz, default). `smoke-vc` also covers: save offer after the trial · "Whose voice?" → saved voice → nothing converted again |
+| `tests/v1_00.test.js` | v1.0.0 (34 tests): yellow commands · downloads/sizes/removal commands · MeanVC2 (fake servers, fake program) · Salam fragments · hiding the ignored script (Arabic/Han/Hangul/Devanagari/Cyrillic/Thai) · analysis cleaning on synthetic signals · clock · borrowRoom · picture slow-down (warp, plan, real ffmpeg) · never longer than the original · short-line merging (`checkMerges`, `buildTimeline`) · NatGeo ducks + loudness (real ffmpeg) · status labels · renamed job folders · lip-sync entry first in the Video-editing hub · audio-source order · removal of a leftover test_dub.mp3 |
+| `tests/v1_00b.test.js` | v1.0.0 second round (8 tests): fitting tiers · preview window · requirements · mixed split for any two scripts · own-text captions · the simple report |
+| `tests/smoke-preview.test.js` | v1.0.0: step 3 with a PREVIEW, the owner says "stop", then runs step 3 again (resume: Urdu audio reused, audio-source question not asked again) |
+| `tests/smoke-style.test.js` | v1.0.0: the whole step 3 with the ONE stop: every question answered once at the start, result video, picture slowed, National Geographic style, `plan_fit.json` (`plan`, `slowed`, `mixStyle`), job label |
+| `scripts/run-tests.mjs` | v1.0.0: `unit` · `smoke` · `all` — runs every file one by one, does NOT stop at the first failure, prints a summary, exit code 1 if any failed (the lists UNIT and SMOKE are the one place that names the files) |
+| `tests/smoke*.test.js` | whole menu flow with stubbed chalk/inquirer, fake engine, real ffmpeg: manual · automatic API · big-block · step-2 repair |
+
+**Not covered (v1.0.0 adds):** the real MeanVC2 / audio.cpp (a fake program stands in; how it handles Urdu is unknown) · winget · the real timings behind `requirements.js` (estimates; sources disagree) · re-encoding only the slowed stretches of the picture (considered, NOT done: risk of a broken join) · the National Geographic delivery spec (not found; the numbers are public broadcast values) · wind/noise cleaning on real recordings (synthetic signals only) · everything on Windows and on real hardware. **Not covered:** the real whisper-ctranslate2 (also in Video editing, and Whisper on Urdu captions); a real AI translating captions; a real `pip install -r` of Seed-VC on Windows (only fake programs on PATH) and which other package might fail to build there; the real export of a long video; the real (a fake engine stands in; its JSON fields `language`, `avg_logprob`, and `words[]` with `--word_timestamps` are assumptions with fallbacks) — in particular how well
+Whisper transcribes **Urdu** speech; real provider servers; Windows; real inquirer/chalk rendering; real music/noise under English speech.
+
+## Owner decisions (standing — keep them even when the chat is gone)
+Claude's memory is off for this owner, so the project's own docs are the memory.
+1. **The final version is always "speed up each stretch only as much as needed" (`dub_fit.mp3`). No question.** The only last question is video or audio only.
+2. **The Urdu is matched to the loudness of the Arabic that stays** (LUFS), not to the English it replaces.
+3. **Arabic, the Salam greeting, pauses and every other sound stay untouched, on the original timeline.** Arabic text is not printed in the review file (only where it helps to check).
+4. **No re-listening for mixed English/Arabic lines** (it wastes time): split from the text, this speaker's pace and the audio's own pauses.
+5. **API voice = sentence by sentence, assembled automatically.** Blocks are only for the manual route.
+6. **OpenAI/ChatGPT is never used** (`assertNotOpenAi`, tested).
+7. **Never write a secret into the repo, tests, docs or a zip.** Keys live in `~/.awasil-cli-settings.json` or environment variables. A key pasted in chat is treated as exposed: tell the owner to revoke it.
+8. **Fish Audio: only documented model names are sent** (anything else makes the server use the paid model); the free model is `s2.1-pro-free`.
+9. **Lip-sync touches only the Urdu stretches**; kept speech keeps its real lips.
+10. **One voice for every sentence (v0.9.0).** Every request of a run carries the same voice id and the same explicit parameters (Fish: `reference_id`, never an inline `references`); the settings are read once per run; a Fish cloud request without a voice id is refused before it is sent; `tts/_voice.json` makes a later run with another voice stop and ask (regenerate all → old audio to `_stale`, or go back).
+11. **The Whisper models are large-v3 by default — "always"** (text, language detection, block listening). A saved settings.json that still holds the OLD defaults is upgraded once; a value the owner chose stays (`settingsVersion`).
+12. **Step 1 starts without a question; step 2 builds the translation request without a question**; `translation_ur.txt` is created holding `past here` and is **never written over** (the AI prompt never mentions it). The menu numbering since v0.9.0: 1 Transcribe · 2 Review · 3 Urdu audio · 4 Lip-sync — and since v0.15.0: 4 **Video editing** (lip-sync is an option inside its part 4).
+13. Numbering (owner decision, changed 2026-12-02): **the newest release is 1.0.0** (the combined release below); every earlier release is 0.x in time order (0.1.0 first … 0.15.0). The numbers used in earlier chats are mapped in the note at the top of CHANGELOG.md (old 1.0.0 → 0.13.0, 1.0.1 → 0.14.0, 1.1.0 → 0.15.0). Test files carry the 0.x numbers (`v0_13` … `v0_15`) and the new one is `v1_00`. Do not renumber again without the owner asking.
+14. **Voice conversion is optional and never blocks the core path (v0.10.0).** Seed-VC is local (no data leaves the machine except its own model download), never bundled (GPL-3.0 as listed by a mirror; repository archived), asked once per run (Yes / Not now / Never → `voiceConvert`), always starts with ONE sentence the owner can listen to, never touches `tts/uXXXX.*`, and any problem (no Python/GPU/Seed-VC, a failed sentence) falls back to the original voice with a clear message. Arabic/Salam/pauses are unchanged (decision 3). `--length-adjust` stays 1.0.
+
+15. **Nothing is sent to a lip-sync service without explicit consent (v0.11.0).** Order, every time: key → models (asked of the service when it can be) → estimate → a warning that faces and audio leave the computer → consent (default No) → ONE clip first → the rest. Only Urdu stretches are ever sent. Prices are never claimed, only estimated. Resume never re-sends; 401/402/403 and 3 identical failures stop the run. ElevenLabs has no API route (manual steps only). No third-party code is bundled.
+
+16. **The job folder shows the owner only what he uses (v0.12.0).** At the top: `review.txt`, `translation_request*.txt`, `translation_ur.txt`, `output/` — and `tts/` (the person works in it, and compares `tts/_vc`). Everything else is in `operations/` (v1.0.0: `lipsync/` moved in; `tts/` was moved in and **taken out again at the owner's request 2026-12-03**) (`jobPath()` is the only place that knows this). Older jobs are moved there on first use: never overwrite, never delete. The AI prompt must forbid exactly the failures seen in real replies (repeat, escaped tags, joined words), and the reader must survive them or refuse with a message the owner can act on.
+
+17. **The two source-language settings (v0.13.0).** *Language to translate and dub* (`dubLang`, default English) and *language to ignore* (`ignoreLang`, default Arabic, or **off** = dub the whole recording). The target stays Urdu. The dubbing list holds only languages Whisper handles at **≤ 10 %** error on clean read speech (v0.15.0, owner's limit; was ≤ 30 %; large-v2 numbers; large-v3, the tool's default, was not measured here) — **Arabic (16 %) is the one deliberate exception, only in the ignore list** (`IGNORE_EXTRA`): ignored speech is never translated, and Arabic is the owner's core case. Languages are picked, not typed. Inside the tool the role tags stay `en`/`ar`; real languages appear only at the edges (Whisper `--language`, review tags, the AI request, messages). Automatic splitting of mixed lines exists only for a Latin-script dubbed language + Arabic ignored language.
+18. **Saved voices (v0.13.0).** A voice cannot be saved "as text": Seed-VC is zero-shot and needs a 15–25 s recording each time, so a saved voice IS that recording, stored only on the owner's computer, offered as a choice at step 3 and optionally as the default. The tool reminds the owner to use only voices he has the right to use.
+
+19. **Seed-VC in its own environment (v0.14.0).** Seed-VC pins PyTorch 2.4.0 (wheels for Python ≤ 3.12), so on the owner's Python 3.13 pip failed with ResolutionImpossible. The installer now never installs into a system Python: it makes `models/seed-vc-env` (venv) from Python 3.10 → 3.11 → 3.12, and on Windows offers `winget install Python.Python.3.10` when none exists (asked first). This also keeps the pinned PyTorch away from the one the local Urdu voice model uses. The speed-up cap default is 1.5 (owner's request); a saved 1.35 migrates once.
+20. **Natural pauses (v0.15.0).** Four settings (0.3 between sentences · 0.45 before the recitation, floor 0.15 · 0.3 after it). The scheduler speeds the Urdu up (within the cap) to *aim at* the wanted pause and lets it shrink to the floor rather than cutting; only past the floor does it cut. `minGapSec` is gone.
+21. **STEP 4 is "Video editing" (v0.15.0)** = the Awasil Captions tool, merged with its rules unchanged (locked default fonts, look settings only inside a font entry, 20 % safe area, RTL marks, verses, the AI contract). Its look and feel is the main tool's: arrow-key menus, `say` lines, the status animation, English only. Integration: same Whisper engine and model, same ffmpeg, **same API keys** (shared key file; they are never written into settings.json), settings under `captionsTool`, output in `Captions/` with internals in `Captions/operations/`. The Whisper *source-language* menu of this step is not limited to 10 % (Arabic is its main use) but shows each language's measured error.
+22. **Lip-sync is an option inside part 4 of Video editing (v0.15.0)** and takes the job of the dub picked in part 1 (`lipSync({ jobId })`, no "which video?"). It makes a new video, so the order of work is lip-sync first, captions last.
+23. **Seed-VC installs without `resemblyzer` (v0.15.0)** — it is imported only by the project's `eval.py`; its dependency `webrtcvad` has no Windows wheel and its compile needs the Windows SDK (the owner's install stopped at `io.h`). The installer works from a filtered copy (`requirements-awasil.txt`) and never edits the project's file.
+
+24. **ONE stop with ALL the questions, at the start of step 3 (v1.0.0, owner 2026-12-03).** After the Urdu audio exists the tool asks everything together — voice copy (engine, whose voice, convert all without stopping | stop after ONE sentence), video or audio result, picture slow-down, dubbing style, preview yes/no (the finish/shutdown question was REMOVED) — and then asks NOTHING, so the run is unattended while the computer stays on. No "last touch" question at the end. The last answers become the next defaults (`lastResult`, `voiceCheck`, `videoSlow`, `mixStyle`); the shutdown choice is never saved.
+25. **Short lines are merged by the AI, not crammed (v1.0.0).** A line spoken in ≤ 1.5 s is marked `(SHORT x s)` in the request; the AI may merge it with a neighbour (silence ≤ 1 s) by writing the whole Urdu sentence on the first line and `=` on the others; `checkMerges` validates; `buildTimeline` makes one event.
+26. **Balanced fitting (v1.0.0, owner 2026-12-04):** speed-up (cap ×1.5), slowed picture (≥ ×0.85, video result + consent) and borrowed silence (≤ half) are NOT pushed to their limit one after another — over-using one is audible/visible. Every sentence gets the gentlest tier of TIER_SHARES [0.5, 0.7, 0.85, 1]; a sentence still cut is raised to the next tier. Inside a tier: speed → picture → silence → cut. **The dub is never longer than the original** (also for audio only).
+27. **Never show the ignored language's letters (v1.0.0):** every run of its script becomes `…` (any script the masking knows, not only Arabic). **Superseded (owner 2026-12-04):** the rule for the ignored language is the SCRIPT — `isIgnorable(code, dub)`: WER ≤ 10 % OR a script different from the dubbed language's (Urdu never). The mixed-line split and the masking work for any two scripts (`scripts: {dub, ignore}`; `mixed.js` `wordScript`/`scriptRuns`). Known limit: CJK text without spaces splits less precisely.
+28. **No shutdown option (v1.0.0):** the owner only meant the computer must stay on/awake; `finish.js` was deleted. **Preview** is a question of the single stop; after it the tool asks once whether to go on. **API pre-flight** (`apiPreflight`) runs inside the stop. **Reports:** the simple terminal report (step 3, step 4 export, lip-sync) carries the recommended computer; `dub_fit_lipsync.mp4` is in `output/`. **Captions** of a tool-dubbed video come from `ownUrduCues` (no second transcription). **Version stays 1.0.0 until the GitHub upload.** `.gitignore` is in place; the licence is the owner's decision; CI optional.
+28. **National Geographic dubbing style (v1.0.0):** the original is ducked (not muted) 12 LU under the Urdu and the mix is normalised to −24 LUFS, true peak ≤ −2 dBTP. The official spec was not found — say so, keep the numbers editable, and ask the owner for the channel's document.
+29. **Whisper models: only large-v3 and medium (v1.0.0).** A saved smaller choice becomes medium once (`settingsVersion` 5).
+30. **A job folder renamed by hand is followed (v1.0.0):** the folder name is the id; `loadJob` corrects `job.json` and keeps `renamedFrom`.
+31. **Job labels (v1.0.0):** `Dubbed · voice copied (engine) · National Geographic style · picture slowed in places · lip-sync` — an extra only when it really happened.
+32. **Lip-sync is also the FIRST entry of the Video-editing hub menu (v1.0.0)** (it had been buried at the end of part 4 and the owner could not find it).
+33. **No `test_dub.mp3` (v1.0.0, owner 2026-12-04):** the tool no longer builds it (a second full render that could overlap the Arabic); one left by an older version is deleted when step 3 has finished successfully — only then, only that name. It was not renamed into the outputs because it may overlap kept speech and is not a complete result.
+34. **RVC is deliberately not added (v1.0.0):** it needs per-voice training on a GPU; the tool works from one short sample. MeanVC2 is the second, small engine.
+35. **Docs are part of every release (owner 2026-12-03):** README, USER_GUIDE, SCHEMA, DEVELOPMENT and CHANGELOG are all updated with every detail; code comments are English; `npm test` never stops at the first failure.
+
+## Roadmap — requested by the owner for the NEXT update (2026-12-03/04). NOT started in 1.0.0.
+1. **Works on Linux and Hugging Face.** Already portable: Node ESM, all paths relative to the tool's folder (`PROJECT_ROOT`) with env overrides, FFmpeg/Whisper through configurable binaries, tests run on Linux. Windows-only today and to be handled: the winget Python install and the PowerShell removal commands in `downloads.js`, the audio.cpp *Windows* CPU package in `meanVcSetup.js` (needs a Linux asset and a platform switch), `py -3` lookups in `python.js`. Hugging Face Spaces adds: no interactive terminal (a thin web/HTTP front or non-interactive flags over the same workflow functions), ephemeral disk (jobs and models must live in a mounted/persistent path), the model cache through `HF_HOME`, port 7860, no GPU on the free tier (CPU engines only).
+2. **Ready to export as a package independent of any runner.** `bin` is already declared in `package.json`; to do: a self-contained distributable (`npm pack` contents list, or a Docker image with Node + FFmpeg + whisper-ctranslate2, or a Node single-executable build), a documented `DUB_*` environment/config surface, no reliance on the current directory or on a particular shell, fonts/themes bundled, and a check that it runs from a clean folder.
+3. **Ready to upload to GitHub.** To do: `.gitignore` (Jobs/, models/, voices/, Captions/, settings.json, logs, node_modules), a LICENSE (**the owner must choose** — `package.json` says UNLICENSED/private today; the Amiri fonts keep their SIL OFL files), remove `"private": true` only when the owner decides, a CI workflow (Node 18/20 + FFmpeg: `npm test`, `npm run smoke`, a secrets scan), a GitHub-facing README (English) with badges-free quick start, issue templates optional, version tags `v1.0.0`. Never commit a key (decision 7).
+Order suggested: (3) first — it is only files; then (1) the platform switches; then (2) the package, because it should be built from the Linux-tested tree.
+
+## Conventions and release (from the owner's method file)
+- Plain semver. Newest CHANGELOG entry first; heading `## [x.y.z] — YYYY-MM-DD — title`; Arabic; what changed by area, why (root cause — say plainly when it was our own mistake), what was removed, known limits, and a closing "لم يُجرَّب" list.
+- README title carries the version (`# Awasil Dub CLI — vX.Y.Z`); `tests/release.test.js` asserts `package.json`; `scripts/check-release.mjs` ties README, CHANGELOG, docs and tests together (`npm run check`).
+- Every non-obvious change carries a short comment `// Batch vX.Y.Z: why` (this tool's releases are its batches).
+- Program-level check before release (not shipped — `tsc` is a developer tool): `tsc --allowJs --checkJs --noEmit --noUnusedLocals …` over `src/` and `bin/`; fix unused imports/locals and undefined names. Then `node --check`, `npm test`, `npm run smoke`.
+- Destructive file rewrites back up first (`work/review.before_*.txt`, `translation_ur.prev.txt`) and ask first; unreadable/invalid AI replies are errors, never silently repaired.
+- Release: bump `package.json` + README title + the version test, add the CHANGELOG entry at the TOP, run the checks, zip as `awasil-dub-cli-vX_Y_Z.zip` without `node_modules`/`Jobs`/`logs`/`settings.json`, delete superseded zips.

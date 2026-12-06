@@ -1,0 +1,25 @@
+{
+  "name": "awasil-dub-cli",
+  "version": "1.0.0",
+  "description": "Replaces the English speech of a video with Urdu speech. Everything else in the original audio — Arabic recitation, the Salam greeting, pauses, any other sound — stays exactly as it is. Transcription, human review, AI translation request, Urdu voice (manual, blocks, API or local), timeline-preserving assembly, video, optional lip-sync clips.",
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "bin": {
+    "awasil-dub": "./bin/dub-cli.js"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "start": "node ./bin/dub-cli.js",
+    "test": "node scripts/run-tests.mjs unit",
+    "smoke": "node scripts/run-tests.mjs smoke",
+    "check": "node scripts/check-release.mjs",
+    "test:all": "node scripts/run-tests.mjs all"
+  },
+  "dependencies": {
+    "chalk": "^5.3.0",
+    "inquirer": "^9.2.23"
+  }
+}
