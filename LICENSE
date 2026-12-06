@@ -3,13 +3,15 @@ Awasil Dub CLI — Source-Available License, Permission Required
 Copyright (c) 2026 the owner of this GitHub account and repository (the "Owner"). All rights reserved except as stated below.
 
 1. WHAT YOU MAY DO WITHOUT ASKING
-   You may read this source code, and download and run the software for your own personal,
-   non-commercial use (for example, to dub your own videos for yourself).
+   You may read this source code, and download and run the software for your own use, or for
+   the internal use of your company or organization (for example, to dub your own videos or your
+   organization's own videos), as long as you do not do any of the things listed in section 2.
 
 2. WHAT NEEDS THE OWNER'S WRITTEN PERMISSION OR AGREEMENT
    Without a prior written permission or agreement with the Owner you may NOT:
-   a. sell, rent, license or otherwise make money from the software, in whole or in part;
-   b. use it commercially, including to provide a paid service or to produce work for pay;
+   a. sell, rent, license or otherwise make money from the software itself, in whole or in part;
+   b. offer the software, or a service built on it, to third parties (paid or free), including
+      dubbing other people's work for pay as a service powered by this software;
    c. copy, republish, redistribute or host the software or its source code, in whole or in part;
    d. create, publish or distribute modified versions or derivative works of it.
    To ask for permission, contact the Owner through the profile of the owner of this GitHub

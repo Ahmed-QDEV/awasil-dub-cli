@@ -1,7 +1,7 @@
 {
   "name": "awasil-dub-cli",
   "version": "1.0.0",
-  "description": "Replaces the English speech of a video with Urdu speech. Everything else in the original audio — Arabic recitation, the Salam greeting, pauses, any other sound — stays exactly as it is. Transcription, human review, AI translation request, Urdu voice (manual, blocks, API or local), timeline-preserving assembly, video, optional lip-sync clips.",
+  "description": "Replaces the speech of one language in a video or audio file (default English; 18 languages supported) with Urdu speech, leaving everything else (e.g. Arabic recitation, pauses, music) untouched. Tested so far with English, Arabic and Urdu.",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
