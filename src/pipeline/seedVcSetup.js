@@ -1,9 +1,9 @@
 // Batch v0.10.0: new.
 // seedVcSetup.js — where Seed-VC lives and how to install / check it. The tool NEVER ships Seed-VC code or weights (GPL-3.0 as listed by a mirror
-// of the project; the repository is archived): it only runs `git clone` + `pip install` on the owner's machine, after he agrees.
+// of the project; the repository is archived): it only runs `git clone` + `pip install` on the maintainer's machine, after he agrees.
 //   • setupCommands() — pure: the exact commands (also printed so he can run them himself).
 //   • checkSeedVc()   — is inference.py there, does Python have the modules, which device would run it (cuda / mps / cpu)?
-// Commit pinning: the owner's copy is whatever `git clone` fetched the FIRST time; its commit is saved (seedVcCommit) and later setups check out
+// Commit pinning: the maintainer's copy is whatever `git clone` fetched the FIRST time; its commit is saved (seedVcCommit) and later setups check out
 // exactly that commit. (The tool does not carry a commit number of its own: it could not be verified from here, and an invented one would be worse than none.)
 import fs from "node:fs";
 import path from "node:path";
@@ -16,14 +16,14 @@ export const SEEDVC_REPO = "https://github.com/Plachtaa/seed-vc";
 export const SEEDVC_MODULES = ["torch", "torchaudio", "librosa", "scipy", "huggingface_hub", "munch", "einops"];
 // Python 3.10 is what the project suggests
 export const SEEDVC_PYTHON_HINT = "3.10";
-// v0.14.0: the project pins torch==2.4.0, which has wheels for Python 3.8–3.12 only (the owner's Python 3.13 failed with "ResolutionImpossible").
+// v0.14.0: the project pins torch==2.4.0, which has wheels for Python 3.8–3.12 only (the maintainer's Python 3.13 failed with "ResolutionImpossible").
 // So Seed-VC gets its OWN environment (a venv) made from one of these, in this order of preference — and Python 3.10 is what the tool installs when none is there.
 export const SEEDVC_PYTHON_OK = ["3.10", "3.11", "3.12"];
 export const SEEDVC_PYTHON_AUTO = { version: "3.10", wingetId: "Python.Python.3.10", downloadPage: "https://www.python.org/downloads/release/python-31011/" };
 
 // v0.15.0: packages of the project's requirements.txt that are NOT installed. resemblyzer is imported only by the project's evaluation script (eval.py, which
 // scores speaker similarity) — never by inference.py. Its dependency webrtcvad has no ready-made Windows build on PyPI, so pip compiles it, and that needs the
-// Windows SDK: on the owner's computer it stopped the whole installation with "fatal error C1083: Cannot open include file: 'io.h'".
+// Windows SDK: on the maintainer's computer it stopped the whole installation with "fatal error C1083: Cannot open include file: 'io.h'".
 export const SEEDVC_SKIP_PACKAGES = ["resemblyzer"];
 export const SEEDVC_REQUIREMENTS_FILE = "requirements-awasil.txt"; // a copy of requirements.txt without those packages; the project's own file is never changed
 
@@ -174,5 +174,5 @@ export function checkSeedVc({ dir, run = spawnSync, candidates = seedVcCandidate
   return { ok: !problems.length, python: py, device: ["cuda", "mps", "cpu"].includes(device) ? device : "cpu", problems, pythonVersion };
 }
 
-/** What to tell the owner when Python has no GPU build of PyTorch. The version numbers are an EXAMPLE taken from copies of the project's requirements. */
+/** What to tell the maintainer when Python has no GPU build of PyTorch. The version numbers are an EXAMPLE taken from copies of the project's requirements. */
 export const CUDA_TORCH_EXAMPLE = "pip install torch==2.4.0 torchvision==0.19.0 torchaudio==2.4.0 --extra-index-url https://download.pytorch.org/whl/cu121";

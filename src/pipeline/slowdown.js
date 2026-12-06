@@ -59,7 +59,7 @@ export function planWithSlowdown({ events, durations, sched, audioDuration, minF
   const factors = events.map(() => 1);
   const idxOfTts = new Map(events.map((e, i) => [e.ttsId, i]).filter(([k]) => k));
   const lenOf = (i) => (events[i + 1]?.start ?? audioDuration) - events[i].start; // original length of window i
-  // The order of the owner: speed-up to the cap → slow the picture (down to minFactor) → only then borrow silences (planSchedule's borrowSilence). So the rounds below
+  // The order of the maintainer: speed-up to the cap → slow the picture (down to minFactor) → only then borrow silences (planSchedule's borrowSilence). So the rounds below
   // are planned WITHOUT borrowing; the last plan is made with it.
   const build = (borrow = false) => {
     const windows = windowsFromFactors(events, factors, audioDuration);

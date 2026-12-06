@@ -3,7 +3,7 @@
 // What it is (from the project's own pages, checked on 2026-12-02): a small zero-shot voice-conversion model (Apache-2.0) run by audio.cpp's `audiocpp_cli`
 // (a C++ program, Apache-2.0, no Python). It takes the speech to convert (--audio) and a SHORT recording of the target voice (--voice-ref) — no training.
 //   audiocpp_cli --task vc --family meanvc2 --model <file>.gguf --backend cpu --audio source.wav --voice-ref ref.wav --out converted.wav
-// The tool never ships either program or model: after the owner agrees it downloads (1) audio.cpp's Windows CPU package from the project's latest release
+// The tool never ships either program or model: after the maintainer agrees it downloads (1) audio.cpp's Windows CPU package from the project's latest release
 // (the file is found through GitHub's release list, so its name and real size come from the server, not from a guess) and (2) the model file, then unpacks.
 // If a server answers differently (renamed file, no network) the tool says so plainly and prints the manual route; nothing is half-installed
 // (downloads go to a .part file that is renamed only when complete).
@@ -25,7 +25,7 @@ export const MEANVC_PROJECT_DOC = "https://github.com/0xShug0/audio.cpp/blob/mai
 export const meanVcDirOf = (settings) => path.resolve(PROJECT_ROOT, settings.meanvcDir || path.join("models", "meanvc2"));
 export const backendOf = (settings) => (MEANVC_BACKENDS.includes(settings.meanvcBackend) ? settings.meanvcBackend : "cpu");
 
-/** The model file: the owner's own path (Settings) or the default place inside meanvcDir. */
+/** The model file: the maintainer's own path (Settings) or the default place inside meanvcDir. */
 export function modelPathOf(settings) {
   const own = String(settings.meanvcModel || "").trim();
   return own ? path.resolve(PROJECT_ROOT, own) : path.join(meanVcDirOf(settings), MEANVC_MODEL_SUBDIR, MEANVC_MODEL_FILE);
@@ -40,7 +40,7 @@ function search(dir, names, depth) {
   return "";
 }
 
-/** The audiocpp_cli program: the owner's own path (Settings), or the first one found inside meanvcDir (a downloaded package unpacks into a folder). "" when none. */
+/** The audiocpp_cli program: the maintainer's own path (Settings), or the first one found inside meanvcDir (a downloaded package unpacks into a folder). "" when none. */
 export function findRunner(settings, { platform = process.platform } = {}) {
   const own = String(settings.meanvcExe || "").trim();
   if (own) { const f = path.resolve(PROJECT_ROOT, own); return fs.existsSync(f) ? f : ""; }

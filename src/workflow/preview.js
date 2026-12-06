@@ -1,4 +1,4 @@
-// workflow/preview.js — v1.0.0: the optional PREVIEW of step 3 (owner 2026-12-04: "the tool asks at the start whether the user wants a preview"). It makes the same dub as the whole
+// workflow/preview.js — v1.0.0: the optional PREVIEW of step 3. It makes the same dub as the whole
 // run — voice copy, loudness, the same balanced fitting, the same style, the picture slowed if allowed — but only for one stretch of about 30 s, into output/preview.mp3 (and
 // preview.mp4 for a video result). Everything it makes that is useful for the whole run (the copied voices in tts/_vc) is reused afterwards: nothing is done twice.
 import fs from "node:fs";

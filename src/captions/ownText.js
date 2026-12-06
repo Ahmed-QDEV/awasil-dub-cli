@@ -1,5 +1,5 @@
 // ownText.js — v1.0.0: Urdu captions for a video THIS tool dubbed, from the tool's OWN translation and the timing it really used (plan_fit.json) — no second transcription with Whisper
-// (owner 2026-12-04: "do not waste time with a second transcription"). Pure: the words of each sentence are spread over the sentence's real time, in proportion to their length.
+//. Pure: the words of each sentence are spread over the sentence's real time, in proportion to their length.
 import { distributeWords, segmentWords } from "./transcript.js";
 
 /**

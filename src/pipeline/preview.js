@@ -1,4 +1,4 @@
-// preview.js — v1.0.0: which stretch of the video makes a good PREVIEW of the dub (pure). The owner is asked at the start of step 3 whether to hear a short preview first.
+// preview.js — v1.0.0: which stretch of the video makes a good PREVIEW of the dub (pure). The maintainer is asked at the start of step 3 whether to hear a short preview first.
 //
 // A window is a run of consecutive events that lies completely inside it: every Urdu sentence in it is whole (an English stretch cut in half at an edge would be heard), and kept speech
 // (the recitation) may come along. The best window is the one with the most Urdu sentences, plus a bonus when it also holds kept speech (that is where the pauses and borrowing matter).

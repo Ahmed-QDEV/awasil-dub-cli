@@ -139,7 +139,7 @@ export function staleOutdated(found, ttsDir, refFile, params = VC_PARAMS) {
   return staled;
 }
 
-/** Forgets converted results (the owner did not like the trial). */
+/** Forgets converted results (the maintainer did not like the trial). */
 export function discardConverted(ttsDir, ids) {
   const vcDir = vcDirOf(ttsDir);
   const man = readManifest(vcDir);
@@ -189,7 +189,7 @@ export async function convertAll({ ids, found, ttsDir, ctx, onProgress = () => {
   return { converted, failed, skipped, stopped };
 }
 
-/** Which recording to copy the voice from: the owner's own file wins, then the saved voice (v0.13.0), then a sample cut from this video.
+/** Which recording to copy the voice from: the maintainer's own file wins, then the saved voice (v0.13.0), then a sample cut from this video.
  *  `profile` is the saved voice's name when one is used; `missingProfile` is set when a saved voice was asked for but is gone (the caller warns and cuts from the video). */
 export function referencePath(settings, workDir, voicesDir = "") {
   const own = settings.voiceRefFile && String(settings.voiceRefFile).trim();

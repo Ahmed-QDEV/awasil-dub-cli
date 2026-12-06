@@ -1,6 +1,6 @@
 Awasil Dub CLI — Source-Available License, Permission Required
 
-Copyright (c) 2026 Ahmed-QDEV (the "Owner"). All rights reserved except as stated below.
+Copyright (c) 2026 the owner of this GitHub account and repository (the "Owner"). All rights reserved except as stated below.
 
 1. WHAT YOU MAY DO WITHOUT ASKING
    You may read this source code, and download and run the software for your own personal,
@@ -12,23 +12,31 @@ Copyright (c) 2026 Ahmed-QDEV (the "Owner"). All rights reserved except as state
    b. use it commercially, including to provide a paid service or to produce work for pay;
    c. copy, republish, redistribute or host the software or its source code, in whole or in part;
    d. create, publish or distribute modified versions or derivative works of it.
-   To ask for permission, contact the Owner through the GitHub profile Ahmed-QDEV.
+   To ask for permission, contact the Owner through the profile of the owner of this GitHub
+   repository.
 
-3. NOTICES
+3. PROHIBITED USE
+   The software may NOT be used for anything that contradicts Islamic law (Sharia), including
+   producing or spreading content that is forbidden in Islam, mocking or distorting the Quran,
+   the Prophet (peace be upon him) or the religion, impersonating a person's voice to deceive
+   or defraud, or violating the rights of others. This restriction applies to every user,
+   including personal and permitted use, and permission granted under section 2 does not lift it.
+
+4. NOTICES
    Any copy you are allowed to keep must keep this license and the copyright notice.
 
-4. THIRD-PARTY SOFTWARE AND SERVICES
+5. THIRD-PARTY SOFTWARE AND SERVICES
    This license covers only the code written for this project. The programs and services it
    works with (for example FFmpeg, Whisper / faster-whisper, Seed-VC, Piper and other local
    models, and online voice services such as Fish Audio) belong to their own owners and are
    under their own licenses and terms, which you must follow yourself. Nothing here changes them.
 
-5. NO WARRANTY
+6. NO WARRANTY
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. TO THE
    MAXIMUM EXTENT PERMITTED BY LAW THE OWNER IS NOT LIABLE FOR ANY CLAIM, DAMAGE OR LOSS ARISING
    FROM THE USE OF THE SOFTWARE, INCLUDING COSTS OF ONLINE SERVICES AND THE CONTENT YOU DUB.
    YOU ARE RESPONSIBLE FOR HAVING THE RIGHTS TO THE VIDEOS, AUDIO AND VOICES YOU PROCESS.
 
-6. FUTURE VERSIONS
+7. FUTURE VERSIONS
    The Owner may release later versions under different terms. Each version is licensed under
    the license file that came with it.

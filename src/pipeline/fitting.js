@@ -1,4 +1,4 @@
-// fitting.js — v1.0.0: BALANCED fitting (owner 2026-12-04): the three levers — speeding the Urdu up (cap, default ×1.5), slowing the picture (never below ×0.85) and borrowing silence
+// fitting.js — v1.0.0: BALANCED fitting: the three levers — speeding the Urdu up (cap, default ×1.5), slowing the picture (never below ×0.85) and borrowing silence
 // (up to half of it) — must not be pushed to their LIMIT one after another, because over-using any single one is audible/visible and sounds unprofessional.
 // Instead every sentence gets the gentlest TIER that makes it fit; a tier allows each lever only a share t of its range:
 //     speed ≤ 1 + t·(cap−1)     picture ≥ 1 − t·(1−minFactor)     borrow ≤ t × (half of the silence)

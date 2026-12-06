@@ -50,7 +50,7 @@ export async function speechTargetLufs({ events, originalAudio, probeDir }) {
     return levels;
   };
   const kept = await measure(spread(events.filter((e) => e.type === "keep" && e.end - e.start >= 1.0), 16), "kept");
-  // Batch v0.8.0: ONE kept stretch is enough — the owner asked for the Arabic as the reference (it used to need two, and fell back to the English)
+  // Batch v0.8.0: ONE kept stretch is enough — the maintainer asked for the Arabic as the reference (it used to need two, and fell back to the English)
   if (kept.length >= 1) return { lufs: energyMean(kept), basis: "kept", n: kept.length };
   const replaced = await measure(spread(events.filter((e) => e.type === "ur" && e.end - e.start >= 0.8), 16), "repl");
   if (replaced.length) return { lufs: energyMean(replaced), basis: "replaced", n: replaced.length };

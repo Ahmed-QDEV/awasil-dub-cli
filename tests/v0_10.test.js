@@ -1,5 +1,5 @@
 // v0.10.0 batch B — the Urdu in the speaker's voice (Seed-VC). Everything here uses a FAKE Seed-VC (tests/fake-seedvc): the real one needs a GPU,
-// gigabytes of downloads and the owner's machine, so it is listed as "not tried" in the CHANGELOG.
+// gigabytes of downloads and the maintainer's machine, so it is listed as "not tried" in the CHANGELOG.
 //   voiceRef.js (the reference sample) · seedVcSetup.js (commands, checks) · voiceConvert.js (command, fingerprint, resume, _stale, failures)
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -281,7 +281,7 @@ await test("Seed-VC exits 0 but writes nothing → VC_NO_OUTPUT (original kept)"
   const r = await vc.convertAll({ ids: ["u0001"], found: found(), ttsDir, ctx: ctx({ run }), maxFailRun: 1 });
   assert.match(r.failed[0].error, /wrote no audio/);
 });
-await test("discardConverted forgets a trial result; referencePath prefers the owner's own file", async () => {
+await test("discardConverted forgets a trial result; referencePath prefers the maintainer's own file", async () => {
   fs.rmSync(path.join(ttsDir, "_vc"), { recursive: true, force: true });
   await vc.convertAll({ ids: ["u0001"], found: found(), ttsDir, ctx: ctx() });
   vc.discardConverted(ttsDir, ["u0001"]);

@@ -103,7 +103,7 @@ export async function step1() {
   const pairProblem = checkPair(s.dubLang, s.ignoreLang);
   if (pairProblem) return say.err(`${pairProblem} Fix it in Settings.`);
   say.info(`Models: text = ${s.whisperModel}, language detection = ${L1.off ? "not needed" : s.detectModel} · dubbed: ${L1.dubName} · ignored: ${L1.off ? "nothing (the whole recording is dubbed)" : L1.ignoreName} · silence ${s.silenceDb} dB  (change in Settings)`);
-  // Batch v0.9.0: no "Start?" question any more (the owner does not want it) — the time left is shown while it works. A model never used before is downloaded first.
+  // Batch v0.9.0: no "Start?" question any more (the maintainer does not want it) — the time left is shown while it works. A model never used before is downloaded first.
   // v1.0.0: say how big the download is, and only when the model is really not on this computer yet
   const rowsNow = listComponents(s);
   for (const m of [...new Set([s.whisperModel, s.detectModel])]) {
@@ -166,7 +166,7 @@ export async function step2(preset) {
     say.ok(`Saved ${units.length} segments: ${en.length} ${L.dubName} (${formatDuration(en.reduce((a, u) => a + u.end - u.start, 0))}) will be replaced by Urdu; ${kept.length} ${L.off ? "kept" : `${L.ignoreName}/Urdu`} (${formatDuration(kept.reduce((a, u) => a + u.end - u.start, 0))}) stay untouched.`);
     break;
   }
-  // Batch v0.9.0: the request is built right away, no question (it only writes files; the owner's translation file is never touched).
+  // Batch v0.9.0: the request is built right away, no question (it only writes files; the maintainer's translation file is never touched).
   const built = buildRequest(job);
   if (await offerAutoTranslate(job, built.items, getSettings())) {
     if (await askConfirm("Continue to step 3 (the Urdu audio) now?")) await step3(job);
@@ -466,7 +466,7 @@ export async function step3(preset) {
   say.info(`Saved: ${path.join(out, "timing_report.txt")}`);
 
   // v1.0.0: BALANCED fitting (fitting.js): each sentence gets the gentlest tier of (speed-up · slowed picture · borrowed silence) that makes it fit — none of the three is pushed to its limit
-  // while the others are untouched. The picture is slowed only for a video result and with the owner's consent.
+  // while the others are untouched. The picture is slowed only for a video result and with the maintainer's consent.
   const extra = [];
   let fitEv = events;
   let fitOrig = originalAudio;
@@ -495,7 +495,7 @@ export async function step3(preset) {
   job.slowed = slowed ? { windows: slowed.windows.length, minFactor: slowed.minFactorUsed, addedSec: slowed.addedSec } : null;
   job.mixStyle = plan.mixStyle;
 
-  // Batch v0.8.0: the final version is ALWAYS "speed up each stretch only as much as needed" — the owner decided not to be asked.
+  // Batch v0.8.0: the final version is ALWAYS "speed up each stretch only as much as needed" — the maintainer decided not to be asked.
   const natgeo = plan.mixStyle === "natgeo" ? { style: "natgeo", opts: natgeoOptions(s), audioDuration: fitDur } : null;
   const fit = await render("dub_fit.mp3", "fit", { keepMix: mixWav, ev: fitEv, orig: fitOrig, dur: fitDur, mix: natgeo, givenPlan: bal.plan });
   if (natgeo) {
@@ -518,7 +518,7 @@ export async function step3(preset) {
   extra.push(`FINAL: ${cutRows.length} cut off · ${borrowed} used part of a silence · dub length ${fitDur.toFixed(1)} s (the original audio: ${job.duration.toFixed(1)} s; the dub is never longer than the picture it belongs to).`);
   fs.writeFileSync(path.join(out, "timing_report.txt"), `${reportText}\n${extra.join("\n")}\n`, "utf8");
 
-  // the result the owner chose at the start
+  // the result the maintainer chose at the start
   if (!vid.hasVideo) say.info("The source has no picture (or it was moved), so the result is audio only: dub_fit.mp3.");
   else if (plan.want !== "video") say.info("The result is audio only, as chosen: dub_fit.mp3.");
   else {
@@ -561,7 +561,7 @@ export async function audioSourceChoices(s, { check = checkLocalTts, announce = 
 
 /**
  * v1.0.0 — the ONE stop: everything that has to be decided for this step, asked together. After it nothing is asked again (the trial sentence of the voice copy included,
- * unless "pause to listen" or "preview first" is chosen here), so the owner can leave the computer working. It must stay ON and awake: the tool tells the owner so.
+ * unless "pause to listen" or "preview first" is chosen here), so the maintainer can leave the computer working. It must stay ON and awake: the tool tells the maintainer so.
  * @returns {Promise<{voice:object, want:"video"|"audio", slow:boolean, mixStyle:string, preview:boolean}>}
  */
 async function askBeforeWork({ s, vid }) {
@@ -588,7 +588,7 @@ async function askBeforeWork({ s, vid }) {
     }
   } else say.info("The source has no picture (or it was moved), so the result is audio only.");
   const mixStyle = await askMenu("Which dubbing style?", Object.entries(MIX_STYLES).map(([value, name]) => ({ name, value })), normaliseMixStyle(s.mixStyle));
-  // v1.0.0 (owner 2026-12-04): asked HERE, at the start — a short preview to listen to first, or not. "Yes" makes the one place where the tool stops later: after the preview it asks whether to go on.
+  // v1.0.0: asked HERE, at the start — a short preview to listen to first, or not. "Yes" makes the one place where the tool stops later: after the preview it asks whether to go on.
   const preview = (await askMenu(`Make a short PREVIEW first (about ${s.previewSec} seconds you can listen to) before the whole dub?`, [
     { name: "No — make the whole dub now; nothing more will be asked", value: "no" },
     { name: "Yes — a preview first; the tool stops ONCE after it and asks whether to go on", value: "yes" },
@@ -744,7 +744,7 @@ async function askVoiceCopy({ job, s, ownRef }) {
     if (a === "other") { engine = other; saveSettings({ voiceEngine: other }); }
   }
   const sNow = { ...getSettings(), voiceEngine: engine };
-  // whose voice (saved voices): order — the owner's own file (Settings) → the voice set as the default → a choice now when voices are saved → a sample cut from this video
+  // whose voice (saved voices): order — the maintainer's own file (Settings) → the voice set as the default → a choice now when voices are saved → a sample cut from this video
   let profile = sNow.voiceProfile || "";
   if (!ownRef && !profile) {
     const saved = listVoices(config.voices.dir);
@@ -771,7 +771,7 @@ async function askVoiceCopy({ job, s, ownRef }) {
   return { on: true, engine, profile, saveName, replace, ready };
 }
 
-/** Checks (and, if the owner agrees, installs) the chosen voice-copy engine. null = continue with the original Urdu voice. */
+/** Checks (and, if the maintainer agrees, installs) the chosen voice-copy engine. null = continue with the original Urdu voice. */
 async function prepareVoiceEngine(s, engine) {
   const params = { ...VC_PARAMS, steps: Number(s.vcSteps) || VC_PARAMS.steps };
   if (engine === "meanvc2") {
@@ -814,7 +814,7 @@ async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
   const E = ENGINES[engine];
   const { params, ctxBase } = pre.ready;
 
-  // the reference sample (whose voice was chosen at the start; the owner's own file in Settings still comes first)
+  // the reference sample (whose voice was chosen at the start; the maintainer's own file in Settings still comes first)
   const original = jobPath(job, "original_audio.wav");
   const sRun = { ...s, voiceProfile: s.voiceProfile || pre.profile || "" };
   const ref = referencePath(sRun, jobPath(job, "work"), config.voices.dir);
@@ -845,7 +845,7 @@ async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
   const ids = [...found.keys()];
   const progress = ({ done, total, etaSec }) => status(`Converting the voice ${done}/${total} · ${etaSec ? `≈ ${formatEta(etaSec)} left` : "finishing"}`);
 
-  // The owner chose at the start: "listen" = stop after ONE sentence (the only question that can still come); "auto" = no stop at all.
+  // The maintainer chose at the start: "listen" = stop after ONE sentence (the only question that can still come); "auto" = no stop at all.
   if (pre.check === "listen" && !applyConverted(found, ttsDir, ref.file, params).used.length) {
     const first = ids[0];
     say.info(`Trying ONE sentence first (${first}) …`);

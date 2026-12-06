@@ -274,7 +274,7 @@ await test("referencePath: own file → saved voice → cut from the video; a mi
   VL.saveVoice({ dir: vdir, name: "Voice A", from: wav });
   const work = path.join(tmp, "work");
   const own = VC.referencePath({ voiceRefFile: wav, voiceProfile: "Voice A" }, work, vdir);
-  assert.deepEqual([own.own, own.profile, own.file], [true, "", path.resolve(wav)], "the owner's own file wins over a saved voice");
+  assert.deepEqual([own.own, own.profile, own.file], [true, "", path.resolve(wav)], "the maintainer's own file wins over a saved voice");
   const prof = VC.referencePath({ voiceRefFile: "", voiceProfile: "Voice A" }, work, vdir);
   assert.deepEqual([prof.own, prof.profile, prof.file], [true, "Voice A", path.join(vdir, "Voice A", "reference.wav")]);
   const missing = VC.referencePath({ voiceRefFile: "", voiceProfile: "Gone" }, work, vdir);

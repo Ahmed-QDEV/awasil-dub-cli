@@ -1,5 +1,5 @@
 // clock.js — v1.0.0: the machine's clock, written when the tool starts, when a step starts, and after every operation that took more than a minute.
-// (The owner leaves the tool running and comes back: the clock tells him when each long job ended.)
+// (The maintainer leaves the tool running and comes back: the clock tells him when each long job ended.)
 import { formatDuration } from "./time.js";
 
 export const LONG_OPERATION_MS = 60_000;

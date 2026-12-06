@@ -12,7 +12,7 @@ pip install -U whisper-ctranslate2      # transcription engine
 npm install
 npm start
 ```
-Node 18+. The only npm packages are `chalk` and `inquirer`. Tested here on Linux; the owner's machine is Windows/PowerShell — see "Limits" below.
+Node 18+. The only npm packages are `chalk` and `inquirer`. Tested here on Linux; the maintainer's machine is Windows/PowerShell — see "Limits" below.
 
 ## The steps (main menu)
 | # | Step | You do | Tool does |
@@ -110,7 +110,7 @@ Also printed at the start of the tool, at the end of every report (step 3, step 
 |---|---|---|---|
 | minimum | 4 cores | 8 GB | 15 GB |
 | **recommended** | 8 cores | 16 GB | 30 GB |
-| comfortable | 12 cores | 32 GB | 60 GB + an NVIDIA card with 8 GB (makes transcription ≈ 10–15× and Seed-VC practical; **measured by the owner: Seed-VC on a CPU-only PC took about 12 hours for 10 minutes of speech**) |
+| comfortable | 12 cores | 32 GB | 60 GB + an NVIDIA card with 8 GB (makes transcription ≈ 10–15× and Seed-VC practical; **measured by the maintainer: Seed-VC on a CPU-only PC took about 12 hours for 10 minutes of speech**) |
 A 10-minute video on the recommended computer takes roughly: step 1 text 10–40 min (large-v3) · step 3 local Urdu voice 1–5 min · fitting + mixing + video 2–8 min. The computer must stay on and awake the whole run.
 
 ## Limits (read these)
@@ -120,11 +120,11 @@ A 10-minute video on the recommended computer takes roughly: step 1 text 10–40
 * The API route may still ask for a key or a voice inside the run if they are missing (the single stop covers the questions of the tool, not a missing key).
 
 ## Next update (requested, NOT done in 1.0.0)
-1. Works on **Linux and Hugging Face** (Spaces). 2. Ready to export as a **package independent of any runner** (a self-contained folder / installable package). 3. Ready to **upload to GitHub** (`.gitignore` is in place; the **licence** is the owner's decision; CI is optional). Details in [DEVELOPMENT.md](DEVELOPMENT.md) → Roadmap.
+1. Works on **Linux and Hugging Face** (Spaces). 2. Ready to export as a **package independent of any runner** (a self-contained folder / installable package). 3. Ready to **upload to GitHub** (`.gitignore` is in place; the **licence** is the maintainer's decision; CI is optional). Details in [DEVELOPMENT.md](DEVELOPMENT.md) → Roadmap.
 
 ## Checks
 `npm test` runs the release guard (`scripts/check-release.mjs`: version = README title = newest CHANGELOG heading, docs present, every logic module has a test) and then **every** unit test file — it does not stop at the first failure and prints a summary at the end. `npm run smoke` runs **every** whole-menu-flow test the same way; `npm run test:all` runs both; `npm run check` runs the release guard alone.
 Docs: [USER_GUIDE.md](USER_GUIDE.md) (Arabic) · [SCHEMA.md](SCHEMA.md) · [DEVELOPMENT.md](DEVELOPMENT.md) · [CHANGELOG.md](CHANGELOG.md) (Arabic, every version and the milestones).
 
 ## License
-Source-available, **permission required**: personal non-commercial use is free; selling, commercial use, redistribution or derivative works need the owner's written permission or agreement. See [`LICENSE`](LICENSE). Third-party programs and fonts keep their own licenses.
+Source-available, **permission required**: personal non-commercial use is free; selling, commercial use, redistribution or derivative works need the maintainer's written permission or agreement. The tool must **not** be used for anything that contradicts Islamic law (Sharia). See [`LICENSE`](LICENSE). Third-party programs and fonts keep their own licenses.

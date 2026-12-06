@@ -3,7 +3,7 @@ import fs from "node:fs";
 import config, { SETTINGS_VERSION, OLD_MODEL_DEFAULTS, OLD_TEMPO_CAP_DEFAULT, DEFAULT_WHISPER_MODEL, REMOVED_MODELS, SMALLEST_MODEL } from "./config.js";
 
 /**
- * Batch v0.9.0: the defaults changed (medium/small → large-v3) but a settings.json written by v0.8.0 holds the OLD defaults as if the owner had chosen them,
+ * Batch v0.9.0: the defaults changed (medium/small → large-v3) but a settings.json written by v0.8.0 holds the OLD defaults as if the maintainer had chosen them,
  * so the new defaults would never reach him. A saved value that equals the old default EXACTLY is replaced; any other value is an explicit choice and stays.
  * Runs once per file (settingsVersion). Pure: returns { settings, changed }.
  */

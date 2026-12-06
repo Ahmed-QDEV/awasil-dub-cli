@@ -80,7 +80,7 @@ await test("building the request creates the file with “past here” and NEVER
     assert.equal(fs.readFileSync(reply, "utf8"), "past here\n");
     assert.ok(fs.existsSync(path.join(jobDir, "translation_request.txt")) && fs.existsSync(path.join(jobDir, "operations", "lines.json")));
     assert.match(out.join("\n"), /Translation request built/); assert.match(out.join("\n"), /past here/);
-    // the owner pastes his reply; a rebuild leaves it alone
+    // the maintainer pastes his reply; a rebuild leaves it alone
     fs.writeFileSync(reply, "[L001] ایک۔\n[L002] دو۔\n");
     out.length = 0;
     const r2 = buildRequest(J);
@@ -93,7 +93,7 @@ await test("building the request creates the file with “past here” and NEVER
     buildRequest(J);
     assert.match(out.join("\n"), /number of English lines \(2 → 3\)/);
     assert.equal(fs.readFileSync(reply, "utf8"), "[L001] ایک۔\n[L002] دو۔\n");
-    // an EMPTY file made by the owner is also his: kept empty
+    // an EMPTY file made by the maintainer is also his: kept empty
     fs.writeFileSync(reply, "");
     buildRequest(J);
     assert.equal(fs.readFileSync(reply, "utf8"), "");
@@ -110,7 +110,7 @@ await test("all three Whisper defaults are large-v3, from ONE constant", () => {
   assert.equal(config.defaults.settingsVersion, SETTINGS_VERSION);
   assert.equal(config.defaults.blockChars, 2999);
 });
-await test("migration: the OLD defaults become large-v3; a value the owner chose himself stays; a current file is untouched", () => {
+await test("migration: the OLD defaults become large-v3; a value the maintainer chose himself stays; a current file is untouched", () => {
   const old = { whisperModel: "medium", detectModel: "small", blockSplitModel: "medium", tempoCap: 1.5 };
   const m = S.migrateSettings(old);
   assert.equal(m.changed, true);
@@ -120,7 +120,7 @@ await test("migration: the OLD defaults become large-v3; a value the owner chose
   assert.deepEqual([chosen.settings.whisperModel, chosen.settings.detectModel, chosen.settings.blockSplitModel], ["large-v3", "medium", "medium"], "other choices are kept (detectModel medium was NOT the old default small); a saved model below medium (blockSplitModel small) becomes medium now (settings version 5)");
   const current = { settingsVersion: SETTINGS_VERSION, whisperModel: "medium" };
   const c = S.migrateSettings(current);
-  assert.equal(c.changed, false); assert.equal(c.settings.whisperModel, "medium", "an owner who picks medium AFTER the upgrade keeps it");
+  assert.equal(c.changed, false); assert.equal(c.settings.whisperModel, "medium", "an maintainer who picks medium AFTER the upgrade keeps it");
   assert.deepEqual(S.migrateSettings(null), { settings: {}, changed: false });
 });
 await test("reading settings.json: a v0.8.0 file is upgraded and rewritten with the version; a new user simply gets the defaults; later choices stick", () => {

@@ -1,5 +1,5 @@
-// summary.js — v1.0.0: the SIMPLE REPORT printed on the terminal at the end of step 3 and at the end of each operation of step 4 (owner 2026-12-04), and written at the end of
-// output/timing_report.txt. It lists what was made (name, length, size), the counts that matter, how long it took and — as the owner asked on 2026-12-05 — the recommended
+// summary.js — v1.0.0: the SIMPLE REPORT printed on the terminal at the end of step 3 and at the end of each operation of step 4, and written at the end of
+// output/timing_report.txt. It lists what was made (name, length, size), the counts that matter, how long it took and — as the maintainer asked on 2026-12-05 — the recommended
 // computer (an estimate). Pure: files are read through the injected fs.
 import fs from "node:fs";
 import path from "node:path";
