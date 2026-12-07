@@ -113,7 +113,7 @@ await test("checkPair refuses a source language above the limit and a pair that 
   assert.match(L.checkPair("ar", "en"), /Arabic is not offered: its speech-recognition error is above 10%/);
   assert.match(L.checkPair("en", "en"), /must be different/);
   assert.equal(L.checkPair("en", "hi"), null);
-  assert.match(L.checkPair("ur", "ar"), /dubbed INTO Urdu/);
+  assert.match(L.checkPair("ur", "ar"), /Urdu is the target language/);
 });
 
 console.log("Seed-VC installation");

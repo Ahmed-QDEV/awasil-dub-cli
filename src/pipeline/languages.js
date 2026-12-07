@@ -132,7 +132,7 @@ export function checkPair(dub, ignore) {
   const i = String(ignore ?? "").toLowerCase();
   if (!/^[a-z]{2,3}$/.test(d)) return "The language to dub must be a language code such as en or es.";
   if (d !== TARGET.code && !isListed(d)) return `${langName(d)} is not offered: its speech-recognition error is above ${LISTED_MAX_ERROR}% (or it is not in the tested table). Pick one from the list in Settings.`;
-  if (d === TARGET.code) return `${TARGET.name} is the target language (the speech is dubbed INTO it), so it cannot also be the language to translate. Pick another language.`;
+  if (d === TARGET.code) return `${TARGET.name} is the target language (the speech is dubbed INTO ${TARGET.name}), so it cannot also be the language to translate. Pick another language.`;
   if (i !== OFF && i !== "" && !/^[a-z]{2,3}$/.test(i)) return "The language to ignore must be a language code such as ar, or off.";
   if (i !== OFF && i !== "" && !isIgnorable(i, d)) return `${langName(i)} cannot be the language to ignore next to ${langName(d)}: ${i === TARGET.code ? "it is the target language" : `it is written in the same letters and its error is above ${LISTED_MAX_ERROR}%, so it cannot be told apart reliably`}. Pick one from the list in Settings, or off.`;
   if (i === d) return "The language to dub and the language to ignore must be different (the ignore setting can be off).";

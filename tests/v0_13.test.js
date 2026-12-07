@@ -55,7 +55,7 @@ await test("checkPair: the dubbed language must be offered (≤ 10 %), cannot be
   assert.match(L.checkPair("hi", "off"), /Hindi is not offered: its speech-recognition error is above 10%/);
   assert.match(L.checkPair("ar", "off"), /Arabic is not offered/);
   assert.equal(L.checkPair("en", "zh"), null, "a different script: fine to ignore");
-  assert.match(L.checkPair("ur", "off"), /INTO Urdu/);
+  assert.match(L.checkPair("ur", "off"), /Urdu is the target language/);
   assert.match(L.checkPair("en", "en"), /must be different/);
   assert.match(L.checkPair("english", "ar"), /language code/);
   assert.match(L.checkPair("en", "arabic"), /language code/);

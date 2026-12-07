@@ -97,7 +97,7 @@ const enterLipSync = () => [
   { match: /Video editing — what do you want to do/, value: "start" },
   { match: /Pick the video to edit/, value: "dub:0" },
   { match: /What language is spoken/, value: "ur" },
-  { match: /use its own Urdu text/, value: true }, // v1.0.0: the captions come from the tool's own text, no Whisper
+  { match: /use its own translated text/, value: true }, // v1.0.0: the captions come from the tool's own text, no Whisper
   { match: /What would you like to do\?/, value: "next" },
   { match: /What would you like to change/, value: "next" },
   { match: /What do you want to export/, value: "lipsync" },
