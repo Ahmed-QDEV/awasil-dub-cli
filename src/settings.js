@@ -1,5 +1,6 @@
 // settings.js — persisted user settings (settings.json beside the tool), merged over defaults.
 import fs from "node:fs";
+import { setTarget } from "./pipeline/languages.js";
 import config, { SETTINGS_VERSION, OLD_MODEL_DEFAULTS, OLD_TEMPO_CAP_DEFAULT, DEFAULT_WHISPER_MODEL, REMOVED_MODELS, SMALLEST_MODEL } from "./config.js";
 
 /**
@@ -34,6 +35,7 @@ export function getSettings() {
   if (saved && changed) {
     try { fs.writeFileSync(config.settingsFile, JSON.stringify(merged, null, 2), "utf8"); } catch { /* read-only folder: the migration simply runs again next time */ }
   }
+  setTarget(merged.targetLang); // every reader of the settings sees the same target language (Urdu unless changed)
   return merged;
 }
 

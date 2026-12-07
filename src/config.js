@@ -55,7 +55,8 @@ const config = {
     detectModel: DEFAULT_WHISPER_MODEL, // decides the language of each chunk — runs on EVERY chunk, so it is the slow one; "medium" is the fastest model still offered
     analysisClean: "off", // v1.0.0: step 1 asks whether to clean wind/noise from the copy used for finding the words (off | wind | noise); the last answer is the next default
     speedHints: {}, // Batch v0.9.0: measured speed per model (seconds of audio per second of work) → a first time estimate next run
-    dubLang: "en", // v0.13.0: the language that is translated and dubbed INTO Urdu (the language of the speech to replace)
+    targetLang: "ur", // v1.1.0: the language the speech is dubbed INTO (ur | fa | ru | en | zh — only Urdu is tested; see pipeline/targets.js)
+    dubLang: "en", // v0.13.0: the language that is translated and dubbed (the language of the speech to replace)
     ignoreLang: "ar", // the language that is left exactly as recorded; "off" = nothing is ignored, the whole recording is dubbed
     // Spelling hint given to Whisper for the ENGLISH pass only (Islamic terms it otherwise mishears: ayah → "eye"/"air"). Empty = off.
     vocabulary: "Quran, ayah, ayat, surah, tajweed, Allah, Prophet Muhammad, sunnah, waqf, madd, ghunnah, ikhfa, idgham, qalqalah, mushrikeen, Iblis, Jahannam, Assalamu alaikum wa rahmatullahi wa barakatuh.",

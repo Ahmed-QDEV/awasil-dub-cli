@@ -50,3 +50,74 @@ await test("scriptedPrompt behaves like inquirer's prompt([q]) and logs without 
 });
 
 console.log(`\n${passed} tests passed`);
+
+// ---- target languages (targets.js) and the voice-copy failure text
+import { TARGETS, targetFor, voiceFor, defaultVoice, targetCodes } from "../src/pipeline/targets.js";
+import { setTarget, TARGET, isIgnorable, checkPair } from "../src/pipeline/languages.js";
+import { INSTRUCTIONS, instructionsFor, parseTranslation } from "../src/pipeline/promptBuilder.js";
+import { dubBaseName, describeDub } from "../src/pipeline/naming.js";
+import { tokenize, segmentWords, distributeWords } from "../src/captions/transcript.js";
+import { failureText } from "../src/pipeline/voiceConvert.js";
+import { writeHelperScripts } from "../src/pipeline/ttsExport.js";
+import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+
+console.log("targets.js — the language the speech is dubbed INTO");
+await test("Urdu stays the default and its prompt is unchanged; each target has voices and the fields the prompt needs", () => {
+  setTarget("ur");
+  assert.equal(TARGET.code, "ur"); assert.equal(instructionsFor(null), INSTRUCTIONS);
+  assert.match(INSTRUCTIONS, /professional Urdu translator/); assert.match(INSTRUCTIONS, /Urdu punctuation \(۔ ، ؟\)/);
+  for (const k of targetCodes()) { const t = TARGETS[k]; assert.ok(t.name && t.scriptLabel && t.terms && t.punct && t.numbers && t.spacing && t.edge.length, k); assert.match(t.edge[0], new RegExp(`^${k}-`)); }
+  assert.equal(targetFor("xx").code, "ur"); assert.equal(targetFor("").code, "ur");
+});
+await test("the prompt follows the target: Persian, Russian, Chinese, English — and the source language is still replaced separately", () => {
+  setTarget("fa"); let p = instructionsFor(null);
+  assert.match(p, /professional Persian translator/); assert.doesNotMatch(p, /Urdu/); assert.match(p, /پ چ ژ گ/);
+  setTarget("ru"); p = instructionsFor({ dub: "en", dubName: "English", ignore: "ar", ignoreName: "Arabic", off: false });
+  assert.match(p, /Cyrillic letters/); assert.match(p, /The lines marked .* are the English speech/s); assert.doesNotMatch(p, /Urdu/);
+  setTarget("zh"); p = instructionsFor({ dub: "de", dubName: "German", ignore: "ar", ignoreName: "Arabic", off: false });
+  assert.match(p, /German speech/); assert.match(p, /no spaces between Chinese characters/); assert.match(p, /Chinese punctuation \(。，？！\)/);
+  setTarget("en"); p = instructionsFor({ dub: "es", dubName: "Spanish", ignore: "ar", ignoreName: "Arabic", off: true });
+  assert.match(p, /professional English translator/); assert.match(p, /Spanish speech/); assert.doesNotMatch(p, /ARABIC RECITATION/);
+  setTarget("ur");
+});
+await test("the reply is checked per target: Chinese has no spaces and is not blamed; Latin words only count when the target is not Latin", () => {
+  const lines = [{ id: "L001" }];
+  setTarget("zh");
+  let r = parseTranslation("[L001] 这是一个很长的句子，没有空格但是完全正常，因为中文不用空格书写。", lines);
+  assert.deepEqual(r.errors, []);
+  r = parseTranslation("[L001] 你好 hello", lines); assert.match(r.warnings.join(), /Latin word/);
+  setTarget("en"); r = parseTranslation("[L001] Peace be upon you all, and welcome back to the lesson.", lines);
+  assert.deepEqual(r.warnings, []);
+  setTarget("ur"); r = parseTranslation("[L001] " + "ابجدابجدابجدابجدابجدابجدابجدابجدابجد", lines); assert.match(r.errors.join(), /joined together/);
+});
+await test("the target can never also be the language to translate or ignore; Persian/Russian target rules", () => {
+  setTarget("ru"); assert.match(checkPair("ru", "ar"), /target language/); assert.equal(isIgnorable("ru", "en"), false); assert.equal(checkPair("en", "ar"), null);
+  setTarget("ur"); assert.equal(checkPair("ru", "ar"), null);
+});
+await test("voices: the saved voice is kept only when it belongs to the target; otherwise the target's default", () => {
+  assert.equal(voiceFor("fa", "ur-PK-AsadNeural"), "fa-IR-FaridNeural"); assert.equal(voiceFor("fa", "fa-IR-DilaraNeural"), "fa-IR-DilaraNeural");
+  assert.equal(voiceFor("ur", "ur-IN-GulNeural"), "ur-IN-GulNeural"); assert.equal(defaultVoice("zh"), "zh-CN-YunxiNeural"); assert.equal(voiceFor("ru", ""), "ru-RU-DmitryNeural");
+});
+await test("file names carry the target code and read back as that language", () => {
+  setTarget("fa"); const b = dubBaseName({ source: "api", style: "natgeo", slowed: true });
+  assert.equal(b, "dub_fa_api_natgeo_slowed"); assert.match(describeDub(b), /^Persian dub · API voice · National Geographic/); assert.doesNotMatch(describeDub(b), /Urdu/);
+  setTarget("ur"); assert.equal(dubBaseName({ source: "local" }), "dub_ur_local_std"); assert.match(describeDub("dub_ur_local_std"), /^Urdu dub/);
+});
+await test("helper scripts: voice and MMS model follow the target; Chinese gets no local script", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "tts-")); const t = targetFor("fa");
+  writeHelperScripts(d, { voice: t.edge[0], rate: "+0%", mms: t.mms, langName: t.name });
+  assert.match(fs.readFileSync(path.join(d, "make_audio.sh"), "utf8"), /fa-IR-FaridNeural/); assert.match(fs.readFileSync(path.join(d, "make_audio_local.py"), "utf8"), /mms-tts-fas/);
+  const e = fs.mkdtempSync(path.join(os.tmpdir(), "tts-")); writeHelperScripts(e, { voice: "zh-CN-YunxiNeural", rate: "+0%", mms: null, langName: "Chinese" });
+  assert.ok(!fs.existsSync(path.join(e, "make_audio_local.py")) && fs.existsSync(path.join(e, "make_audio.bat")));
+});
+await test("Chinese captions: single characters, written without spaces, shorter cues", () => {
+  const w = distributeWords("这是第一句话，这是第二句话。", 0, 6); assert.equal(w.length, tokenize("这是第一句话，这是第二句话。").length);
+  const cues = segmentWords(w); assert.ok(cues.length >= 1 && cues.every((c) => !/ /.test(c.text)));
+  assert.equal(segmentWords(distributeWords("one two three", 0, 3))[0].text, "one two three");
+});
+await test("a voice-copy failure shows the program's own last lines, or a hint when it printed nothing", () => {
+  assert.match(failureText("Seed-VC", "u0001", { code: 1, stderr: "a\nTraceback\nKeyError: x", stdout: "" }, "C:\\log.txt"), /KeyError: x[\s\S]*Full log: C:\\log\.txt/);
+  assert.match(failureText("Seed-VC", "u0001", { code: 1, stderr: "", stdout: "" }), /printed nothing[\s\S]*memory/);
+  assert.match(failureText("Seed-VC", "u0002", { code: 1, stderr: "", stdout: "from stdout" }), /from stdout/);
+});
+console.log(`\n${passed} tests passed (with target languages)`);

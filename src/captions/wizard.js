@@ -2,6 +2,7 @@
 //   1) Video & transcription   2) Translation & review   3) Caption look   4) Export (also: lip-sync)
 // All input/output goes through `io` (injectable) and every external program through `deps`, so the whole flow runs in tests without a terminal.
 // hooks (all optional): listDubbed() → videos made by steps 1–3 · lipSync({ jobId }) → the lip-sync flow of the main tool.
+import { TARGET } from "../pipeline/languages.js";
 import { stepReport } from "../pipeline/summary.js";
 import { machineInfo } from "../pipeline/requirements.js";
 import fs from "node:fs/promises";
@@ -122,7 +123,7 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
     const lang = await io.choose(
       t("s1.askLang"),
       [{ value: "auto", label: t("lang.auto") }, ...LANGUAGES.map((l) => ({ value: l.code, label: spokenLanguageLabel(l.code) }))],
-      picked.jobId ? "ur" : settings.whisper.language
+      picked.jobId ? TARGET.code : settings.whisper.language
     );
 
     let src;
@@ -144,11 +145,11 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
     }
 
     // v1.0.0: a video this tool dubbed already HAS its Urdu text and timing: use them (instant, exact) instead of transcribing the Urdu again
-    if (picked.jobId && hooks.ownUrdu && (lang === "ur" || lang === "auto")) {
+    if (picked.jobId && hooks.ownUrdu && (lang === TARGET.code || lang === "auto")) {
       const own = hooks.ownUrdu(picked.jobId);
       if (own?.cues.length && (await io.confirm(t("s1.ownText"), true))) {
         p.video = { path: videoPath, base: picked.base ?? baseNameNoExt(videoPath), src, jobId: picked.jobId };
-        p.tracks = { original: { lang: "ur", cues: own.cues }, translation: null };
+        p.tracks = { original: { lang: TARGET.code, cues: own.cues }, translation: null };
         p.active = "original";
         print(t("s1.ownDone", { cues: own.cues.length, words: own.words.length }));
         return "next";

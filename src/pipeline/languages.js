@@ -1,5 +1,5 @@
 // languages.js — the languages the tool can take AS THE SOURCE (v0.13.0): the one that is translated and dubbed, and the one that is left untouched ("ignored").
-// The TARGET language is still Urdu.
+// The TARGET language is Urdu by default and can be changed (targets.js).
 //
 // WHICH LANGUAGES ARE LISTED, AND WHY
 // The only engine that must understand the source is Whisper (it runs on this computer, on the CPU; the model size, not the language, decides the speed). So the list is
@@ -14,6 +14,8 @@
 // These are large-v2 numbers: the tool's default model is large-v3 — expected to be similar or better, NOT measured here.
 // The numbers come from clean read speech; a lecture with noise or an accent will be worse.
 // The translation step is done by an AI that reads almost any of these languages; nothing here depends on the graphics card.
+
+import { targetFor } from "./targets.js";
 
 /** [code, English name, WER/CER % of Whisper large-v2 on FLEURS, script] */
 const TABLE = [
@@ -35,7 +37,15 @@ const BY_CODE = new Map(ALL.map((l) => [l.code, l])); // names/scripts of every 
 const DUBBABLE = new Set(LANGUAGES.map((l) => l.code));
 
 export const OFF = "off";
-export const TARGET = { code: "ur", name: "Urdu" }; // the language the speech is dubbed INTO (this version)
+/** The language the speech is dubbed INTO. A live object: setTarget() changes it (Urdu by default; see targets.js). */
+export const TARGET = { code: "ur", name: "Urdu" };
+/** Switch the target language (any code of targets.js; unknown → Urdu). @returns {object} TARGET */
+export function setTarget(code) {
+  const t = targetFor(code);
+  TARGET.code = t.code;
+  TARGET.name = t.name;
+  return TARGET;
+}
 
 /** May this language be translated and dubbed? (error ≤ the limit) */
 export const isListed = (code) => DUBBABLE.has(String(code));
@@ -122,7 +132,7 @@ export function checkPair(dub, ignore) {
   const i = String(ignore ?? "").toLowerCase();
   if (!/^[a-z]{2,3}$/.test(d)) return "The language to dub must be a language code such as en or es.";
   if (d !== TARGET.code && !isListed(d)) return `${langName(d)} is not offered: its speech-recognition error is above ${LISTED_MAX_ERROR}% (or it is not in the tested table). Pick one from the list in Settings.`;
-  if (d === TARGET.code) return `The speech is dubbed INTO ${TARGET.name} in this version, so ${TARGET.name} cannot also be the language to translate. Pick another language.`;
+  if (d === TARGET.code) return `${TARGET.name} is the target language (the speech is dubbed INTO it), so it cannot also be the language to translate. Pick another language.`;
   if (i !== OFF && i !== "" && !/^[a-z]{2,3}$/.test(i)) return "The language to ignore must be a language code such as ar, or off.";
   if (i !== OFF && i !== "" && !isIgnorable(i, d)) return `${langName(i)} cannot be the language to ignore next to ${langName(d)}: ${i === TARGET.code ? "it is the target language" : `it is written in the same letters and its error is above ${LISTED_MAX_ERROR}%, so it cannot be told apart reliably`}. Pick one from the list in Settings, or off.`;
   if (i === d) return "The language to dub and the language to ignore must be different (the ignore setting can be off).";

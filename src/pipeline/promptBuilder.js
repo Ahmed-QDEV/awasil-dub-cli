@@ -4,6 +4,9 @@
 //   line  — one English stretch  (id L001…)  → translated, spoken in Urdu, put back exactly where the English was
 //   keep  — Arabic (or Urdu) recorded speech → NOT translated, stays in the original audio untouched
 // The AI sees the kept items only as context markers between the lines.
+import { TARGET } from "./languages.js";
+import { targetFor } from "./targets.js";
+
 
 const pad = (n, w = 3) => String(n).padStart(w, "0");
 
@@ -50,50 +53,63 @@ export function splitParts(items, maxChars = 4000) {
   return parts;
 }
 
-export const INSTRUCTIONS = `You are a professional Urdu translator and voice-over script writer.
+const RAW_INSTRUCTIONS = `You are a professional ⟦T⟧ translator and voice-over script writer.
 
 TASK
-Below is the script of an Islamic educational video about Quran recitation (tajweed). The lines marked [L001], [L002] … are the English speech. Translate each of them into natural SPOKEN Urdu (Urdu script). A text-to-speech voice will read every Urdu line aloud, replacing the English at exactly the same place in the video.
+Below is the script of an Islamic educational video about Quran recitation (tajweed). The lines marked [L001], [L002] … are the English speech. Translate each of them into natural SPOKEN ⟦T⟧ (⟦SCRIPT⟧). A text-to-speech voice will read every ⟦T⟧ line aloud, replacing the English at exactly the same place in the video.
 
 Between some lines you will see ">>> ARABIC RECITATION". That is a recording of Arabic that stays in the video untouched, exactly where it is shown. You do not translate it and you do not output it — it only tells you what is heard between two lines.
 
 RULES
-1. Translate by MEANING, not word for word. Write clear, simple, flowing Urdu that sounds natural when spoken. Use respectful Islamic phrasing where appropriate.
+1. Translate by MEANING, not word for word. Write clear, simple, flowing ⟦T⟧ that sounds natural when spoken. Use respectful Islamic phrasing where appropriate.
 2. Each line is spoken on its own and then the video continues (with the Arabic recording, if one follows). A sentence can continue after a recording, so make each line read naturally in that sequence — but keep each line's content inside that line. Do not move content to another line.
-3. TIMING MATTERS. Each Urdu line must be spoken in about the same time as the English it replaces. Prefer concise phrasing; do not add explanations, repetitions or extra courtesies. Urdu should not be noticeably longer than the English.
-4. Tajweed / Arabic terms written in Latin letters (ikhfa, idgham, ghunnah, madd, qalqalah, noon sakinah, letter names …) must be written in Urdu script with their standard Arabic spelling (اخفاء، ادغام، غنّہ، مد، قلقلہ، نون ساکن …).
-5. Write numbers as Urdu words. Do not leave any Latin letters or digits in the output.
-6. Use Urdu punctuation (۔ ، ؟) so the voice pauses naturally.
+3. TIMING MATTERS. Each ⟦T⟧ line must be spoken in about the same time as the English it replaces. Prefer concise phrasing; do not add explanations, repetitions or extra courtesies. ⟦T⟧ should not be noticeably longer than the English.
+4. Tajweed / Arabic terms written in Latin letters (ikhfa, idgham, ghunnah, madd, qalqalah, noon sakinah, letter names …) must be written in ⟦SCRIPT⟧ in their standard form (⟦TERMS⟧).
+5. Write numbers as ⟦NUMBERS⟧. ⟦LATINRULE⟧
+6. Use ⟦T⟧ punctuation ⟦PUNCT⟧ so the voice pauses naturally.
 7. Reply with EXACTLY one line per [L…] line, in this form:
-   [L001] <Urdu text>
+   [L001] <⟦T⟧ text>
    Do not split, skip, reorder or add lines (the only merging allowed is rule 8). Never output the ">>>" lines.
-8. SHORT LINES. A line marked (SHORT 0.4 s) is spoken in under a second or two, so a whole Urdu sentence cannot fit into it (the voice would have to be sped up 4–5 times). If such a line is only a filler or the start of the sentence of the line right before or right after it (Well, So, Okay, Now, And …), MERGE them: write the whole merged Urdu sentence on the FIRST line of the group, and write each other line of the group as just a tag, a space and an equals sign:
-   [L003] <the merged Urdu sentence>
+8. SHORT LINES. A line marked (SHORT 0.4 s) is spoken in under a second or two, so a whole ⟦T⟧ sentence cannot fit into it (the voice would have to be sped up 4–5 times). If such a line is only a filler or the start of the sentence of the line right before or right after it (Well, So, Okay, Now, And …), MERGE them: write the whole merged ⟦T⟧ sentence on the FIRST line of the group, and write each other line of the group as just a tag, a space and an equals sign:
+   [L003] <the merged ⟦T⟧ sentence>
    [L004] =
    Merge only neighbouring lines with nothing between them, and only when one of them is short. Never merge two long lines. A short line that is a complete thought on its own is translated normally, as briefly as possible.
 
 OUTPUT FORMAT (a program reads your reply, so these are strict)
 - Write the answer ONCE. Do not repeat it, do not add a second copy, do not add a "clean" or "corrected" version after it.
-- Every line starts at the beginning of its OWN new line with its tag exactly as given: an opening square bracket, the letter L, three digits, a closing square bracket, one space, then the Urdu text. Never put two tags on one line.
+- Every line starts at the beginning of its OWN new line with its tag exactly as given: an opening square bracket, the letter L, three digits, a closing square bracket, one space, then the ⟦T⟧ text. Never put two tags on one line.
 - Plain text only. No backslashes (never \\[L001]), no bold or other markdown, no code block, no bullets, no numbering, no quotation marks around the lines. Do not drop the opening bracket.
-- Write the Urdu exactly as a native writer types it: a normal space between EVERY pair of words. Never join words together and never remove spaces.
+- Write the ⟦T⟧ exactly as a native writer types it: ⟦SPACING⟧.
 - No titles, notes, explanations, greeting or closing sentence — only the lines.
 - Stop after the last line.`;
+
+/** Fills the target-language tokens of the prompt text. */
+function fillTarget(raw, t) {
+  const latin = t.latinOk ? "Keep digits out of the output." : "Do not leave any Latin letters or digits in the output.";
+  return raw.replaceAll("⟦LATINRULE⟧", latin).replaceAll("⟦SCRIPT⟧", t.scriptLabel).replaceAll("⟦TERMS⟧", t.terms).replaceAll("⟦PUNCT⟧", t.punct)
+    .replaceAll("⟦NUMBERS⟧", t.numbers).replaceAll("⟦SPACING⟧", t.spacing).replaceAll("⟦T⟧", t.name);
+}
+/** The instructions for the default pair (English dubbed into Urdu, Arabic ignored) — the text the tests and the docs refer to. */
+export const INSTRUCTIONS = fillTarget(RAW_INSTRUCTIONS, targetFor("ur"));
 
 /**
  * v0.13.0: the instructions for the languages of THIS job (`L` from resolveLangs()). With English + Arabic it is exactly INSTRUCTIONS.
  * The words "English"/"Arabic" in the text mean the dubbed and the ignored language; with the ignored language off the paragraph about recordings is dropped.
  */
 export function instructionsFor(L = null) {
-  if (!L || (L.dub === "en" && L.ignore === "ar")) return INSTRUCTIONS;
-  let t = INSTRUCTIONS.replaceAll("English", L.dubName);
-  const marker = recordingMarker(L);
-  if (L.off) {
-    t = t.replace(/Between some lines you will see[^\n]*\n\n/, "").replace(" (with the Arabic recording, if one follows)", "").replace(' Never output the ">>>" lines.', "");
-  } else {
-    t = t.replace('">>> ARABIC RECITATION". That is a recording of Arabic that stays', `">>> ${marker}". That is a recording in ${L.ignoreName} that stays`).replace("(with the Arabic recording, if one follows)", `(with the ${L.ignoreName} recording, if one follows)`);
+  const target = targetFor(TARGET.code);
+  if ((!L || (L.dub === "en" && L.ignore === "ar")) && target.code === "ur") return INSTRUCTIONS;
+  let t = RAW_INSTRUCTIONS;
+  if (L) {
+    t = t.replaceAll("English", L.dubName);
+    const marker = recordingMarker(L);
+    if (L.off) {
+      t = t.replace(/Between some lines you will see[^\n]*\n\n/, "").replace(" (with the Arabic recording, if one follows)", "").replace(' Never output the ">>>" lines.', "");
+    } else {
+      t = t.replace('">>> ARABIC RECITATION". That is a recording of Arabic that stays', `">>> ${marker}". That is a recording in ${L.ignoreName} that stays`).replace("(with the Arabic recording, if one follows)", `(with the ${L.ignoreName} recording, if one follows)`);
+    }
   }
-  return t;
+  return fillTarget(t, target);
 }
 /** The label shown to the AI in place of a kept recording. */
 export const recordingMarker = (L) => (!L || (L.dub === "en" && L.ignore === "ar") ? "ARABIC RECITATION" : `${String(L.ignoreName).toUpperCase()} SPEECH`);
@@ -176,23 +192,24 @@ export function parseTranslation(raw, lines) {
   const extra = [];
   for (const [id, list] of copies) {
     let best = list[0];
-    for (const t of list) if (spaceRatio(t) >= spaceRatio(best)) best = t;
+    if (targetFor(TARGET.code).spaced) for (const t of list) if (spaceRatio(t) >= spaceRatio(best)) best = t; // no-space scripts (Chinese): the first copy stands
     byId.set(id, best);
     if (list.length > 1) extra.push(`${id}: appeared ${list.length} times in the reply — used the copy with normal spacing.`);
   }
 
   const errors = [];
   const warnings = [];
+  const tgt = targetFor(TARGET.code);
   const known = new Set(lines.map((l) => l.id));
   for (const l of lines) {
     const text = byId.get(l.id);
     if (text === undefined) { errors.push(`${l.id}: missing from the reply.`); continue; }
     if (isMergeMark(text)) continue; // "=": merged into the line before it — checked by checkMerges()
     if (!/[\p{L}\p{N}]/u.test(text)) { errors.push(`${l.id}: empty translation.`); continue; }
-    if (text.length >= NO_SPACE_MIN_CHARS && spaceRatio(text) < NO_SPACE_RATIO) { errors.push(`${l.id}: the words are joined together with no spaces — the voice would misread it. Ask the AI to write it again with spaces between the words.`); continue; }
-    const latin = (text.match(/[A-Za-z]+/g) || []).length;
-    if (latin) warnings.push(`${l.id}: ${latin} Latin word(s) left in the Urdu text (the voice may misread them).`);
-    if (/[0-9]/.test(text)) warnings.push(`${l.id}: contains digits (better written as Urdu words).`);
+    if (tgt.spaced && text.length >= NO_SPACE_MIN_CHARS && spaceRatio(text) < NO_SPACE_RATIO) { errors.push(`${l.id}: the words are joined together with no spaces — the voice would misread it. Ask the AI to write it again with spaces between the words.`); continue; }
+    const latin = tgt.latinOk ? 0 : (text.match(/[A-Za-z]+/g) || []).length;
+    if (latin) warnings.push(`${l.id}: ${latin} Latin word(s) left in the ${tgt.name} text (the voice may misread them).`);
+    if (/[0-9]/.test(text)) warnings.push(`${l.id}: contains digits (better written as ${tgt.name} words).`);
   }
   for (const id of byId.keys()) if (!known.has(id)) warnings.push(`${id}: not one of the lines — ignored.`);
   warnings.push(...extra.filter((w) => known.has(w.split(":")[0])));

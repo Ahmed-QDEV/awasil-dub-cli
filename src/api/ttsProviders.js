@@ -15,6 +15,7 @@ function assertAudio(res, label) {
 }
 
 /** Model names the Fish Audio API documents. Anything else falls back to the paid s2.1-pro on their side. */
+import { voiceFor } from "../pipeline/targets.js";
 export const FISH_MODELS = ["s2.1-pro-free", "s2.1-pro", "s2-pro", "s1"];
 export const isFishCloud = (url) => !url || /^https?:\/\/api\.fish\.audio\/?$/i.test(String(url).trim());
 
@@ -113,13 +114,14 @@ export const TTS_PROVIDERS = {
     check(s) {
       if (!s.azureRegion) throw new AppError("Set your Azure Speech region (e.g. westeurope) in Settings → API.", "API_CONFIG");
     },
-    identity: (s) => ({ provider: "azure", voice: s.azureVoice, rate: s.azureRate, region: s.azureRegion, format: AZURE_OUTPUT_FORMAT }),
-    voiceLabel: (s) => `Voice: ${s.azureVoice} · rate ${s.azureRate} · region ${s.azureRegion || "(none)"}`,
+    identity: (s) => ({ provider: "azure", voice: voiceFor(s.targetLang, s.azureVoice), rate: s.azureRate, region: s.azureRegion, format: AZURE_OUTPUT_FORMAT }),
+    voiceLabel: (s) => `Voice: ${voiceFor(s.targetLang, s.azureVoice)} · rate ${s.azureRate} · region ${s.azureRegion || "(none)"}`,
     restore: (id) => ({ azureVoice: id.voice, azureRate: id.rate, azureRegion: id.region }),
     async synth(text, s, key) {
       this.check(s);
-      const lang = s.azureVoice.slice(0, 5);
-      const ssml = `<speak version="1.0" xml:lang="${lang}"><voice name="${xmlEscape(s.azureVoice)}"><prosody rate="${xmlEscape(s.azureRate)}">${xmlEscape(text)}</prosody></voice></speak>`;
+      const azVoice = voiceFor(s.targetLang, s.azureVoice);
+      const lang = azVoice.slice(0, 5);
+      const ssml = `<speak version="1.0" xml:lang="${lang}"><voice name="${xmlEscape(azVoice)}"><prosody rate="${xmlEscape(s.azureRate)}">${xmlEscape(text)}</prosody></voice></speak>`;
       const res = await request(`https://${encodeURIComponent(s.azureRegion)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
         headers: {
           "Ocp-Apim-Subscription-Key": key,

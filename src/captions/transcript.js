@@ -5,12 +5,17 @@ import { round3 } from "./utils/helpers.js";
 const SENTENCE_END = /[.!?؟…。！？]["”')\]»]*$/;
 const SOFT_BREAK = /[,،;؛、]$/;
 
+const CJK_CHAR = /^[\u3040-\u30FF\u3400-\u9FFF\uFF00-\uFFEF\u3000-\u303F]$/;
+/** Chinese/Japanese words are single characters: they are written WITHOUT spaces. */
+export const isCjkWords = (words) => words.length > 0 && words.filter((w) => CJK_CHAR.test(w.word)).length >= words.length * 0.5;
+const joinWords = (words) => words.map((w) => w.word).join(isCjkWords(words) ? "" : " ");
+
 function makeCue(id, words) {
   return {
     id,
     start: words[0].start,
     end: words[words.length - 1].end,
-    text: words.map((w) => w.word).join(" "),
+    text: joinWords(words),
     words: words.map((w) => ({ ...w })),
   };
 }
@@ -33,13 +38,13 @@ export function segmentWords(
   for (const w of words) {
     if (cur.length) {
       const prev = cur[cur.length - 1];
-      const textLen = cur.map((x) => x.word).join(" ").length + 1 + w.word.length;
+      const textLen = (joinWords(cur).length + 1 + w.word.length) * (isCjkWords(cur) ? 2 : 1); // a Chinese character is about two Latin letters wide
       if (w.start - prev.end > pause || textLen > maxChars || w.end - cur[0].start > maxDuration) {
         flush();
       }
     }
     cur.push(w);
-    const len = cur.map((x) => x.word).join(" ").length;
+    const len = joinWords(cur).length * (isCjkWords(cur) ? 2 : 1);
     if (SENTENCE_END.test(w.word) && cur.length >= minWordsToBreakOnPunct) flush();
     else if (SOFT_BREAK.test(w.word) && len >= maxChars * 0.6) flush();
   }

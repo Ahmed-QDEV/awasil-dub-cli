@@ -69,7 +69,13 @@ export function applyConverted(found, ttsDir, refFile, params = VC_PARAMS) {
   return { files: out, used };
 }
 
-const tail = (s) => String(s || "").trim().split(/\r?\n/).slice(-6).join("\n");
+const tail = (s, n = 6) => String(s || "").trim().split(/\r?\n/).slice(-n).join("\n");
+/** What to show when a voice-copy program fails: the end of its own messages (stderr, then stdout), and where the whole log was saved; nothing printed → a hint instead of an empty line. Pure. */
+export function failureText(label, id, r, logFile = "") {
+  const msg = tail(r.stderr, 10) || tail(r.stdout, 10);
+  const body = msg || "(the program printed nothing before it stopped — often it was killed for lack of memory, or Windows stopped it)";
+  return `${label} failed for ${id} (exit ${r.code}):\n${body}${logFile ? `\nFull log: ${logFile}` : ""}`;
+}
 const newestAudio = (dir) => { // the largest audio file under dir
   const all = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (AUDIO_EXTS.includes(path.extname(p).toLowerCase())) all.push({ p, size: fs.statSync(p).size }); } };
@@ -106,7 +112,11 @@ export async function convertOne({ id, source, ttsDir, ctx }) {
     const env = { ...process.env, PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8" };
     let r;
     try { r = await (ctx.run || spawnRun)(c.cmd, c.args, { cwd: c.cwd, env }); } catch (e) { throw new AppError(`${label} could not be started for ${id}: ${e.message}`, "VC_FAILED"); }
-    if (r.code !== 0) throw new AppError(`${label} failed for ${id} (exit ${r.code}):\n${tail(r.stderr || r.stdout)}`, "VC_FAILED");
+    if (r.code !== 0) {
+      let logFile = "";
+      try { fs.mkdirSync(vcDir, { recursive: true }); logFile = path.join(vcDir, `_error_${id}.log`); fs.writeFileSync(logFile, `${[c.cmd, ...c.args].join(" ")}\n\n--- stderr ---\n${r.stderr || ""}\n--- stdout ---\n${r.stdout || ""}\n`, "utf8"); } catch { logFile = ""; }
+      throw new AppError(failureText(label, id, r, logFile), "VC_FAILED");
+    }
     const made = result && fs.existsSync(result) ? result : newestAudio(path.join(tmp, "out")); // Seed-VC's output name is not documented → the audio file it wrote
     if (!made) throw new AppError(`${label} finished but wrote no audio file for ${id}.`, "VC_NO_OUTPUT");
     fs.mkdirSync(vcDir, { recursive: true });

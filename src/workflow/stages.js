@@ -1,5 +1,6 @@
 // stages.js — the menu steps. Numbering: 1 Transcribe · 2 Review (also builds the translation request) · 3 Urdu audio + assembly · 4 Video editing (src/captions/).
 // Lip-sync lives here (lipSync) but since v0.15.0 it is opened from inside STEP 4 "Video editing" → part 4 (export); it used to be menu item 4 itself.
+import { voiceFor, targetFor } from "../pipeline/targets.js";
 import { runPreview } from "./preview.js";
 import { dubBaseName } from "../pipeline/naming.js";
 import { stepReport, step3Facts } from "../pipeline/summary.js";
@@ -366,7 +367,7 @@ export async function step3(preset) {
   const ttsDir = jobPath(job, "tts");
   const { count, staled } = exportTtsTexts(pieces, ttsDir);
   writeReadme(ttsDir, count);
-  writeHelperScripts(ttsDir, { voice: s.ttsVoice, rate: s.ttsRate });
+  writeHelperScripts(ttsDir, { voice: voiceFor(s.targetLang, s.ttsVoice), rate: s.ttsRate, mms: targetFor(s.targetLang).mms, langName: targetFor(s.targetLang).name });
   if (staled.length) say.warn(`${staled.length} text(s) changed since their audio was made — that audio was moved to tts/_stale/: ${staled.join(", ")}`);
 
   const vid = fs.existsSync(job.sourcePath) ? await probeVideo(job.sourcePath).catch(() => ({ hasVideo: false })) : { hasVideo: false };
@@ -384,10 +385,10 @@ export async function step3(preset) {
     if (how === "manual") {
       say.plain(`\n1. Open the folder:  ${say.path(ttsDir)}`);
       say.plain("2. Make one audio file per text, same base name (u0001.txt → u0001.mp3/.wav/.m4a …).");
-      say.plain("   • Use any Urdu text-to-speech you like, one text at a time; or");
-      say.plain("   • run make_urdu_audio.bat (Windows) / make_urdu_audio.sh (Mac/Linux) — free edge-tts voices, needs internet and, once:");
+      say.plain(`   • Use any ${targetFor(s.targetLang).name} text-to-speech you like, one text at a time; or`);
+      say.plain("   • run make_audio.bat (Windows) / make_audio.sh (Mac/Linux) — free edge-tts voices, needs internet and, once:");
       say.cmd("pip install edge-tts");
-      say.plain("   • or make_urdu_audio_local.py — free local model, offline after first download.");
+      if (targetFor(s.targetLang).mms) say.plain("   • or make_audio_local.py — free local model, offline after first download.");
       say.plain("3. Come back here and choose “check again”.");
     }
     if (["manual", "local", "api", "blocks"].includes(how)) job.ttsSource = how; // v1.0.0: the name of the dub files says where the Urdu voice came from
@@ -396,7 +397,7 @@ export async function step3(preset) {
       if (how === "api" && !pre) continue;
       await askOnce(); // the other questions come now, before anything is processed
       status("Starting …"); // opening a model/provider takes a moment — the animation runs from the choice until the real work prints something
-      if (how === "local") await T("The local Urdu model", () => runLocalScript(path.join(ttsDir, "make_urdu_audio_local.py")));
+      if (how === "local") await T(`The local ${targetFor(s.targetLang).name} model`, () => runLocalScript(path.join(ttsDir, "make_audio_local.py")));
       if (how === "api") await T("The Urdu audio from the API", () => runApiTts(pieces, ttsDir, pre));
       if (how === "blocks") await T("The Urdu audio blocks", () => runBlocksFlow(job, pieces, ttsDir));
       status(null);
@@ -1213,7 +1214,7 @@ async function runBlocksFlow(job, pieces, ttsDir) {
   const blocks = buildBlocks(pieces.filter((p) => p.type === "ur" && missingIds.has(p.ttsId)), { maxChars: s.blockChars });
   if (!blocks.length) return;
   const blocksDir = path.join(ttsDir, "blocks");
-  const { staled } = exportBlocks(blocks, blocksDir, { voice: s.ttsVoice, rate: s.ttsRate });
+  const { staled } = exportBlocks(blocks, blocksDir, { voice: voiceFor(s.targetLang, s.ttsVoice), rate: s.ttsRate });
   if (staled.length) say.warn(`Block audio whose text changed was moved to blocks/_stale/: ${staled.join(", ")}`);
   say.ok(`${missingIds.size} pieces → ${blocks.length} block(s):  ${say.path(blocksDir)}`);
   for (const b of blocks) say.plain(`   ${b.id}.txt   ${b.pieces.length} pieces · ${b.chars} characters`);

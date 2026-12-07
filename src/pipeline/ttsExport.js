@@ -66,8 +66,8 @@ export function writeReadme(ttsDir, count) {
       "",
       "Ways to do it:",
       "  1. Any Urdu text-to-speech website/app you trust, one text at a time (manual, fully in your control).",
-      "  2. make_urdu_audio.bat / .sh  — runs the free edge-tts voices (needs internet + `pip install edge-tts`).",
-      "  3. make_urdu_audio_local.py   — runs a free LOCAL model (MMS-TTS, offline after the first download).",
+      "  2. make_audio.bat / .sh  — runs the free edge-tts voices (needs internet + `pip install edge-tts`).",
+      "  3. make_audio_local.py   — runs a free LOCAL model (MMS-TTS, offline after the first download).",
       "",
       "The scripts skip files that already exist, so you can re-run them after a network error.",
       "When all files are here, go back to the tool and press Enter.",
@@ -77,7 +77,7 @@ export function writeReadme(ttsDir, count) {
   );
 }
 
-export function writeHelperScripts(ttsDir, { voice, rate }) {
+export function writeHelperScripts(ttsDir, { voice, rate, mms = "facebook/mms-tts-urd-script_arabic", langName = "Urdu" }) {
   const bat = [
     "@echo off",
     "chcp 65001 >nul",
@@ -112,13 +112,13 @@ export function writeHelperScripts(ttsDir, { voice, rate }) {
     "",
   ].join("\n");
   const py = [
-    "# Local, free, offline-after-first-run Urdu speech with Meta's MMS-TTS model.",
+    `# Local, free, offline-after-first-run ${langName} speech with Meta's MMS-TTS model.`,
     "# Requires:  pip install transformers torch scipy",
     "import glob, os, torch, scipy.io.wavfile",
     "from transformers import VitsModel, AutoTokenizer",
     "",
     "here = os.path.dirname(os.path.abspath(__file__))",
-    "name = 'facebook/mms-tts-urd-script_arabic'",
+    `name = '${mms}'`,
     "tok = AutoTokenizer.from_pretrained(name)",
     "model = VitsModel.from_pretrained(name)",
     "for f in sorted(glob.glob(os.path.join(here, 'u*.txt'))):",
@@ -133,7 +133,7 @@ export function writeHelperScripts(ttsDir, { voice, rate }) {
     "print('Finished.')",
     "",
   ].join("\n");
-  fs.writeFileSync(path.join(ttsDir, "make_urdu_audio.bat"), bat, "utf8");
-  fs.writeFileSync(path.join(ttsDir, "make_urdu_audio.sh"), sh, { encoding: "utf8", mode: 0o755 });
-  fs.writeFileSync(path.join(ttsDir, "make_urdu_audio_local.py"), py, "utf8");
+  fs.writeFileSync(path.join(ttsDir, "make_audio.bat"), bat, "utf8");
+  fs.writeFileSync(path.join(ttsDir, "make_audio.sh"), sh, { encoding: "utf8", mode: 0o755 });
+  if (mms) fs.writeFileSync(path.join(ttsDir, "make_audio_local.py"), py, "utf8"); // no local model known for some languages (e.g. Chinese)
 }

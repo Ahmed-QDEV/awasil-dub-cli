@@ -9,6 +9,8 @@ import { planCuts, renderCuts, parseCuts } from "./blocks.js";
 import { transcribeFiles } from "./stt.js";
 import { resolveWhisperInvocation } from "../utils/whisperLocator.js";
 import { AUDIO_EXTS } from "./ttsExport.js";
+import { TARGET } from "./languages.js";
+import { targetFor } from "./targets.js";
 
 /** Writes B01.txt …, README, helper scripts; block audio whose text changed is moved to _stale/. */
 export function exportBlocks(blocks, blocksDir, { voice, rate }) {
@@ -102,7 +104,7 @@ export async function splitBlock({ block, audioPath, ttsDir, blocksDir, workDir,
           onStatus(`${block.id}: listening to find where each piece ends (${settings.blockSplitModel}) …`);
           const res = await transcribeFiles({
             files: [path.basename(a16)], dir: workDir, outDir: path.join(workDir, "asr"), model: settings.blockSplitModel,
-            language: "ur", extraArgs: ["--word_timestamps", "True"], onLine: onStatus, log,
+            language: targetFor(TARGET.code).asr, extraArgs: ["--word_timestamps", "True"], onLine: onStatus, log,
           });
           asrWords = res.get(`${block.id}_16k`)?.words || null;
           if (!asrWords || !asrWords.length) warnings.push(`${block.id}: the engine returned no word timestamps; used pauses + text length (less reliable).`);

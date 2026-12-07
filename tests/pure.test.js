@@ -261,9 +261,9 @@ await test("texts, manifest, stale audio, audio lookup", () => {
   assert.ok(fs.existsSync(path.join(dir, "_stale", "u0001.mp3")));
   assert.ok(!fs.existsSync(path.join(dir, "u0001.mp3")));
   T.writeHelperScripts(dir, { voice: "ur-PK-AsadNeural", rate: "+0%" });
-  assert.match(fs.readFileSync(path.join(dir, "make_urdu_audio.bat"), "utf8"), /--rate=\+0%%/);
-  assert.match(fs.readFileSync(path.join(dir, "make_urdu_audio.bat"), "utf8"), /where py >nul 2>nul && set PY=py -3[\s\S]*%PY% -m edge_tts/); // the Python that pip installs into
-  assert.match(fs.readFileSync(path.join(dir, "make_urdu_audio.sh"), "utf8"), /--rate=\+0%/);
+  assert.match(fs.readFileSync(path.join(dir, "make_audio.bat"), "utf8"), /--rate=\+0%%/);
+  assert.match(fs.readFileSync(path.join(dir, "make_audio.bat"), "utf8"), /where py >nul 2>nul && set PY=py -3[\s\S]*%PY% -m edge_tts/); // the Python that pip installs into
+  assert.match(fs.readFileSync(path.join(dir, "make_audio.sh"), "utf8"), /--rate=\+0%/);
 });
 
 console.log(`\n${passed} passed${process.exitCode ? " — WITH FAILURES" : ""}`);

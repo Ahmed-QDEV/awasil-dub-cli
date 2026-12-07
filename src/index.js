@@ -19,6 +19,7 @@ import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
 import { askConfirm, cleanPath, useScriptedAnswers } from "./utils/ui.js";
 import { parseAnswers } from "./utils/scripted.js";
+import { TARGETS, targetFor, targetCodes, voiceFor, defaultVoice } from "./pipeline/targets.js";
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
@@ -294,7 +295,8 @@ async function settingsMenu() {
     const c = await askMenu("Settings", [
       { name: `Text model: ${s.whisperModel}  (large-v3 = most accurate, the default · medium = faster)`, value: "model" },
       { name: `Language-detection model: ${s.detectModel}  (runs on every chunk — medium is faster than large-v3)`, value: "detect" },
-      { name: `Language to translate and dub (into Urdu): ${langName(s.dubLang)} [${s.dubLang}]`, value: "dublang" },
+      { name: `Language to dub INTO (target): ${targetFor(s.targetLang).name} [${s.targetLang}]${s.targetLang === "ur" ? "" : "  — not tested yet"}`, value: "targetlang" },
+      { name: `Language to translate and dub: ${langName(s.dubLang)} [${s.dubLang}]`, value: "dublang" },
       { name: `Language to ignore (kept exactly as recorded): ${s.ignoreLang === OFF ? "OFF — the whole recording is dubbed" : `${langName(s.ignoreLang)} [${s.ignoreLang}]`}`, value: "ignorelang" },
       { name: `Extra phrases to keep in the original voice (the Salam greeting is always kept): ${s.keepPhrases || "(none)"}`, value: "keep" },
       { name: `Vocabulary hint (used only when the dubbed language is English): ${s.vocabulary ? s.vocabulary.slice(0, 34) + "…" : "(off)"}`, value: "vocab" },
@@ -304,7 +306,7 @@ async function settingsMenu() {
       { name: `Pauses: ${s.pauseBetweenSec}s between sentences · ${s.pauseBeforeRecitationSec}s before the recitation · ${s.pauseAfterRecitationSec}s after it`, value: "pauses" },
       { name: `Big-block size: ${s.blockChars} characters per block  (smaller = more blocks)`, value: "block" },
       { name: `Finding the cuts by listening (Whisper): ${s.blockUseAsr ? "ON" : "OFF — pauses + text length only"}, model ${s.blockSplitModel}`, value: "blockasr" },
-      { name: `edge-tts voice for the helper script: ${s.ttsVoice}`, value: "voice" },
+      { name: `edge-tts voice for the helper script: ${voiceFor(s.targetLang, s.ttsVoice)}`, value: "voice" },
       { name: "API automation: keys, translation & voice providers", value: "api" },
       { name: `Make the Urdu sound like the speaker: ${{ ask: "ask me once per run", on: "ON", off: "OFF" }[s.voiceConvert] || s.voiceConvert}${s.voiceRefFile ? " · own reference sample" : ""}`, value: "vc" },
       { name: `Voice-copy engine: ${s.voiceEngine === "meanvc2" ? "MeanVC2" : "Seed-VC"}`, value: "engine" },
@@ -355,7 +357,12 @@ async function settingsMenu() {
       const own = await askText("Your own reference recording of the speaker (15–25 s, one clean voice). Empty = the tool cuts one from the video:", s.voiceRefFile);
       saveSettings({ voiceRefFile: String(own || "").trim().replace(/^"(.*)"$/, "$1") });
     }
-    if (c === "voice") saveSettings({ ttsVoice: await askMenu("Voice", ["ur-PK-AsadNeural", "ur-PK-UzmaNeural", "ur-IN-SalmanNeural", "ur-IN-GulNeural"]) });
+    if (c === "voice") saveSettings({ ttsVoice: await askMenu("Voice", targetFor(s.targetLang).edge) });
+    if (c === "targetlang") {
+      const code = await askMenu("Language to dub INTO (only Urdu has been tested; the others are supported by design)", targetCodes().map((k) => ({ name: `${TARGETS[k].name} [${k}]${k === "ur" ? "  (tested)" : "  (not tested yet)"}`, value: k })));
+      if (code === s.dubLang) say.warn(`${TARGETS[code].name} is also the language to translate. Change that one too, or pick another target.`);
+      else saveSettings({ targetLang: code, ttsVoice: defaultVoice(code), azureVoice: defaultVoice(code) });
+    }
   }
 }
 

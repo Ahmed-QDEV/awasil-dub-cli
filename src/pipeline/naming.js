@@ -5,13 +5,16 @@
 //   e.g. dub_ur_local_seedvc_natgeo_slowed   ·  dub_ur_api_std   ·  dub_ur_own_std
 //
 // The same settings give the same name: a run again with the same choices replaces its own earlier file (that is the newest version of it); different choices make a new file.
+import { TARGET } from "./languages.js";
 export const SOURCE_TAGS = { local: "local", api: "api", blocks: "blocks", manual: "own" };
+const CODES = ["ur", "fa", "ru", "en", "zh"];
+const CODE_NAMES = { ur: "Urdu", fa: "Persian", ru: "Russian", en: "English", zh: "Chinese" };
 const COPY_TAGS = { seedvc: "seedvc", meanvc2: "meanvc2" };
 const STYLE_TAGS = { natgeo: "natgeo", standard: "std" };
 
 /** @param {{source?:string, copy?:{converted?:number, engine?:string}|null, style?:string, slowed?:boolean}} o  @returns {string} the name without extension */
 export function dubBaseName({ source, copy, style, slowed } = {}) {
-  const parts = ["dub", "ur", SOURCE_TAGS[source] || "tts"];
+  const parts = ["dub", TARGET.code, SOURCE_TAGS[source] || "tts"];
   if (copy?.converted > 0) parts.push(COPY_TAGS[copy.engine] || "seedvc");
   parts.push(STYLE_TAGS[style] || "std");
   if (slowed) parts.push("slowed");
@@ -22,6 +25,7 @@ const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice bloc
 
 /** "dub_ur_local_seedvc_natgeo_slowed_lipsync" → "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync". */
 export function describeDub(stem) {
-  const bits = String(stem).split("_").slice(1).filter((b) => b !== "ur").map((b) => WORDS[b]).filter(Boolean);
-  return ["Urdu dub", ...bits].join(" · ");
+  const bits = String(stem).split("_").slice(1).filter((b) => b !== "ur" && !CODES.includes(b)).map((b) => WORDS[b]).filter(Boolean);
+  const code = String(stem).split("_")[1];
+  return [`${CODE_NAMES[code] || "Urdu"} dub`, ...bits].join(" · ");
 }
