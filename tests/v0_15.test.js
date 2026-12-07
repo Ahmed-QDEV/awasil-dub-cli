@@ -139,16 +139,17 @@ await test("applyPrepare writes requirements-awasil.txt next to the project's fi
 });
 
 console.log("Video editing (menu 4)");
-const { listDubbedVideos, DUBBED_FILES } = await import("../src/captions/dubbed.js");
-await test("the videos of steps 1–3: lip-synced first, then the plain dub, per job; missing files and broken job folders are skipped", () => {
+const { listDubbedVideos } = await import("../src/captions/dubbed.js");
+await test("the videos of steps 1–3: every dub a job holds (named after what was done), lip-synced first; preview.mp4 and broken job folders are skipped", () => {
   const jobs = [{ id: "A" }, { id: "B" }, { id: "C" }];
-  const have = new Set(["/j/A/output/dub_fit.mp4", "/j/A/output/dub_fit_lipsync.mp4", "/j/C/output/dub_fit.mp4"]);
-  const list = listDubbedVideos({ jobs, exists: (p) => have.has(p), pathOf: (j, d, f) => `/j/${j.id}/${d}/${f}` });
-  assert.deepEqual(list.map((v) => v.path), ["/j/A/output/dub_fit_lipsync.mp4", "/j/A/output/dub_fit.mp4", "/j/C/output/dub_fit.mp4"]);
-  assert.deepEqual(list.map((v) => v.base), ["A_urdu_lipsync", "A_urdu", "C_urdu"]);
-  assert.match(list[0].label, /^A\s+—\s+Urdu dub \+ lip-sync$/);
+  const files = { A: ["dub_ur_local_std.mp4", "dub_ur_local_seedvc_natgeo_slowed.mp4", "dub_ur_local_std_lipsync.mp4", "preview.mp4", "dub_ur_local_std.mp3"], C: ["dub_fit.mp4"] };
+  const list = listDubbedVideos({ jobs, readdir: (d) => { const id = d.split("/")[2]; if (!files[id]) throw new Error("none"); return files[id]; }, pathOf: (j, d, f) => `/j/${j.id}/${d}${f ? "/" + f : ""}` });
+  assert.deepEqual(list.map((v) => v.path), ["/j/A/output/dub_ur_local_std_lipsync.mp4", "/j/A/output/dub_ur_local_seedvc_natgeo_slowed.mp4", "/j/A/output/dub_ur_local_std.mp4", "/j/C/output/dub_fit.mp4"]);
+  assert.deepEqual(list.map((v) => v.base), ["A_dub_ur_local_std_lipsync", "A_dub_ur_local_seedvc_natgeo_slowed", "A_dub_ur_local_std", "C_dub_fit"]);
+  assert.match(list[0].label, /^A\s+—\s+Urdu dub · local Urdu model · standard style · lip-sync$/);
+  assert.match(list[1].label, /voice copied with Seed-VC · National Geographic style · picture slowed/);
+  assert.match(list[3].label, /^C\s+—\s+Urdu dub$/);
   assert.equal(list.every((v) => v.jobId), true);
-  assert.deepEqual(DUBBED_FILES.map((f) => f.file), ["dub_fit_lipsync.mp4", "dub_fit.mp4"]);
   assert.deepEqual(listDubbedVideos({ jobs: [] }), []);
 });
 

@@ -20,7 +20,7 @@ export function statusLabel(job, { exists = fs.existsSync } = {}) {
     if (job.voiceCopy?.converted > 0) parts.push(`voice copied (${job.voiceCopy.engine === "meanvc2" ? "MeanVC2" : "Seed-VC"})`);
     if (job.mixStyle === "natgeo") parts.push("National Geographic style");
     if (job.slowed?.windows > 0) parts.push("picture slowed in places");
-    try { if (exists(jobPath(job, "output", "dub_fit_lipsync.mp4"))) parts.push("lip-sync"); } catch { /* unreadable folder: no extra */ }
+    try { if (exists(jobPath(job, "output", `${job.dubBase || "dub_fit"}_lipsync.mp4`))) parts.push("lip-sync"); } catch { /* unreadable folder: no extra */ }
   }
   return parts.join(" · ");
 }

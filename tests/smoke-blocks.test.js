@@ -31,6 +31,11 @@ globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];
 const J = (...p) => path.join(jobsDir, theJob(), ...p);
+const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are named after the choices (dub_ur_<source>_<style>…); find the newest one
+  let list = []; try { list = fs.readdirSync(J("output")); } catch { /* no output folder yet */ }
+  const hit = list.filter((f) => f.startsWith("dub_ur_") && f.endsWith("." + ext) && f.includes("_lipsync") === lipsync).sort()[0];
+  return J("output", hit || `(no dub .${ext})`);
+};
 
 const URDU = ["یہ پہلا جملہ ہے۔", "اور یہ دوسرا جملہ ہے۔"];
 function makeBlockAudio() {
@@ -87,7 +92,7 @@ assert.equal(globalThis.__ANSWERS.length, 0, `unused answers: ${globalThis.__ANS
 assert.ok(fs.existsSync(J("tts", "u0001.wav")) && fs.existsSync(J("tts", "u0002.wav")), "pieces were cut from the block");
 const cuts = fs.readFileSync(J("tts", "blocks", "B01.cuts.txt"), "utf8");
 assert.match(cuts, /listening \+ text alignment/); assert.match(cuts, /u0001 .* OK/); assert.match(cuts, /u0002 .* OK/);
-assert.ok(fs.existsSync(J("output", "dub_fit.mp3")) && !fs.existsSync(J("output", "test_dub.mp3")), "dub_fit.mp3 made, no test_dub.mp3 draft (v1.0.0)");
+assert.ok(fs.existsSync(dubOut("mp3")) && !fs.existsSync(J("output", "test_dub.mp3")), "dub_fit.mp3 made, no test_dub.mp3 draft (v1.0.0)");
 assert.equal(JSON.parse(fs.readFileSync(J("operations", "job.json"), "utf8")).status, "dubbed");
 console.log("block-mode smoke test passed — 1 block audio → 2 pieces → placed on the original timeline → dub_fit.mp3");
 console.log(cuts.split("\n").filter((l) => /^u000/.test(l)).join("\n"));

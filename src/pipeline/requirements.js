@@ -30,8 +30,8 @@ export const DISK_PARTS = [
 
 /** Time for a 10-minute video on the RECOMMENDED computer without a graphics card. Multiply for longer videos. */
 export const TIMES = [
-  ["Step 1 — text, large-v3", "≈ 10–40 min (two passes: language per chunk, then the words; processors differ a lot)"],
-  ["Step 1 — text, medium", "≈ 5–20 min"],
+  ["Step 1 — text, large-v3", "measured by the maintainer: a 70-second video took 7 min on a 12-core PC without a graphics card (about 6× the audio length), so a 10-minute video ≈ 1 hour. The estimates this tool printed before (10–40 min) were too optimistic"],
+  ["Step 1 — text, medium", "roughly half of large-v3 (not measured here)"],
   ["Step 3 — local Urdu voice", "≈ 1–5 min"],
   ["Step 3 — copy the speaker's voice, MeanVC2", "minutes (not tested on real Urdu)"],
   ["Step 3 — copy the speaker's voice, Seed-VC", "very slow without a graphics card: the maintainer measured about 12 hours for 10 minutes of speech on his CPU-only PC; an NVIDIA card is strongly recommended"],
@@ -96,7 +96,7 @@ export function compactLines(info) {
   const lv = levelOf(info);
   const r = PROFILES.recommended;
   return [
-    `Recommended computer (estimate): ${r.cores}+ cores · ${r.ramGb} GB memory · ${r.freeDiskGb} GB free disk · no graphics card needed · it must stay on and awake. Details: Settings → Recommended computer.`,
+    `Recommended computer (estimate): ${r.cores}+ cores · ${r.ramGb} GB memory · ${r.freeDiskGb} GB free disk · no graphics card needed · it must stay on and awake — EXCEPT copying the speaker's voice with Seed-VC, which needs an NVIDIA card in practice (about 2 hours for 1 minute of speech on a CPU, measured). Details: Settings → Recommended computer.`,
     `This computer: ${info.cores ?? "?"} cores · ${info.ramGb} GB memory · ${info.freeDiskGb == null ? "?" : info.freeDiskGb} GB free — ${lv === "below" ? "BELOW the minimum: expect failures or very long waits; use the medium text model" : lv === "minimum" ? "enough to work, slowly (use the medium text model)" : "meets the recommended level"}.`,
   ];
 }

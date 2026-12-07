@@ -47,7 +47,7 @@ export function formatReport(a) {
   L.push(`  needs more than the cap ×${s.cap.toFixed(2)}: ${s.overCap}`);
   L.push("");
   L.push(`Test audio (normal speed): ${s.testOverlap} stretch(es) run into the next Arabic/Urdu speech — in the test file they overlap it; the final exports never do.`);
-  L.push(`Fit each stretch (cap ×${s.cap.toFixed(2)}): ${s.fitSped} sped up · ${s.fitSpill} borrow from the next stretch · ${s.fitCut} cut off${s.fitCut ? ` (${s.fitCutSec.toFixed(1)} s of Urdu lost)` : ""}`);
+  L.push(`First estimate with speed-up and borrowed silence only (cap ×${s.cap.toFixed(2)}): ${s.fitSped} sped up · ${s.fitSpill} borrow from the next stretch · ${s.fitCut} cut off${s.fitCut ? ` (${s.fitCutSec.toFixed(1)} s of Urdu lost)` : ""}`);
   if (s.fitBorrowed) L.push(`  ${s.fitBorrowed} of them fit only because they took part of the silence around them (at most half of it) — shorten their Urdu to leave the silence alone.`);
   if (s.fitTight) L.push(`  ${s.fitTight} of them end closer to the Arabic recitation than the pause you asked for (still above the minimum pause) — shorten their Urdu to get the full pause.`);
   L.push(`Nothing cut off needs: cap ≥ ${s.recommendedCap ? "×" + s.recommendedCap.toFixed(2) : "more than ×2 (shorten the translation)"} · or one single speed ≥ ${s.recommendedGlobal ? "×" + s.recommendedGlobal.toFixed(2) : "more than ×2"}`);

@@ -35,6 +35,11 @@ globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];
 const J = (...p) => path.join(jobsDir, theJob(), ...p);
+const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are named after the choices (dub_ur_<source>_<style>…); find the newest one
+  let list = []; try { list = fs.readdirSync(J("output")); } catch { /* no output folder yet */ }
+  const hit = list.filter((f) => f.startsWith("dub_ur_") && f.endsWith("." + ext) && f.includes("_lipsync") === lipsync).sort()[0];
+  return J("output", hit || `(no dub .${ext})`);
+};
 
 globalThis.__ANSWERS = [
   // ---- step 1
@@ -103,13 +108,13 @@ const { probeDuration } = await import(pathToFileURL(path.join(proj, "src", "uti
 const srcLen = await probeDuration(source);
 const slowedLen = srcLen + job.slowed.addedSec;
 // the video: the picture slowed in places (so it is longer), the dubbed sound on it, ONE video stream and ONE audio stream
-const mp4 = J("output", "dub_fit.mp4");
+const mp4 = dubOut("mp4");
 assert.ok(fs.existsSync(mp4), "dub_fit.mp4");
 assert.ok(Math.abs((await probeDuration(mp4)) - slowedLen) < 0.4, `dub_fit.mp4 is ${await probeDuration(mp4)} s, expected about ${slowedLen}`);
 const streams = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", mp4], { encoding: "utf8" }).trim().split("\n").sort();
 assert.deepEqual(streams, ["audio", "video"]);
-assert.ok(fs.existsSync(J("output", "dub_fit.mp3")), "the audio file is made too");
-assert.ok(Math.abs((await probeDuration(J("output", "dub_fit.mp3"))) - slowedLen) < 0.4, "the audio is as long as the slowed picture, never longer than the original sound in that picture");
+assert.ok(fs.existsSync(dubOut("mp3")), "the audio file is made too");
+assert.ok(Math.abs((await probeDuration(dubOut("mp3"))) - slowedLen) < 0.4, "the audio is as long as the slowed picture, never longer than the original sound in that picture");
 // the timeline of the dub: the Arabic recitation moved later by what the slowed picture added; events are in the slowed time
 const events = JSON.parse(fs.readFileSync(J("operations", "timeline.json"), "utf8"));
 assert.deepEqual(events.map((p) => p.type), ["ur", "keep", "ur"]);

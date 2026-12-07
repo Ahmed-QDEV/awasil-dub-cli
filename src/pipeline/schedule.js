@@ -52,7 +52,8 @@ export function borrowRoom({ need, silenceBefore, startRoom, silenceAfter, after
 export function planSchedule(events, durations, {
   mode = "fit", cap = 1.35, globalTempo = 1, guard = 0.06, minGap = 0.12, audioDuration,
   gapBetween = guard, gapBeforeKeep = guard, gapBeforeKeepMin = gapBeforeKeep, gapAfterKeep = 0, borrowSilence = false,
-  caps = null, borrowShares = null, // v1.0.0: per-event speed cap and per-event share (0..1) of the "half of the silence" that may be borrowed — arrays aligned with `events` (balanced fitting, fitting.js)
+  caps = null, borrowShares = null, minTempos = null, forceBorrows = null, // v1.0.0: minTempos / forceBorrows = the FORCED part of the balanced fitting (fitting.js): a sentence that needs help always uses at least this speed and starts this share of half its silence earlier, instead of one lever doing all the work.
+  // v1.0.0: per-event speed cap and per-event share (0..1) of the "half of the silence" that may be borrowed — arrays aligned with `events` (balanced fitting, fitting.js)
 }) {
   const floorGap = Math.min(gapBeforeKeepMin, gapBeforeKeep);
   const clips = [];
@@ -73,23 +74,30 @@ export function planSchedule(events, durations, {
     const wallSoft = keepStart - (hasKeep ? gapBeforeKeep : guard); // the pause before kept speech that we aim at
     const wallHard = keepStart - (hasKeep ? floorGap : guard); // never past this: beyond it the Urdu is cut off
     let start = Math.max(e.start, prevEnd + minGap, lastKeepEnd + gapAfterKeep);
+    const prevOrigEnd = i > 0 ? events[i - 1].end : 0;
+    const freeFrom = Math.max(prevOrigEnd, Number.isFinite(prevEnd) ? prevEnd : 0);
+    const silenceBefore = Math.max(0, e.start - freeFrom);
+    let forcedSec = 0; // the silence before it, used on purpose as one of the three shared levers
+    const forced = clamp(forceBorrows?.[i] ?? 0, 0, 1);
+    if (mode === "fit" && forced > 0) {
+      const target = Math.max(freeFrom + minGap, e.start - (forced * silenceBefore) / 2);
+      if (target < start - 1e-9) { forcedSec = start - target; start = target; }
+    }
     const slot = Math.max(0.05, nextStart - margin - start); // own time + the pause after it, minus the silence we want to keep
     const needTempo = Math.max(1, raw / Math.max(0.05, nextStart - margin - e.start)); // if it started on time
     const capI = caps?.[i] ?? cap;
     const share = clamp(borrowShares?.[i] ?? 1, 0, 1);
-    const tempo = mode === "test" ? 1 : mode === "global" ? clamp(globalTempo, 1, 2) : clamp(raw / slot, 1, capI);
+    const minT = mode === "fit" ? Math.max(1, minTempos?.[i] ?? 1) : 1;
+    const tempo = mode === "test" ? 1 : mode === "global" ? clamp(globalTempo, 1, 2) : clamp(Math.max(raw / slot, minT), 1, Math.max(capI, minT));
     const dur = raw / tempo;
     let end = start + dur;
     let status = tempo > 1.0005 ? "sped" : "ok";
     let cutSec = 0;
     let maxEnd = null;
     let overlapSec = 0;
-    let borrowedSec = 0;
+    let borrowedSec = forcedSec;
     let wallHardUsed = wallHard;
     if (mode === "fit" && borrowSilence && end > wallHard + 1e-6) { // last resort: the silences around it (see borrowRoom)
-      const prevOrigEnd = i > 0 ? events[i - 1].end : 0;
-      const freeFrom = Math.max(prevOrigEnd, Number.isFinite(prevEnd) ? prevEnd : 0);
-      const silenceBefore = Math.max(0, e.start - freeFrom);
       const lowerBound = Math.max(freeFrom + minGap, e.start - (silenceBefore * share) / 2);
       const lastUr = events[Math.max(i, j - 1)];
       const silenceAfter = hasKeep ? Math.max(0, keepStart - lastUr.end) : 0;
@@ -101,7 +109,7 @@ export function planSchedule(events, durations, {
         start -= b.before;
         wallHardUsed = wallHard + b.after;
         end = start + dur;
-        borrowedSec = b.before + b.after;
+        borrowedSec = forcedSec + b.before + b.after;
       }
     }
     if (mode === "test") {

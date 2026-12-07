@@ -6,7 +6,7 @@ import path from "node:path";
 import { formatDuration } from "../utils/time.js";
 import { compactLines } from "./requirements.js";
 
-export const sizeOf = (bytes) => (bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GB` : `${(bytes / 1048576).toFixed(1)} MB`);
+export const sizeOf = (bytes) => (bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GB` : bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 /** One line per existing file: "  ✔ name — 12.3 MB (length)". A missing file is skipped. `lengths` = {name: seconds} (optional). */
 export function fileLines(files, { lengths = {}, fsImpl = fs } = {}) {
@@ -37,12 +37,12 @@ export function stepReport({ title, files, lengths, facts = [], tookSec = null, 
 
 /** The facts of step 3 from the final plan. Pure. */
 export function step3Facts({ plan, slowed, voiceCopy, tierLine, cap, preview }) {
-  const n = (st) => plan.filter((c) => c.status === st).length;
   const total = plan.length;
-  const sped = n("sped");
-  const borrowed = n("borrowed");
-  const cut = n("cut");
-  const facts = [`${total} Urdu sentence(s): ${total - sped - borrowed - cut} at normal speed · ${sped} sped up (never above ×${cap}) · ${borrowed} used part of a silence · ${cut} cut off${cut ? " (shorten their translation)" : ""}.`];
+  const cut = plan.filter((c) => c.status === "cut").length;
+  const kept = plan.filter((c) => c.status !== "cut");
+  const sped = kept.filter((c) => c.tempo > 1.0005).length; // by the real speed, not by the status (a sentence can be sped up AND borrow silence)
+  const borrowed = plan.filter((c) => c.status === "borrowed").length;
+  const facts = [`${total} Urdu sentence(s): ${kept.length - sped} at normal speed · ${sped} sped up (never above ×${cap}) · ${borrowed} used part of a silence · ${cut} cut off${cut ? " (shorten their translation)" : ""}.`];
   facts.push(slowed ? `Picture slowed in ${slowed.windows.length} stretch(es), never below ×${slowed.minFactorUsed.toFixed(2)}, ${slowed.addedSec.toFixed(1)} s added in total.` : "The picture was not slowed.");
   if (voiceCopy) facts.push(`Voice copy: ${voiceCopy.converted} of ${voiceCopy.total} sentence(s) converted with ${voiceCopy.engine}.`);
   if (tierLine) facts.push(tierLine);

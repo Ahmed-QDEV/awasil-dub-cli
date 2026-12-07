@@ -49,6 +49,11 @@ globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];
 const J = (...p) => path.join(jobsDir, theJob(), ...p);
+const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are named after the choices (dub_ur_<source>_<style>…); find the newest one
+  let list = []; try { list = fs.readdirSync(J("output")); } catch { /* no output folder yet */ }
+  const hit = list.filter((f) => f.startsWith("dub_ur_") && f.endsWith("." + ext) && f.includes("_lipsync") === lipsync).sort()[0];
+  return J("output", hit || `(no dub .${ext})`);
+};
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
@@ -80,8 +85,8 @@ assert.equal(hits.filter((h) => h.includes("anthropic")).length, 1, "one transla
 assert.equal(hits.filter((h) => h.includes("elevenlabs")).length, 2, "two voice calls (two Urdu pieces)");
 assert.equal(fs.readFileSync(J("translation_ur.txt"), "utf8"), "[L001] یہ ترجمہ ہے۔\n[L002] یہ ترجمہ ہے۔\n");
 assert.ok(fs.existsSync(J("tts", "u0001.mp3")) && fs.existsSync(J("tts", "u0002.mp3")));
-assert.ok(!fs.existsSync(J("output", "test_dub.mp3")) && fs.existsSync(J("output", "dub_fit.mp3")), "final file made automatically, no review; no test_dub.mp3 draft (v1.0.0)");
-assert.ok(fs.existsSync(J("output", "dub_fit.mp4")), "the video with the dubbed audio");
+assert.ok(!fs.existsSync(J("output", "test_dub.mp3")) && fs.existsSync(dubOut("mp3")), "final file made automatically, no review; no test_dub.mp3 draft (v1.0.0)");
+assert.ok(fs.existsSync(dubOut("mp4")), "the video with the dubbed audio");
 assert.equal(JSON.parse(fs.readFileSync(J("operations", "job.json"), "utf8")).status, "dubbed");
 // Batch v0.9.0: the voice was recorded (provider, voice id, model) — and no secret with it
 const voice = JSON.parse(fs.readFileSync(J("tts", "_voice.json"), "utf8"));

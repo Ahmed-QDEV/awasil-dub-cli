@@ -1,6 +1,7 @@
 // stages.js — the menu steps. Numbering: 1 Transcribe · 2 Review (also builds the translation request) · 3 Urdu audio + assembly · 4 Video editing (src/captions/).
 // Lip-sync lives here (lipSync) but since v0.15.0 it is opened from inside STEP 4 "Video editing" → part 4 (export); it used to be menu item 4 itself.
 import { runPreview } from "./preview.js";
+import { dubBaseName } from "../pipeline/naming.js";
 import { stepReport, step3Facts } from "../pipeline/summary.js";
 import { machineInfo } from "../pipeline/requirements.js";
 import fs from "node:fs";
@@ -389,6 +390,7 @@ export async function step3(preset) {
       say.plain("   • or make_urdu_audio_local.py — free local model, offline after first download.");
       say.plain("3. Come back here and choose “check again”.");
     }
+    if (["manual", "local", "api", "blocks"].includes(how)) job.ttsSource = how; // v1.0.0: the name of the dub files says where the Urdu voice came from
     if (["local", "api", "blocks"].includes(how)) {
       const pre = how === "api" ? await apiPreflight(pieces, ttsDir) : null; // v1.0.0: the provider, key, voice and "go?" are asked here, inside the single stop
       if (how === "api" && !pre) continue;
@@ -494,10 +496,15 @@ export async function step3(preset) {
   fitEv = bal.events;
   job.slowed = slowed ? { windows: slowed.windows.length, minFactor: slowed.minFactorUsed, addedSec: slowed.addedSec } : null;
   job.mixStyle = plan.mixStyle;
+  // v1.0.0 (update): the file names say what was done (voice source · voice copy · style · slowed picture), so different choices never overwrite each other
+  const base = dubBaseName({ source: job.ttsSource, copy: job.voiceCopy, style: plan.mixStyle, slowed: !!slowed });
+  const mp3 = `${base}.mp3`;
+  const mp4 = `${base}.mp4`;
+  job.dubBase = base;
 
   // Batch v0.8.0: the final version is ALWAYS "speed up each stretch only as much as needed" — the maintainer decided not to be asked.
   const natgeo = plan.mixStyle === "natgeo" ? { style: "natgeo", opts: natgeoOptions(s), audioDuration: fitDur } : null;
-  const fit = await render("dub_fit.mp3", "fit", { keepMix: mixWav, ev: fitEv, orig: fitOrig, dur: fitDur, mix: natgeo, givenPlan: bal.plan });
+  const fit = await render(mp3, "fit", { keepMix: mixWav, ev: fitEv, orig: fitOrig, dur: fitDur, mix: natgeo, givenPlan: bal.plan });
   if (natgeo) {
     const lines = natgeoSummary({ ducks: fit.ducks, norm: fit.norm, opts: fit.opts });
     lines.forEach((l) => say.info(l));
@@ -511,7 +518,7 @@ export async function step3(preset) {
   const borrowed = fit.plan.filter((c) => c.status === "borrowed").length;
   if (borrowed) say.info(`${borrowed} sentence(s) took part of the silence around them (at most half of it) because even the speed-up${slowed ? " and the slowed picture" : ""} were not enough.`);
   if (cutRows.length) {
-    say.warn(`${cutRows.length} sentence(s) do not fit even at ×${s.tempoCap}${slowed ? ", with the slowed picture" : ""} and the silences — their ending is cut off in dub_fit.mp3. Best fix: shorten their Urdu translation (or let the AI merge short lines), then run step 3 again (only those sentences need new audio):`);
+    say.warn(`${cutRows.length} sentence(s) do not fit even at ×${s.tempoCap}${slowed ? ", with the slowed picture" : ""} and the silences — their ending is cut off in ${mp3}. Best fix: shorten their Urdu translation (or let the AI merge short lines), then run step 3 again (only those sentences need new audio):`);
     cutRows.slice(0, 12).forEach((c) => say.plain(`   ${c.lineId}  at ${formatTime(c.origStart)}  needs ×${c.needTempo.toFixed(2)}  ${(urText.get(c.ttsId) || "").slice(0, 48)}`));
     if (cutRows.length > 12) say.plain(`   … and ${cutRows.length - 12} more (see timing_report.txt)`);
   } else say.ok("Every sentence fits: nothing is cut off.");
@@ -519,23 +526,23 @@ export async function step3(preset) {
   fs.writeFileSync(path.join(out, "timing_report.txt"), `${reportText}\n${extra.join("\n")}\n`, "utf8");
 
   // the result the maintainer chose at the start
-  if (!vid.hasVideo) say.info("The source has no picture (or it was moved), so the result is audio only: dub_fit.mp3.");
-  else if (plan.want !== "video") say.info("The result is audio only, as chosen: dub_fit.mp3.");
+  if (!vid.hasVideo) say.info(`The source has no picture (or it was moved), so the result is audio only: ${mp3}.`);
+  else if (plan.want !== "video") say.info(`The result is audio only, as chosen: ${mp3}.`);
   else {
     status("Putting the dubbed audio on the video …");
-    const r = await T("Putting the audio on the video", () => muxDub({ video: slowed ? jobPath(job, "work", SLOWED_VIDEO) : job.sourcePath, audio: mixWav, outPath: path.join(out, "dub_fit.mp4") }));
+    const r = await T("Putting the audio on the video", () => muxDub({ video: slowed ? jobPath(job, "work", SLOWED_VIDEO) : job.sourcePath, audio: mixWav, outPath: path.join(out, mp4) }));
     status(null);
-    say.ok(`dub_fit.mp4  →  ${say.path(path.join(out, "dub_fit.mp4"))}${r.reencoded || slowed ? "  (the picture was re-encoded)" : "  (the picture is untouched)"}`);
+    say.ok(`${mp4}  →  ${say.path(path.join(out, mp4))}${r.reencoded || slowed ? "  (the picture was re-encoded)" : "  (the picture is untouched)"}`);
     say.info("For matching lips to the Urdu: step 4 (Video editing) → Lip-sync (the first entry).");
   }
   // v1.0.0: the step succeeded (every file above is written): a draft left by an older version is of no use any more — removed, and said so
   const gone = await removeDraftFiles(out);
-  if (gone.length) say.info(`Removed the old draft file${gone.length > 1 ? "s" : ""} ${gone.join(", ")} (replaced by dub_fit.mp3).`);
+  if (gone.length) say.info(`Removed the old draft file${gone.length > 1 ? "s" : ""} ${gone.join(", ")} (replaced by ${mp3}).`);
   // v1.0.0: the simple report (terminal + end of timing_report.txt), with the recommended computer
   const rep = stepReport({
-    title: "step 3 (the Urdu dub)", files: ["dub_fit.mp3", "dub_fit.mp4", "preview.mp3", "preview.mp4", "timing_report.txt"].map((f) => path.join(out, f)),
-    lengths: { "dub_fit.mp3": fit.duration, "dub_fit.mp4": fit.duration },
-    facts: step3Facts({ plan: fit.plan, slowed, voiceCopy: job.voiceCopy, tierLine, cap: s.tempoCap, preview: plan.preview }).concat(fs.existsSync(path.join(out, "dub_fit_lipsync.mp4")) ? ["dub_fit_lipsync.mp4 (lip-sync) is also in output/."] : []),
+    title: "step 3 (the Urdu dub)", files: [mp3, mp4, "preview.mp3", "preview.mp4", "timing_report.txt"].map((f) => path.join(out, f)),
+    lengths: { [mp3]: fit.duration, [mp4]: fit.duration },
+    facts: step3Facts({ plan: fit.plan, slowed, voiceCopy: job.voiceCopy, tierLine, cap: s.tempoCap, preview: plan.preview }).concat(fs.existsSync(path.join(out, `${base}_lipsync.mp4`)) ? [`${base}_lipsync.mp4 (lip-sync) is also in output/.`] : []),
     tookSec: (Date.now() - stepStart) / 1000, machine: machineInfo(),
   });
   say.plain("\n" + rep.join("\n"));
@@ -578,7 +585,7 @@ async function askBeforeWork({ s, vid }) {
   if (vid.hasVideo) {
     want = await askMenu("What do you want as the result?", [
       { name: "A video: the original video with the dubbed audio on it", value: "video" },
-      { name: "Audio only (dub_fit.mp3)", value: "audio" },
+      { name: "Audio only (an .mp3 named after the choices, e.g. dub_ur_local_std.mp3)", value: "audio" },
     ], s.lastResult === "audio" ? "audio" : "video");
     if (want === "video") {
       slow = (await askMenu(`If a sentence still does not fit even at ×${s.tempoCap}, may the picture be slowed down (never below ×${s.videoSlowMin}) around it? The video is then re-encoded.`, [
@@ -797,7 +804,7 @@ async function prepareVoiceEngine(s, engine) {
   const head = gitHead(dir);
   if (s.seedVcCommit && head && head !== s.seedVcCommit) say.warn(`The Seed-VC folder is at version ${head.slice(0, 10)}, not ${s.seedVcCommit.slice(0, 10)} (the one first used).`);
   if (chk.pythonVersion && !SEEDVC_PYTHON_OK.includes(chk.pythonVersion)) say.warn(`Python ${chk.pythonVersion} is in use; Seed-VC is made for ${SEEDVC_PYTHON_OK.join(" / ")} (the project suggests ${SEEDVC_PYTHON_HINT}) and may fail.`);
-  if (chk.device === "cpu") say.warn(`PyTorch found no graphics card to use, so conversion would run on the CPU — possibly very slow. The trial sentence below shows how slow. With an NVIDIA card, PyTorch usually needs its CUDA build, e.g.:\n  ${CUDA_TORCH_EXAMPLE}\n(an example — check pytorch.org for the exact command for your card).`);
+  if (chk.device === "cpu") say.warn(`PyTorch found no graphics card to use, so conversion would run on the CPU — possibly VERY slow (measured on one CPU-only PC: about 2 hours for 1 minute of speech). An API voice such as Fish Audio is the practical choice without a graphics card. With an NVIDIA card, PyTorch usually needs its CUDA build, e.g.:\n  ${CUDA_TORCH_EXAMPLE}\n(an example — check pytorch.org for the exact command for your card).`);
   else say.ok(`Seed-VC will run on: ${chk.device}`);
   return { params, ctxBase: { engine: "seedvc", python: chk.python, dir, device: chk.device } };
 }
@@ -843,7 +850,12 @@ async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
   const staled = staleOutdated(found, ttsDir, ref.file, params);
   if (staled.length) say.warn(`${staled.length} converted sentence(s) no longer matched their source/reference/settings — moved to tts/_vc/_stale/ and converted again.`);
   const ids = [...found.keys()];
-  const progress = ({ done, total, etaSec }) => status(`Converting the voice ${done}/${total} · ${etaSec ? `≈ ${formatEta(etaSec)} left` : "finishing"}`);
+  // v1.0.0 (update): the line is refreshed every second with the time spent on the CURRENT sentence and in total, so a slow CPU never looks frozen
+  const vcStart = Date.now();
+  let cur = { done: 0, total: ids.length, etaSec: 0, id: ids[0], at: Date.now() };
+  const fmt = (ms) => formatEta(ms / 1000);
+  const showVc = () => status(`Converting the voice: sentence ${Math.min(cur.done + 1, cur.total)}/${cur.total} (${cur.id}) · ${fmt(Date.now() - cur.at)} on this one · ${fmt(Date.now() - vcStart)} in total${cur.etaSec ? ` · ≈ ${formatEta(cur.etaSec)} left` : ""} — working, not frozen`);
+  const progress = (p) => { cur = { ...p, at: Date.now() }; showVc(); };
 
   // The maintainer chose at the start: "listen" = stop after ONE sentence (the only question that can still come); "auto" = no stop at all.
   if (pre.check === "listen" && !applyConverted(found, ttsDir, ref.file, params).used.length) {
@@ -869,7 +881,11 @@ async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
     ]);
     if (go !== "all") { discardConverted(ttsDir, [first]); return none; }
   } else say.info(`Converting all ${ids.length} sentences with ${E.label} without stopping. Listen afterwards: the copies are in tts/_vc/ (the originals stay in tts/).`);
-  const res = await convertAll({ ids, found, ttsDir, ctx, onProgress: progress });
+  let res;
+  cur = { done: 0, total: ids.length, etaSec: 0, id: ids[0], at: Date.now() };
+  const beat = setInterval(showVc, 1000); // only while the conversion runs (not while a question is on the screen)
+  beat.unref?.();
+  try { res = await convertAll({ ids, found, ttsDir, ctx, onProgress: progress }); } finally { clearInterval(beat); }
   status(null);
   res.failed.slice(0, 8).forEach((f) => say.warn(`${f.id}: ${f.error.split("\n")[0]} — kept its original voice.`));
   if (res.failed.length > 8) say.warn(`… and ${res.failed.length - 8} more sentences kept their original voice.`);
@@ -943,11 +959,12 @@ async function composeBack({ job, vid, mixWav, dir }) {
   const { found, missing } = findDone(manifest, dir, fs);
   if (!found.length) return say.warn(`No returned clips found. Put them in:  ${say.path(path.join(dir, "done"))}  (same names: seg_001.mp4 …).`);
   if (missing.length) say.warn(`${missing.length} clip(s) have no lip-synced version yet (${missing.slice(0, 10).join(", ")}${missing.length > 10 ? " …" : ""}): they keep their original frames.`);
-  const out = jobPath(job, "output", "dub_fit_lipsync.mp4");
+  const lipName = `${job.dubBase || "dub_fit"}_lipsync.mp4`; // the lip-sync of the newest dub: its name says what it is
+  const out = jobPath(job, "output", lipName);
   await composeLipsync({ sourceVideo: timelineVideoOf(job), dubWav: mixWav, clips: found, video: vid, workDir: jobPath(job, "work", "compose"), outPath: out, onProgress: status });
   status(null);
-  say.ok(`dub_fit_lipsync.mp4  (${found.length} lip-synced clip(s))  →  ${say.path(out)}`);
-  say.plain("\n" + stepReport({ title: "lip-sync (step 4)", files: [out], facts: [`${found.length} clip(s) lip-synced${missing.length ? `, ${missing.length} kept their original frames` : ""}. The file is in output/ next to dub_fit.mp4.`], machine: machineInfo() }).join("\n"));
+  say.ok(`${lipName}  (${found.length} lip-synced clip(s))  →  ${say.path(out)}`);
+  say.plain("\n" + stepReport({ title: "lip-sync (step 4)", files: [out], facts: [`${found.length} clip(s) lip-synced${missing.length ? `, ${missing.length} kept their original frames` : ""}. The file is in output/ next to its dub.`], machine: machineInfo() }).join("\n"));
 }
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;

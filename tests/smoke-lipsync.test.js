@@ -84,6 +84,11 @@ globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];
 const J = (...p) => path.join(jobsDir, theJob(), ...p);
+const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are named after the choices (dub_ur_<source>_<style>…); find the newest one
+  let list = []; try { list = fs.readdirSync(J("output")); } catch { /* no output folder yet */ }
+  const hit = list.filter((f) => f.startsWith("dub_ur_") && f.endsWith("." + ext) && f.includes("_lipsync") === lipsync).sort()[0];
+  return J("output", hit || `(no dub .${ext})`);
+};
 fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ lipsyncMergeGapSec: 0, lipsyncPadSec: 0 })); // two Urdu stretches → two clips
 // v0.15.0: lip-sync is an option of STEP 4 "Video editing" → part 4 (export). Menu 4 → start → the finished dub from the Jobs list (so the lip-sync flow is NOT asked
 // "which video") → language → parts 2 and 3 untouched → part 4 → lip-sync. The captions part runs in test mode (dryRun): no Whisper, no export.
@@ -165,9 +170,9 @@ const creates = heygenCalls().filter((h) => h.url.endsWith("/v3/lipsyncs") && h.
 assert.equal(creates.length, 2, "one clip per Urdu stretch, each created once");
 const doneFiles = fs.readdirSync(J("operations", "lipsync", "done")).sort();
 assert.deepEqual(doneFiles, ["seg_001.mp4", "seg_002.mp4"]);
-assert.ok(fs.existsSync(J("output", "dub_fit_lipsync.mp4")), "the lip-synced video was put together");
+assert.ok(fs.existsSync(dubOut("mp4", true)), "the lip-synced video was put together");
 const { probeDuration } = await import(pathToFileURL(path.join(proj, "src", "utils", "ffmpeg.js")).href);
-assert.ok(Math.abs((await probeDuration(J("output", "dub_fit_lipsync.mp4"))) - 9) < 0.2, "the video keeps its length");
+assert.ok(Math.abs((await probeDuration(dubOut("mp4", true))) - 9) < 0.2, "the video keeps its length");
 assert.ok(heygenCalls().every((h) => h.headers["X-Api-Key"] === HK), "the key went only to HeyGen's API address");
 assert.ok(hits.filter((h) => h.url.startsWith("https://files.heygen.test/")).every((h) => !h.headers["X-Api-Key"]), "no key to the result address");
 const all = captured.join("\n") + JSON.stringify(JSON.parse(fs.readFileSync(path.join(tmp, "settings.json"), "utf8"))) + fs.readFileSync(J("operations", "lipsync", "_jobs.json"), "utf8");

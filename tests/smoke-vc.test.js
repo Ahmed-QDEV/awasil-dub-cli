@@ -39,6 +39,11 @@ globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];
 const J = (...p) => path.join(jobsDir, theJob(), ...p);
+const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are named after the choices (dub_ur_<source>_<style>…); find the newest one
+  let list = []; try { list = fs.readdirSync(J("output")); } catch { /* no output folder yet */ }
+  const hit = list.filter((f) => f.startsWith("dub_ur_") && f.endsWith("." + ext) && f.includes("_lipsync") === lipsync).sort()[0];
+  return J("output", hit || `(no dub .${ext})`);
+};
 
 globalThis.__ANSWERS = [
   // ---- step 1
@@ -115,11 +120,11 @@ if (globalThis.__ANSWERS.length) console.error(captured.join("\n").slice(-2500))
 assert.equal(globalThis.__ANSWERS.length, 0, `unused answers: ${globalThis.__ANSWERS.map((a) => a.match)}`);
 const job = JSON.parse(fs.readFileSync(J("operations", "job.json"), "utf8"));
 assert.equal(job.status, "dubbed");
-assert.ok(fs.existsSync(J("output", "dub_fit.mp3")) && !fs.existsSync(J("output", "test_dub.mp3")), "dub_fit.mp3 made, no test_dub.mp3 draft (v1.0.0)");
-assert.ok(fs.existsSync(J("output", "dub_fit.mp3")), "dub_fit.mp3");
-assert.ok(fs.existsSync(J("output", "dub_fit.mp3")), "the final file is always made, no question asked");
+assert.ok(fs.existsSync(dubOut("mp3")) && !fs.existsSync(J("output", "test_dub.mp3")), "dub_fit.mp3 made, no test_dub.mp3 draft (v1.0.0)");
+assert.ok(fs.existsSync(dubOut("mp3")), "dub_fit.mp3");
+assert.ok(fs.existsSync(dubOut("mp3")), "the final file is always made, no question asked");
 assert.ok(fs.existsSync(J("operations", "work", "dub_fit.wav")) && fs.existsSync(J("operations", "plan_fit.json")), "the lossless mix and the plan are kept for step 5");
-assert.ok(!fs.existsSync(J("output", "dub_fit.mp4")), "an audio-only source asks no video question");
+assert.ok(!fs.existsSync(dubOut("mp4")), "an audio-only source asks no video question");
 const rep = fs.readFileSync(J("output", "timing_report.txt"), "utf8");
 assert.match(rep, /TIMING REPORT/);
 const events = JSON.parse(fs.readFileSync(J("operations", "timeline.json"), "utf8"));
@@ -128,7 +133,7 @@ assert.ok(Math.abs(events[1].start - 4) < 0.2 && Math.abs(events[1].end - 6) < 0
 // the FINAL files keep the original length (the video's timeline never moves); only the test file may overrun
 const { probeDuration } = await import(pathToFileURL(path.join(proj, "src", "utils", "ffmpeg.js")).href);
 const srcLen = await probeDuration(source);
-assert.ok(Math.abs((await probeDuration(J("output", "dub_fit.mp3"))) - srcLen) < 0.1, "dub_fit.mp3 length changed");
+assert.ok(Math.abs((await probeDuration(dubOut("mp3"))) - srcLen) < 0.1, "dub_fit.mp3 length changed");
 // ---- the Seed-VC step really ran, once, in the right order
 const calls = fs.readFileSync(process.env.FAKE_VC_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
 assert.equal(calls.length, 2, "one trial sentence + the remaining one; the second run of step 3 converted nothing");

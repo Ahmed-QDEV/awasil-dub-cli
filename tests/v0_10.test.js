@@ -208,8 +208,10 @@ await test("convertAll with the fake Seed-VC (really run): every sentence → tt
   ids.forEach((id, i) => assert.deepEqual(fs.readFileSync(path.join(ttsDir, `${id}.mp3`)), before[i], "the original changed"));
   const man = JSON.parse(fs.readFileSync(path.join(ttsDir, "_vc", "_manifest.json"), "utf8"));
   assert.deepEqual(Object.keys(man), ids);
-  assert.equal(prog.length, 4);
-  assert.equal(prog[3].etaSec, 0);
+  assert.equal(prog.filter((p) => p.starting).length, 4, "v1.0.0 (update): each sentence announces that it STARTED (the screen never looks frozen)");
+  const ended = prog.filter((p) => !p.starting);
+  assert.equal(ended.length, 4);
+  assert.equal(ended[3].etaSec, 0);
   assert.ok(!fs.existsSync(path.join(ttsDir, "_vc", "_tmp", "u0001")), "the temporary folder is cleaned");
   const c = calls();
   assert.equal(c.length, 4);

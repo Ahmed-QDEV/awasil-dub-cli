@@ -172,6 +172,8 @@ export async function convertAll({ ids, found, ttsDir, ctx, onProgress = () => {
   let stopped = false;
   const t0 = clock();
   for (const [i, id] of todo.entries()) {
+    // v1.0.0 (update): say that a sentence STARTED — on a CPU one sentence takes minutes, and without this the screen showed nothing until the first one ended
+    onProgress({ done: i, total: todo.length, etaSec: i ? ((clock() - t0) / i) * (todo.length - i) : 0, id, starting: true });
     try {
       await convertOne({ id, source: found.get(id), ttsDir, ctx });
       man[id] = { fp: fingerprint({ sourceFile: found.get(id), refFile: ctx.refFile, params: ctx.params }) };

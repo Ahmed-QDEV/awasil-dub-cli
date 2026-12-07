@@ -1,10 +1,11 @@
 // v1.0.0 (second round, 2026-12-04/05): balanced fitting (fitting.js) · the preview window (preview.js) · the machine requirements (requirements.js) · the mixed-line split for any pair of scripts.
 import assert from "node:assert/strict";
-import { TIER_SHARES, tierLimits, planBalanced, tierSummary } from "../src/pipeline/fitting.js";
+import { effortLevers, planBalanced, tierSummary } from "../src/pipeline/fitting.js";
 import { pickPreviewWindow } from "../src/pipeline/preview.js";
 import * as R from "../src/pipeline/requirements.js";
 import { stepReport, step3Facts, fileLines, sizeOf } from "../src/pipeline/summary.js";
 import { ownUrduCues } from "../src/captions/ownText.js";
+import { dubBaseName, describeDub } from "../src/pipeline/naming.js";
 import { scriptRuns, wordScript, DEFAULT_SCRIPTS } from "../src/pipeline/mixed.js";
 
 let passed = 0;
@@ -14,31 +15,43 @@ const keep = (start, end) => ({ id: "k", type: "keep", lang: "ar", start, end })
 const durs = (...xs) => new Map(xs.map((x, i) => [`u${String(i + 1).padStart(4, "0")}`, x]));
 const SCHED = { cap: 1.5, guard: 0.06, minGap: 0.3, gapBetween: 0.3, gapBeforeKeep: 0.45, gapBeforeKeepMin: 0.15, gapAfterKeep: 0.3, borrowSilence: true };
 
-console.log("fitting.js — the three levers are balanced, none is pushed to its limit first");
-await test("tier limits: each lever gets a share of its range; the last tier is the full limit", () => {
-  assert.deepEqual(TIER_SHARES, [0.5, 0.7, 0.85, 1]);
-  const a = tierLimits(0.5, { cap: 1.5, minFactor: 0.85 });
-  assert.ok(Math.abs(a.speed - 1.25) < 1e-9 && Math.abs(a.picture - 0.925) < 1e-9 && a.borrow === 0.5);
-  const z = tierLimits(1, { cap: 1.5, minFactor: 0.85 });
-  assert.ok(Math.abs(z.speed - 1.5) < 1e-9 && Math.abs(z.picture - 0.85) < 1e-9 && z.borrow === 1);
+console.log("fitting.js — the three levers are used TOGETHER and a little each; none at its limit except in the worst case");
+const SCHED2 = { cap: 1.5, guard: 0.06, minGap: 0.3, gapBetween: 0.3, gapBeforeKeep: 0.45, gapBeforeKeepMin: 0.15, gapAfterKeep: 0.3, borrowSilence: true };
+const fitOne = (raw, allowSlow = true) => planBalanced({ events: [keep(0, 1), ur(1, 3, 6), keep(7, 10)], durations: durs(raw), sched: SCHED2, audioDuration: 12, minFactor: 0.85, allowSlow });
+await test("effort levels: speed and silence rise together; the picture joins only after 40 %; effort 1 = every limit", () => {
+  const a = effortLevers(0.2, { cap: 1.5, minFactor: 0.85 });
+  assert.ok(Math.abs(a.speed - 1.1) < 1e-9 && a.silence === 0.2 && a.picture === 1, "the picture is not used yet");
+  const b = effortLevers(0.7, { cap: 1.5, minFactor: 0.85 });
+  assert.ok(Math.abs(b.speed - 1.35) < 1e-9 && Math.abs(b.picture - (1 - 0.5 * 0.15)) < 1e-9);
+  const z = effortLevers(1, { cap: 1.5, minFactor: 0.85 });
+  assert.ok(Math.abs(z.speed - 1.5) < 1e-9 && Math.abs(z.picture - 0.85) < 1e-9 && z.silence === 1);
+  assert.equal(effortLevers(0.9, { cap: 1.5, minFactor: 0.85, allowSlow: false }).picture, 1);
 });
-await test("a sentence that fits is left alone (gentle tier); a long one is raised only as far as needed; speed never above the cap", () => {
-  const ev = [keep(0, 1), ur(1, 3, 6), keep(9, 10)];
-  let r = planBalanced({ events: ev, durations: durs(3.2), sched: SCHED, audioDuration: 10, minFactor: 0.85, allowSlow: true });
-  assert.equal(r.tierCounts[0], 1);
-  assert.equal(r.plan.filter((c) => c.status === "cut").length, 0);
-  r = planBalanced({ events: ev, durations: durs(4.4), sched: SCHED, audioDuration: 10, minFactor: 0.85, allowSlow: true });
-  assert.equal(r.plan.filter((c) => c.status === "cut").length, 0, "fits with the levers together");
-  assert.ok(r.tierCounts.slice(1).some((n) => n > 0) || r.tierCounts[0] === 1);
-  for (const c of r.plan) if (c.tempo) assert.ok(c.tempo <= 1.5 + 1e-9);
-  for (const w of r.windows) assert.ok(w.factor >= 0.85 - 1e-9);
+await test("a sentence that fits is left alone; a needier one gets a LITTLE of speed AND silence (never the speed alone up to its limit)", () => {
+  let r = fitOne(3.2);
+  assert.equal(r.efforts[1], 0); assert.equal(r.plan[0].tempo, 1);
+  r = fitOne(4.6); // would need ×1.30 by speed alone
+  const c = r.plan[0];
+  assert.ok(c.status !== "cut" && c.tempo < 1.25 && c.tempo > 1.05, `tempo ${c.tempo}`);
+  assert.ok(c.borrowedSec > 0.1, "the silence before it is used too");
+  assert.equal(r.windows.length, 0, "the picture is not touched yet");
+});
+await test("the picture joins only when the easy two are not enough; and nothing is at its limit until the worst case", () => {
+  const r = fitOne(5.6);
+  const c = r.plan[0];
+  assert.ok(c.status !== "cut" && r.windows.length === 1, "the picture joins");
+  assert.ok(c.tempo < 1.45 && r.windows[0].factor > 0.9 && c.borrowedSec < 0.9, `tempo ${c.tempo} picture ${r.windows[0].factor}`);
   assert.match(tierSummary(r), /Balance of the three levers/);
+  const w = fitOne(9); // hopeless: all limits, still cut → reported
+  assert.equal(w.efforts[1], 1); assert.equal(w.plan[0].status, "cut");
+  assert.ok(Math.abs(w.plan[0].tempo - 1.5) < 1e-9 && Math.abs(w.windows[0].factor - 0.85) < 1e-9);
+  for (const x of [fitOne(4.6), fitOne(5.0), fitOne(6.5)]) { assert.ok(x.plan[0].tempo < 1.5 - 1e-6); for (const wd of x.windows) assert.ok(wd.factor > 0.85 + 1e-6); }
 });
-await test("without consent the picture is never slowed; a sentence that cannot fit is cut instead of breaking a limit", () => {
-  const ev = [keep(0, 1), ur(1, 3, 4), keep(5, 6)];
-  const r = planBalanced({ events: ev, durations: durs(6), sched: SCHED, audioDuration: 10, minFactor: 0.85, allowSlow: false });
+await test("without consent the picture is never slowed; the silence and the speed carry the load, and a hopeless sentence is cut", () => {
+  const r = fitOne(6.5, false);
   assert.equal(r.windows.length, 0);
-  assert.equal(r.plan.filter((c) => c.status === "cut").length, 1);
+  assert.ok(r.efforts[1] > 0.5);
+  assert.equal(fitOne(9, false).plan[0].status, "cut");
 });
 
 console.log("preview.js — the stretch of about 30 s with the most Urdu sentences, never half a sentence");
@@ -95,15 +108,26 @@ await test("cues come from the plan's real timing and the timeline's Urdu text; 
   assert.equal(ownUrduCues({ plan: [], events }), null); assert.equal(ownUrduCues({}), null);
 });
 
+console.log("naming.js — the name of a dub file says what was done");
+await test("different choices give different names, the same choices the same name; describeDub reads them back", () => {
+  assert.equal(dubBaseName({ source: "local", copy: { converted: 12, engine: "seedvc" }, style: "natgeo", slowed: true }), "dub_ur_local_seedvc_natgeo_slowed");
+  assert.equal(dubBaseName({ source: "api", copy: null, style: "standard", slowed: false }), "dub_ur_api_std");
+  assert.equal(dubBaseName({ source: "manual", copy: { converted: 0 }, style: "standard" }), "dub_ur_own_std");
+  assert.equal(dubBaseName({}), "dub_ur_tts_std");
+  assert.notEqual(dubBaseName({ source: "local", style: "standard" }), dubBaseName({ source: "local", style: "natgeo" }));
+  assert.equal(describeDub("dub_ur_local_seedvc_natgeo_slowed_lipsync"), "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync");
+  assert.equal(describeDub("dub_fit"), "Urdu dub");
+});
+
 console.log("summary.js — the simple report at the end of step 3 / step 4");
 await test("lists only the files that exist, with size and length; the facts count the sentences; the recommended computer is included", () => {
   const fsImpl = { statSync: (f) => { if (f.endsWith("a.mp3")) return { size: 3 * 1048576 }; throw new Error("none"); } };
   assert.deepEqual(fileLines(["/o/a.mp3", "/o/b.mp4"], { lengths: { "a.mp3": 65 }, fsImpl }), ["  ✔ a.mp3 — 3.0 MB · 1m 5s"]);
   assert.equal(fileLines(["/o/b.mp4"], { fsImpl }).length, 0);
   assert.equal(sizeOf(1073741824), "1.00 GB");
-  const plan = [{ status: "ok" }, { status: "sped" }, { status: "borrowed" }, { status: "cut" }];
+  const plan = [{ status: "ok", tempo: 1 }, { status: "sped", tempo: 1.2 }, { status: "borrowed", tempo: 1.3 }, { status: "cut", tempo: 1.5 }, { status: "tight", tempo: 1 }];
   const f = step3Facts({ plan, slowed: { windows: [1, 2], minFactorUsed: 0.9, addedSec: 1.5 }, voiceCopy: { converted: 2, total: 4, engine: "seed-vc" }, tierLine: "T", cap: 1.5, preview: true });
-  assert.match(f[0], /4 Urdu sentence\(s\): 1 at normal speed · 1 sped up .* 1 used part of a silence · 1 cut off/);
+  assert.match(f[0], /5 Urdu sentence\(s\): 2 at normal speed · 2 sped up .* 1 used part of a silence · 1 cut off/);
   assert.match(f.join("\n"), /Picture slowed in 2 stretch/); assert.match(f.join("\n"), /preview/);
   const rep = stepReport({ title: "x", files: ["/o/a.mp3"], facts: ["F"], tookSec: 5, machine: { cores: 8, cpu: "", ramGb: 16, freeDiskGb: 40, platform: "linux" }, fsImpl }).join("\n");
   assert.match(rep, /REPORT — x/); assert.match(rep, /a\.mp3/); assert.match(rep, /Time taken/); assert.match(rep, /Recommended computer/);

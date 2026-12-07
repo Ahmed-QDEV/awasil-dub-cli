@@ -56,7 +56,7 @@ export function windowsFromFactors(events, factors, audioDuration) {
 export function planWithSlowdown({ events, durations, sched, audioDuration, minFactor = SLOW_MIN_FACTOR, maxRounds = 8, perEvent = null }) {
   // v1.0.0 `perEvent` = { caps, borrowShares, minFactors }: arrays aligned with `events` (the balanced fitting of fitting.js gives every sentence its own limits)
   const lo = Math.min(1, Math.max(0.5, minFactor));
-  const factors = events.map(() => 1);
+  const factors = events.map((_, i) => Math.min(1, Math.max(0.5, perEvent?.initFactors?.[i] ?? 1))); // v1.0.0: the picture's FORCED share (balanced fitting) is there from the start
   const idxOfTts = new Map(events.map((e, i) => [e.ttsId, i]).filter(([k]) => k));
   const lenOf = (i) => (events[i + 1]?.start ?? audioDuration) - events[i].start; // original length of window i
   // The order of the maintainer: speed-up to the cap → slow the picture (down to minFactor) → only then borrow silences (planSchedule's borrowSilence). So the rounds below
@@ -65,7 +65,7 @@ export function planWithSlowdown({ events, durations, sched, audioDuration, minF
     const windows = windowsFromFactors(events, factors, audioDuration);
     const events2 = warpEvents(events, windows);
     const dur2 = warpTime(audioDuration, windows);
-    return { windows, events2, dur2, plan: planSchedule(events2, durations, { ...sched, caps: perEvent?.caps ?? null, borrowShares: perEvent?.borrowShares ?? null, borrowSilence: borrow && !!sched.borrowSilence, mode: "fit", audioDuration: dur2 }) };
+    return { windows, events2, dur2, plan: planSchedule(events2, durations, { ...sched, caps: perEvent?.caps ?? null, borrowShares: perEvent?.borrowShares ?? null, minTempos: perEvent?.minTempos ?? null, forceBorrows: perEvent?.forceBorrows ?? null, borrowSilence: borrow && !!sched.borrowSilence, mode: "fit", audioDuration: dur2 }) };
   };
   let cur = build();
   const cutBefore = cur.plan.filter((c) => c.status === "cut").length;

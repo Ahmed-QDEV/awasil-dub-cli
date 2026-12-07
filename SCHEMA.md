@@ -10,7 +10,7 @@ Jobs/<YYYY-MM-DD>_<slug>/
   translation_request[_partN].txt   what is sent to the AI (rebuilt on every run of step 2)
   translation_ur.txt  the AI's reply (+ .prev.txt backup). Created by step 2 with ONE line, `past here` (the maintainer's own words), if it does not exist; never written over
                       afterwards (empty or full). The placeholder line is never a translation, wherever it is left; a file holding only it counts as "not filled yet".
-  output/             dub_fit.mp3 · dub_fit.mp4 · dub_fit_lipsync.mp4 · timing_report.txt   (v1.0.0: no test_dub.mp3 any more — one left by an older version is removed when step 3 finishes successfully)
+  output/             dub_ur_<source>[_<copy>]_<style>[_slowed].mp3/.mp4 · <same>_lipsync.mp4 · timing_report.txt   (v1.0.0: no test_dub.mp3 any more — one left by an older version is removed when step 3 finishes successfully)
   tts/                uXXXX.txt → uXXXX.mp3|wav · _manifest.json · _voice.json (§8b) · _stale/ · helper scripts   (the person works here: audio goes here; tts/_vc/ = the copied voice, to compare)
   tts/blocks/         B01.txt → B01.<audio> · B01.cuts.txt · _manifest.json · _stale/
   tts/_vc/            converted sentences uXXXX.wav · _manifest.json · _stale/   (§8c; both voice-copy engines)
@@ -213,7 +213,7 @@ Folders (relative to the tool's folder): `Captions/` = what you take away (`<nam
 
 **Transcript cache** — `Captions/operations/transcript-<key>.json` = `{ "words": [...], "language": "ur" }`. Key = sha1(path | size | mtime | language | whisper model).
 
-**Videos offered in part 1** (`src/captions/dubbed.js`): for each job, `Jobs/<id>/output/dub_fit_lipsync.mp4` (label "Urdu dub + lip-sync") then `output/dub_fit.mp4` ("Urdu dub"); output names `<jobId>_urdu_lipsync` / `<jobId>_urdu`.
+**Videos offered in part 1** (`src/captions/dubbed.js`): for each job, every `Jobs/<id>/output/dub_*.mp4` (lip-synced ones first; the label is read from the name, e.g. "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed") — v1.0.0 update: names come from `src/pipeline/naming.js`; `job.json` keeps `dubBase` (the newest dub's name) and `ttsSource`. Older names `dub_fit*.mp4` are still listed. (Output names of captioned videos: `<jobId>_<dub name>`.)
 
 **Font entries** — `captions.font` holds an **entry id**; there are no global size / colour / shadow / position / words-per-line settings. Ids: `system` · `amiri` (Amiri Bold + Amiri Quran, found by internal family name; bundled in `fonts/`; default size 7 %) · `file:<name inside fonts/>` · `user:<slug>`. `system`, `amiri` and every `file:*` entry are **locked** (never editable or deletable, enforced in code: `PresetError` code `locked`). `captions.style` (how words appear) and `captions.frame` stay direct choices. `captions.safeMargin` (default 0.2) = fraction of width (each side) and height (bottom) where no caption ink may appear.
 
