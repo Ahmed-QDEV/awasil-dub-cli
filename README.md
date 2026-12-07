@@ -1,4 +1,4 @@
-# Awasil Dub CLI — v1.0.0
+# Awasil Dub CLI — v1.1.0
 
 Replaces the **speech of one language** in a video (or audio file) with **Urdu speech**. By default that language is English and the language left alone is Arabic, but both are settings: **18 languages** can be dubbed and many more can be left untouched (see *Which languages*). **Tested so far only with English, Arabic and Urdu**; the other languages are supported by design but are untested. Everything else in the original audio — the ignored language (e.g. Arabic recitation), the Salam greeting, pauses, music, any other sound —
 stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
@@ -120,3 +120,10 @@ Docs: [USER_GUIDE.md](USER_GUIDE.md) (Arabic) · [SCHEMA.md](SCHEMA.md) · [DEVE
 
 ## License
 Source-available, **permission required**: use by you or by your own company/organization is free; selling it, offering it to others as a service, redistribution or derivative works need the maintainer's written permission or agreement. The tool must **not** be used for anything that contradicts Islamic law (Sharia). See [`LICENSE`](LICENSE). Third-party programs and fonts keep their own licenses.
+
+## Non-interactive mode (v1.1.0, in development)
+
+`awasil-dub --answers answers.json` answers every question from a file instead of the keyboard:
+`[{"match":"PREVIEW","value":"no"},{"match":"style","value":"natgeo"}]` (or `{"answers":[…],"onMissing":"stop"}`).
+`match` is a regular expression on the question text; each entry answers once unless `"repeat":true`.
+Unmatched questions take the keyboard default; the main menu quits (`q`); key questions stop with a clear message.

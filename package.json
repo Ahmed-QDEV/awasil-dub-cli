@@ -1,6 +1,6 @@
 {
   "name": "awasil-dub-cli",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Replaces the speech of one language in a video or audio file (default English; 18 languages supported) with Urdu speech, leaving everything else (e.g. Arabic recitation, pauses, music) untouched. Tested so far with English, Arabic and Urdu.",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

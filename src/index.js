@@ -17,7 +17,8 @@ import { machineInfo, requirementsLines, compactLines, levelOf } from "./pipelin
 import { ESTIMATES, fmtSize, sizeText, listComponents, rowLine, totals, totalsLines, totalsShort } from "./pipeline/downloads.js";
 import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
-import { askConfirm, cleanPath } from "./utils/ui.js";
+import { askConfirm, cleanPath, useScriptedAnswers } from "./utils/ui.js";
+import { parseAnswers } from "./utils/scripted.js";
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
@@ -365,6 +366,14 @@ function menuLangs() {
 
 /** `options.captions` (tests only) replaces parts of STEP 4 "Video editing": io / settingsStore / deps / hooks. */
 export async function main(options = {}) {
+  // v1.1.0: `--answers answers.json` = a run nobody has to type into (Kaggle / Colab / server); the tool says so at the start
+  const argv = options.argv ?? process.argv.slice(2);
+  const ai = argv.indexOf("--answers");
+  if (ai >= 0) {
+    if (!argv[ai + 1]) throw new Error("--answers needs a file: --answers answers.json");
+    const script = parseAnswers(fs.readFileSync(path.resolve(argv[ai + 1]), "utf8"));
+    useScriptedAnswers(script, (l) => say.info(`[answer] ${l}`));
+  }
   banner();
   say.clock(`Started — the computer's clock: ${clockText(new Date(), { withDate: true })}`);
   for (;;) {

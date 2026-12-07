@@ -4,6 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import chalk from "chalk";
 import inquirer from "inquirer";
+import { scriptedPrompt } from "./scripted.js";
+
+// v1.1.0: with `--answers file.json` every question is answered from the file (see scripted.js) instead of the keyboard
+let scripted = null;
+export function useScriptedAnswers(script, log) { scripted = script ? scriptedPrompt(script, log) : null; }
+const prompt = (qs) => (scripted ? scripted(qs) : inquirer.prompt(qs));
 import { getSettings } from "../settings.js";
 
 // ------------------------------------------------------------------------------------------
@@ -120,22 +126,22 @@ export async function askMenu(message, choices, def) {
   status(null); // Batch v0.9.0: the animation must never run under a question
   const q = { type: "list", name: "v", message, choices, pageSize: 12 };
   if (def !== undefined) q.default = def;
-  const { v } = await inquirer.prompt([q]);
+  const { v } = await prompt([q]);
   return v;
 }
 export async function askText(message, def = "") {
   status(null); // Batch v0.9.0: the animation must never run under a question
-  const { v } = await inquirer.prompt([{ type: "input", name: "v", message, default: def }]);
+  const { v } = await prompt([{ type: "input", name: "v", message, default: def }]);
   return v.trim();
 }
 export async function askConfirm(message, def = true) {
   status(null); // Batch v0.9.0: the animation must never run under a question
-  const { v } = await inquirer.prompt([{ type: "confirm", name: "v", message, default: def }]);
+  const { v } = await prompt([{ type: "confirm", name: "v", message, default: def }]);
   return v;
 }
 export async function askNumber(message, def, { min = -Infinity, max = Infinity } = {}) {
   status(null); // Batch v0.9.0: the animation must never run under a question
-  const { v } = await inquirer.prompt([{
+  const { v } = await prompt([{
     type: "input", name: "v", message, default: String(def),
     validate: (x) => (Number.isFinite(Number(x)) && Number(x) >= min && Number(x) <= max) || `Enter a number between ${min} and ${max}`,
   }]);
@@ -143,12 +149,12 @@ export async function askNumber(message, def, { min = -Infinity, max = Infinity 
 }
 export async function askSecret(message) {
   status(null); // Batch v0.9.0: the animation must never run under a question
-  const { v } = await inquirer.prompt([{ type: "password", name: "v", message, mask: "*" }]);
+  const { v } = await prompt([{ type: "password", name: "v", message, mask: "*" }]);
   return v.trim();
 }
 export async function pause(message = "Press Enter to continue") {
   status(null); // Batch v0.9.0: the animation must never run under a question
-  await inquirer.prompt([{ type: "input", name: "v", message }]);
+  await prompt([{ type: "input", name: "v", message }]);
 }
 
 /** Accepts drag-and-dropped paths (quotes, trailing space, ~) and checks the file exists. */
