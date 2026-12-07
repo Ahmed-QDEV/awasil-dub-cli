@@ -467,7 +467,7 @@ export async function step3(preset) {
   say.plain("\n" + reportText);
   say.info(`Saved: ${path.join(out, "timing_report.txt")}`);
 
-  // v1.0.0: BALANCED fitting (fitting.js): each sentence gets the gentlest tier of (speed-up · slowed picture · borrowed silence) that makes it fit — none of the three is pushed to its limit
+  // v1.0.0: BALANCED fitting (fitting.js): each sentence that needs help gets the smallest EFFORT: speed-up and borrowed silence together, the slowed picture joining after 40 % — none of the three is pushed to its limit
   // while the others are untouched. The picture is slowed only for a video result and with the maintainer's consent.
   const extra = [];
   let fitEv = events;

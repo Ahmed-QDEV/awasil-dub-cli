@@ -20,7 +20,7 @@ export function dubBaseName({ source, copy, style, slowed } = {}) {
 
 const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice blocks", own: "your own audio", tts: "Urdu voice", seedvc: "voice copied with Seed-VC", meanvc2: "voice copied with MeanVC2", natgeo: "National Geographic style", std: "standard style", slowed: "picture slowed", lipsync: "lip-sync", fit: "" };
 
-/** "dub_ur_local_seedvc_natgeo_slowed_lipsync" → "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync". "dub_fit" (older versions) → "Urdu dub". */
+/** "dub_ur_local_seedvc_natgeo_slowed_lipsync" → "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync". */
 export function describeDub(stem) {
   const bits = String(stem).split("_").slice(1).filter((b) => b !== "ur").map((b) => WORDS[b]).filter(Boolean);
   return ["Urdu dub", ...bits].join(" · ");

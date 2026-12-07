@@ -89,7 +89,7 @@ Jobs/2026-11-21_my-lesson/       (v0.12.0: internal files live in operations/ �
   operations/timeline.json         ordered events                   (step 3)
   tts/                  uXXXX.txt → uXXXX.mp3|wav · _manifest.json · _stale/ · helper scripts
   tts/blocks/           B01.txt → B01.mp3 · B01.cuts.txt · _manifest.json · _stale/ · make_blocks_audio.*
-  output/               dub_ur_<source>[_<copy>]_<style>[_slowed].mp3/.mp4 · <same>_lipsync.mp4 · timing_report.txt   (no test_dub.mp3 since v1.0.0; older dub_xN.NN.mp3 variants are left alone)
+  output/               dub_ur_<source>[_<copy>]_<style>[_slowed].mp3/.mp4 · <same>_lipsync.mp4 · timing_report.txt   (no test_dub.mp3 since v1.0.0)
   tts/_vc/              converted sentences uXXXX.wav · _manifest.json (fingerprints) · _stale/   (v0.10.0, optional)
   operations/work/                 chunks, per-pass whisper JSON, ur_raw/, voice_ref.wav (v0.10.0), scratch
 ```
