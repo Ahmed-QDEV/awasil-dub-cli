@@ -127,3 +127,5 @@ Source-available, **permission required**: use by you or by your own company/org
 `[{"match":"PREVIEW","value":"no"},{"match":"style","value":"natgeo"}]` (or `{"answers":[…],"onMissing":"stop"}`).
 `match` is a regular expression on the question text; each entry answers once unless `"repeat":true`.
 Unmatched questions take the keyboard default; the main menu quits (`q`); key questions stop with a clear message.
+
+**Kaggle:** `notebooks/kaggle.ipynb` runs the tool on a free GPU using this mode (not yet run end-to-end). **CI:** `.github/workflows/ci.yml` runs the tests on Linux (Node 18 and 20).
