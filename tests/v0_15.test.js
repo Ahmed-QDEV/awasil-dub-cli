@@ -89,7 +89,7 @@ await test("the timing report counts the 'tight' ones and says what to do", () =
   const ev = [ur(1, 0, 3), keep(3.2, 6)];
   const a = analyzeTiming({ events: ev, urDur: dur(4.5), ...NEW });
   assert.equal(a.summary.fitTight, 1);
-  assert.match(formatReport(a), /1 of them end closer to the Arabic recitation than the pause you asked for/);
+  assert.match(formatReport(a), /1 of them end closer to the Arabic recitation than the pause set in Settings/);
   assert.ok(!/closer to the Arabic recitation/.test(formatReport(analyzeTiming({ events: ev, urDur: dur(2.0), ...NEW }))));
 });
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PROJECT_ROOT = path.resolve(__dirname, "..");
 
-// Batch v0.9.0: ONE place for the default Whisper model. The maintainer asked for large-v3 "always" (text, language detection and block listening).
+// Batch v0.9.0: ONE place for the default Whisper model. large-v3 is used "always" (text, language detection and block listening).
 export const DEFAULT_WHISPER_MODEL = "large-v3";
 // Batch v0.9.0: bump when a default changes in a way that must reach people who already have a settings.json (see settings.js → migrateSettings).
 export const SETTINGS_VERSION = 5;

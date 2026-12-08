@@ -105,7 +105,7 @@ export async function step1() {
   const pairProblem = checkPair(s.dubLang, s.ignoreLang);
   if (pairProblem) return say.err(`${pairProblem} Fix it in Settings.`);
   say.info(`Models: text = ${s.whisperModel}, language detection = ${L1.off ? "not needed" : s.detectModel} · dubbed: ${L1.dubName} · ignored: ${L1.off ? "nothing (the whole recording is dubbed)" : L1.ignoreName} · silence ${s.silenceDb} dB  (change in Settings)`);
-  // Batch v0.9.0: no "Start?" question any more (the maintainer does not want it) — the time left is shown while it works. A model never used before is downloaded first.
+  // Batch v0.9.0: no "Start?" question any more (it is not needed) — the time left is shown while it works. A model never used before is downloaded first.
   // v1.0.0: say how big the download is, and only when the model is really not on this computer yet
   const rowsNow = listComponents(s);
   for (const m of [...new Set([s.whisperModel, s.detectModel])]) {

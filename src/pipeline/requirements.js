@@ -91,7 +91,7 @@ export function requirementsLines(info) {
   return out;
 }
 
-/** A few lines for the start of step 1 (always shown: the maintainer wants the figures in the interface). */
+/** A few lines for the start of step 1 (always shown: the figures are part of the interface). */
 export function compactLines(info) {
   const lv = levelOf(info);
   const r = PROFILES.recommended;
