@@ -65,7 +65,7 @@ export function planWithSlowdown({ events, durations, sched, audioDuration, minF
     const windows = windowsFromFactors(events, factors, audioDuration);
     const events2 = warpEvents(events, windows);
     const dur2 = warpTime(audioDuration, windows);
-    return { windows, events2, dur2, plan: planSchedule(events2, durations, { ...sched, caps: perEvent?.caps ?? null, borrowShares: perEvent?.borrowShares ?? null, minTempos: perEvent?.minTempos ?? null, forceBorrows: perEvent?.forceBorrows ?? null, borrowSilence: borrow && !!sched.borrowSilence, mode: "fit", audioDuration: dur2 }) };
+    return { windows, events2, dur2, plan: planSchedule(events2, durations, { ...sched, caps: perEvent?.caps ?? null, borrowShares: perEvent?.borrowShares ?? null, minTempos: perEvent?.minTempos ?? null, startDelays: perEvent?.startDelays ?? null, forceBorrows: perEvent?.forceBorrows ?? null, borrowSilence: borrow && !!sched.borrowSilence, mode: "fit", audioDuration: dur2 }) };
   };
   let cur = build();
   const cutBefore = cur.plan.filter((c) => c.status === "cut").length;

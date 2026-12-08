@@ -421,9 +421,9 @@ console.log("D · National Geographic style, job labels, renamed folders, lip-sy
 const NG = await import("../src/pipeline/natgeo.js");
 await test("National Geographic: the numbers come from settings (a bad value falls back); the style names; the filter has a gain and a limiter", () => {
   assert.deepEqual(Object.keys(NG.MIX_STYLES), ["standard", "natgeo"]); assert.equal(NG.MIX_DEFAULT, "standard"); assert.equal(NG.normaliseMixStyle("natgeo"), "natgeo"); assert.equal(NG.normaliseMixStyle("x"), "standard"); assert.equal(NG.normaliseMixStyle(undefined), "standard");
-  const d = NG.natgeoOptions({}); assert.deepEqual([d.backgroundLu, d.targetLufs, d.truePeakDb], [12, -24, -2]);
+  const d = NG.natgeoOptions({}); assert.deepEqual([d.backgroundLu, d.targetLufs, d.truePeakDb], [15, -24, -2]);
   const o = NG.natgeoOptions({ natgeoBackgroundLu: "9", natgeoTargetLufs: -23, natgeoTruePeakDb: "", }); assert.deepEqual([o.backgroundLu, o.targetLufs, o.truePeakDb], [9, -23, -2]);
-  const s = getSettings(); assert.deepEqual([s.mixStyle, s.natgeoBackgroundLu, s.natgeoTargetLufs, s.natgeoTruePeakDb], ["standard", 12, -24, -2], "the defaults in the settings");
+  const s = getSettings(); assert.deepEqual([s.mixStyle, s.natgeoBackgroundLu, s.natgeoTargetLufs, s.natgeoTruePeakDb], ["standard", 15, -24, -2], "the defaults in the settings");
   assert.match(NG.normaliseFilter({ gainDb: 6.5, truePeakDb: -2 }), /^volume=6\.500dB,alimiter=limit=0\.7\d+:level=disabled/);
   near(NG.dbToLinear(-6), 0.501187, 1e-5); near(NG.dbToLinear(0), 1);
 });
@@ -433,7 +433,7 @@ await test("National Geographic: duck spans cover each English stretch (a little
   const spans = NG.duckSpans({ events, plan, audioDuration: 12 });
   assert.equal(spans.length, 2); assert.equal(spans[0].ttsId, "u0001"); assert.ok(spans[0].start >= 3 - 1e-9, "not into the kept recording before it"); assert.ok(spans[0].end <= 5.2 + 1e-9, "not into the next event"); assert.ok(spans[1].end <= 8 + 1e-9);
   assert.ok(spans[0].speechEnd >= 5, "it lasts at least as long as the English or the Urdu clip");
-  near(NG.duckDb({ originalLufs: -20, urduLufs: -23 }), -15, 1e-9, "(−23 − 12) − (−20)"); assert.equal(NG.duckDb({ originalLufs: -40, urduLufs: -23 }), 0, "an original already quieter than that is left alone"); assert.equal(NG.duckDb({ originalLufs: null, urduLufs: -23 }), -14, "too short to measure: the fallback");
+  near(NG.duckDb({ originalLufs: -20, urduLufs: -23 }), -18, 1e-9, "(−23 − 15) − (−20)"); assert.equal(NG.duckDb({ originalLufs: -40, urduLufs: -23 }), 0, "an original already quieter than that is left alone"); assert.equal(NG.duckDb({ originalLufs: null, urduLufs: -23 }), -14, "too short to measure: the fallback");
   assert.equal(NG.duckDb({ originalLufs: 10, urduLufs: -23 }), -30, "never more than 30 dB");
   assert.equal(NG.duckSpans({ events: [keep(0, 1)], plan: [] }).length, 0);
 });

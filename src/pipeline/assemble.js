@@ -83,7 +83,7 @@ export async function renderDub({ plan, events, prepared, originalAudio, workDir
   const opts = { ...NATGEO_DEFAULTS, ...(mix?.opts || {}) };
   let ducks = null;
   if (natgeo) { // the original stays, faint, under the Urdu (instead of being muted)
-    const spans = duckSpans({ events, plan, leadSec: opts.leadSec, releaseSec: opts.releaseSec, audioDuration: mix.audioDuration ?? Infinity });
+    const spans = duckSpans({ events, plan, leadSec: opts.leadSec, leadInSec: opts.leadInSec, releaseSec: opts.releaseSec, audioDuration: mix.audioDuration ?? Infinity });
     ducks = await buildDucks({ spans, originalAudio, probeDir: path.join(workDir, "duck_probe"), urduLufs: target, opts });
     mutes = ducks.map((d) => ({ start: d.start, end: d.end, gain: d.gain, fade: d.fade }));
   }

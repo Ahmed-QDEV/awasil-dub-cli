@@ -77,7 +77,7 @@ const config = {
     previewSec: 30, // v1.0.0: length of the optional preview made before the whole dub (asked in the single stop of step 3)
     voiceCheck: "auto", // v1.0.0: how the voice copy is checked — "auto" (convert everything without stopping) | "listen" (stop after ONE sentence)
     mixStyle: "standard", // v1.0.0: "standard" or "natgeo" (the National Geographic style)
-    natgeoBackgroundLu: 12,
+    natgeoBackgroundLu: 15,
     natgeoTargetLufs: -24,
     natgeoTruePeakDb: -2,
     tempoCap: 1.5, // never speed Urdu up beyond this when fitting it into the original timing

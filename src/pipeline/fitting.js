@@ -21,6 +21,8 @@ export function effortLevers(e, { cap, minFactor, allowSlow = true }) {
   return { speed: 1 + e * (cap - 1), silence: e, picture: 1 - p * (1 - Math.min(1, minFactor)), pictureShare: p, speedJustEnough: 1 + Math.max(e, EASY_BASE) * (cap - 1) };
 }
 
+/** From this effort on a sentence has no lead-in any more (it shrinks steadily before that). */
+export const LEAD_IN_GONE_AT = 0.5;
 /**
  * @param {object[]} events @param {Map<string,number>} durations @param {object} sched planSchedule options (cap included, without mode/audioDuration)
  * @param {number} audioDuration @param {number} minFactor lowest picture speed allowed (0.85) @param {boolean} allowSlow  may the picture be slowed (video result + consent)
@@ -33,11 +35,12 @@ export function planBalanced({ events, durations, sched, audioDuration, minFacto
   const maxRounds = Math.round(1 / EFFORT_STEP) * 2;
   let res = null;
   for (let round = 0; round < maxRounds; round++) {
-    const per = { caps: [], borrowShares: [], minFactors: [], minTempos: [], forceBorrows: [], initFactors: [] };
+    const per = { caps: [], borrowShares: [], minFactors: [], minTempos: [], forceBorrows: [], initFactors: [], startDelays: [] };
     efforts.forEach((e) => {
       const L = effortLevers(e, { cap: sched.cap, minFactor: mf, allowSlow });
       per.caps.push(L.speedJustEnough); per.minTempos.push(e > 0 ? L.speed : 1); per.borrowShares.push(e);
       per.forceBorrows.push(e); per.minFactors.push(L.picture); per.initFactors.push(L.picture);
+      per.startDelays.push((sched.startDelay || 0) * Math.max(0, 1 - e / LEAD_IN_GONE_AT)); // the lead-in is the first thing given up when a sentence needs room
     });
     res = planWithSlowdown({ events, durations, sched, audioDuration, minFactor: mf, perEvent: per });
     const cut = res.plan.filter((c) => c.status === "cut").map((c) => idx.get(c.ttsId)).filter((i) => i !== undefined && efforts[i] < 1 - 1e-9);

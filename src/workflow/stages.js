@@ -413,6 +413,8 @@ export async function step3(preset) {
   const sched = {
     cap: s.tempoCap, guard: s.guardSec, minGap: s.pauseBetweenSec, audioDuration: job.duration, borrowSilence: s.silenceBorrow !== false,
     gapBetween: s.pauseBetweenSec, gapBeforeKeep: s.pauseBeforeRecitationSec, gapBeforeKeepMin: s.pauseBeforeRecitationMinSec, gapAfterKeep: s.pauseAfterRecitationSec,
+    fillMin: s.fillShort === false ? 1 : 0.88, // v1.1.0: a sentence shorter than its English is slowed (at most to ×0.88) so no silence is left while the lips move
+    startDelay: plan.mixStyle === "natgeo" ? natgeoOptions(s).leadInSec : 0, // v1.1.0: National Geographic lead-in
   };
   const originalAudio = jobPath(job, "original_audio.wav");
   let targetCache = null;

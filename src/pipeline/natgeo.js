@@ -23,14 +23,15 @@ export const MIX_DEFAULT = "standard";
 export const normaliseMixStyle = (v) => (Object.hasOwn(MIX_STYLES, String(v)) ? String(v) : MIX_DEFAULT);
 
 export const NATGEO_DEFAULTS = {
-  backgroundLu: 12, // how much quieter than the Urdu the original is while the Urdu speaks (research: at least 7)
+  backgroundLu: 15, // how much quieter than the Urdu the original is while the Urdu speaks (research: at least 7 for speech over speech; about 15 for speech over ambience; non-experts like more)
+  leadInSec: 0.8, // the original is heard at FULL level this long before the Urdu begins (UN-style voice-over practice: 1–2 s; never more than a quarter of the English stretch)
   fallbackDb: -14, // attenuation used where the original span is too short to measure
   maxDuckDb: 30, // never attenuate by more than this
   leadSec: 0.12, // the duck starts this long before the English (never into the previous event)
   releaseSec: 0.45, // …and ends this long after the Urdu/English, then the original is back (never into the next event)
   targetLufs: -24,
   truePeakDb: -2,
-  attackSec: 0.12, // fade down
+  attackSec: 0.3, // fade down (smoother than before: 0.12 s was heard as a jump)
 };
 
 /** Setting keys → options. Pure. */
@@ -50,7 +51,7 @@ export function natgeoOptions(settings = {}) {
  * @param events  ordered events (any timeline: original or warped)
  * @param plan    clips from planSchedule on the SAME timeline
  */
-export function duckSpans({ events, plan, leadSec = NATGEO_DEFAULTS.leadSec, releaseSec = NATGEO_DEFAULTS.releaseSec, audioDuration = Infinity }) {
+export function duckSpans({ events, plan, leadSec = NATGEO_DEFAULTS.leadSec, leadInSec = 0, releaseSec = NATGEO_DEFAULTS.releaseSec, audioDuration = Infinity }) {
   const clipOf = new Map(plan.map((c) => [c.ttsId, c]));
   const spans = [];
   events.forEach((e, i) => {
@@ -59,7 +60,7 @@ export function duckSpans({ events, plan, leadSec = NATGEO_DEFAULTS.leadSec, rel
     const prevEnd = i > 0 ? events[i - 1].end : 0;
     const nextStart = events[i + 1]?.start ?? audioDuration;
     const urEnd = c ? (c.maxEnd ?? c.end) : e.end;
-    const start = Math.max(prevEnd, e.start - leadSec);
+    const start = leadInSec > 0 ? Math.min(Math.max(prevEnd, c ? c.start : e.start), e.end) : Math.max(prevEnd, e.start - leadSec); // lead-in: the original stays at full level until the Urdu clip begins (the clip already waits, see schedule.js)
     const end = Math.min(nextStart, Math.max(e.end, urEnd) + releaseSec);
     if (end - start > 0.01) spans.push({ ttsId: e.ttsId, start, end, speechStart: e.start, speechEnd: Math.max(e.end, urEnd) });
   });

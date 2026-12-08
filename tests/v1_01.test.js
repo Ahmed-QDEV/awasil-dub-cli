@@ -127,3 +127,30 @@ await test("a new job remembers its target language", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jobs-")); const old = config.jobs.dir; config.jobs.dir = dir;
   try { setTarget("fa"); assert.equal(createJob("/x/a.mp4").targetLang, "fa"); setTarget("ur"); assert.equal(createJob("/x/b.mp4").targetLang, "ur"); } finally { config.jobs.dir = old; setTarget("ur"); }
 });
+
+// ---- silent gaps and the National Geographic lead-in
+import { planSchedule, leadInOf } from "../src/pipeline/schedule.js";
+import { duckSpans, NATGEO_DEFAULTS } from "../src/pipeline/natgeo.js";
+console.log("fill and lead-in");
+const ev = [{ type: "ur", ttsId: "u1", lineId: "L1", start: 1, end: 6 }, { type: "ur", ttsId: "u2", lineId: "L2", start: 8, end: 12 }];
+await test("a clip shorter than its English is slowed to fill it (never below fillMin); longer ones are unchanged; off = as before", () => {
+  const d = new Map([["u1", 4.0], ["u2", 4.4]]);
+  const off = planSchedule(ev, d, { mode: "fit", audioDuration: 20 });
+  assert.equal(off[0].tempo, 1);
+  const on = planSchedule(ev, d, { mode: "fit", audioDuration: 20, fillMin: 0.88 });
+  assert.ok(Math.abs(on[0].tempo - 0.88) < 1e-9, "4.0 s for 5 s of English → floor 0.88"); assert.ok(on[0].end - on[0].start > 4.4 && on[0].end <= 6.0001);
+  assert.equal(on[1].tempo, 1, "4.4 s for 4 s of English is not slowed"); assert.equal(on[1].status, "ok");
+  const near = planSchedule(ev, new Map([["u1", 4.9], ["u2", 4]]), { mode: "fit", audioDuration: 20, fillMin: 0.88 });
+  assert.equal(near[0].tempo, 1, "within 3 % of the English: left alone");
+  assert.equal(planSchedule(ev, d, { mode: "test", audioDuration: 20, fillMin: 0.88 })[0].tempo, 1, "the test audio keeps normal speed");
+});
+await test("lead-in: the clip starts later (at most a quarter of its English) and needs more help; the ducks start at the same moment", () => {
+  assert.equal(leadInOf(10, 0.8), 0.8); assert.equal(leadInOf(2, 0.8), 0.5); assert.equal(leadInOf(0, 0.8), 0);
+  const d = new Map([["u1", 5.0], ["u2", 3.0]]);
+  const plain = planSchedule(ev, d, { mode: "fit", audioDuration: 20 });
+  const lead = planSchedule(ev, d, { mode: "fit", audioDuration: 20, startDelay: 0.8 });
+  assert.ok(Math.abs(lead[0].start - 1.8) < 1e-9 && plain[0].start === 1); assert.ok(lead[0].tempo >= plain[0].tempo);
+  const spans = duckSpans({ events: ev, plan: lead, leadInSec: 0.8 });
+  assert.ok(Math.abs(spans[0].start - lead[0].start) < 1e-9, "the original is ducked exactly when the Urdu begins");
+  assert.ok(NATGEO_DEFAULTS.backgroundLu >= 15 && NATGEO_DEFAULTS.leadInSec === 0.8 && NATGEO_DEFAULTS.attackSec >= 0.3);
+});

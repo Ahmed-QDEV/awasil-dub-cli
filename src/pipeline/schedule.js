@@ -10,6 +10,8 @@
 // v1.0.0: LAST RESORT before a sentence is cut off (option borrowSilence): it may take up to HALF of the shorter silence next to it (the one before it, or the one before the
 // kept speech), and if that is still not enough up to half of the other one too — never into another sentence, never past the end of the original audio.
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+/** The wait before a clip starts when a lead-in is wanted: at most a quarter of the English it replaces. Pure. */
+export const leadInOf = (englishSec, leadInSec) => Math.max(0, Math.min(leadInSec, 0.25 * englishSec));
 
 /**
  * @param {object[]} events    from buildTimeline (ordered)
@@ -52,7 +54,8 @@ export function borrowRoom({ need, silenceBefore, startRoom, silenceAfter, after
 export function planSchedule(events, durations, {
   mode = "fit", cap = 1.35, globalTempo = 1, guard = 0.06, minGap = 0.12, audioDuration,
   gapBetween = guard, gapBeforeKeep = guard, gapBeforeKeepMin = gapBeforeKeep, gapAfterKeep = 0, borrowSilence = false,
-  caps = null, borrowShares = null, minTempos = null, forceBorrows = null, // v1.0.0: minTempos / forceBorrows = the FORCED part of the balanced fitting (fitting.js): a sentence that needs help always uses at least this speed and starts this share of half its silence earlier, instead of one lever doing all the work.
+  fillMin = 1, startDelay = 0, // v1.1.0: fillMin < 1 = a clip shorter than its English is slowed down (not below this) to fill it, so the lips are not left moving in silence; startDelay = seconds the clip waits after the English begins (the National Geographic lead-in)
+  caps = null, borrowShares = null, startDelays = null, minTempos = null, forceBorrows = null, // v1.0.0: minTempos / forceBorrows = the FORCED part of the balanced fitting (fitting.js): a sentence that needs help always uses at least this speed and starts this share of half its silence earlier, instead of one lever doing all the work.
   // v1.0.0: per-event speed cap and per-event share (0..1) of the "half of the silence" that may be borrowed — arrays aligned with `events` (balanced fitting, fitting.js)
 }) {
   const floorGap = Math.min(gapBeforeKeepMin, gapBeforeKeep);
@@ -73,7 +76,10 @@ export function planSchedule(events, durations, {
     const keepStart = events[j]?.start ?? audioDuration;
     const wallSoft = keepStart - (hasKeep ? gapBeforeKeep : guard); // the pause before kept speech that we aim at
     const wallHard = keepStart - (hasKeep ? floorGap : guard); // never past this: beyond it the Urdu is cut off
-    let start = Math.max(e.start, prevEnd + minGap, lastKeepEnd + gapAfterKeep);
+    const enLen = e.end - e.start;
+    const wantDelay = startDelays?.[i] ?? startDelay; // per sentence (balanced fitting gives it up when the sentence needs the room) or one value for all
+    const delay = mode === "fit" && wantDelay > 0 ? leadInOf(enLen, wantDelay) : 0;
+    let start = Math.max(e.start + delay, prevEnd + minGap, lastKeepEnd + gapAfterKeep);
     const prevOrigEnd = i > 0 ? events[i - 1].end : 0;
     const freeFrom = Math.max(prevOrigEnd, Number.isFinite(prevEnd) ? prevEnd : 0);
     const silenceBefore = Math.max(0, e.start - freeFrom);
@@ -84,14 +90,19 @@ export function planSchedule(events, durations, {
       if (target < start - 1e-9) { forcedSec = start - target; start = target; }
     }
     const slot = Math.max(0.05, nextStart - margin - start); // own time + the pause after it, minus the silence we want to keep
-    const needTempo = Math.max(1, raw / Math.max(0.05, nextStart - margin - e.start)); // if it started on time
+    const needTempo = Math.max(1, raw / Math.max(0.05, nextStart - margin - e.start - delay)); // if it started on time
     const capI = caps?.[i] ?? cap;
     const share = clamp(borrowShares?.[i] ?? 1, 0, 1);
     const minT = mode === "fit" ? Math.max(1, minTempos?.[i] ?? 1) : 1;
     const tempo = mode === "test" ? 1 : mode === "global" ? clamp(globalTempo, 1, 2) : clamp(Math.max(raw / slot, minT), 1, Math.max(capI, minT));
-    const dur = raw / tempo;
+    let tempoUsed = tempo;
+    if (mode === "fit" && fillMin < 1 && minT <= 1 && raw > 0) { // shorter than the English it replaces → slow it a little so it covers the speaker's mouth movement
+      const target = Math.min(enLen - delay, slot);
+      if (raw < target * 0.97) tempoUsed = Math.max(clamp(fillMin, 0.5, 1), raw / target);
+    }
+    const dur = raw / tempoUsed;
     let end = start + dur;
-    let status = tempo > 1.0005 ? "sped" : "ok";
+    let status = tempoUsed > 1.0005 ? "sped" : "ok";
     let cutSec = 0;
     let maxEnd = null;
     let overlapSec = 0;
@@ -131,7 +142,7 @@ export function planSchedule(events, durations, {
     }
     clips.push({
       ttsId: e.ttsId, lineId: e.lineId, origStart: e.start, origEnd: e.end, nextStart, start, end, maxEnd,
-      tempo, status, cutSec, overlapSec, needTempo, rawDur: raw, enSec: e.end - e.start, slot, borrowedSec,
+      tempo: tempoUsed, status, cutSec, overlapSec, needTempo, rawDur: raw, enSec: e.end - e.start, slot, borrowedSec,
     });
     prevEnd = end;
   }
