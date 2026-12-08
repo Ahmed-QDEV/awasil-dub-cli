@@ -261,3 +261,9 @@ Order suggested: (3) first — it is only files; then (1) the platform switches;
 - Internal names stay as they were: event type `"ur"`, ids `u0001`, `translation_ur.txt`. They mean "a dubbed sentence", not "Urdu".
 - Only Urdu is tested. Persian, Russian, English, Chinese need a real run each: translation quality, voices, captions fonts. Chinese also needs a font and has no known MMS model.
 - Shared across targets: Seed-VC (the voice copy is language-independent), fitting, mixing.
+
+## Dubbing style, gaps, tone, Fish voices (v1.1.0)
+- `schedule.js`: `fillMin` (slow a short clip to fill its English, floor ×0.88), `startDelay`/`startDelays` (lead-in; `fitting.js` reduces it with effort and drops it at effort ≥ 0.5, `LEAD_IN_GONE_AT`). `natgeo.js` ducks from the clip's real start.
+- `toneMatch.js`: 7 octave bands, gains from the average difference, clamped ±6 dB, re-centred; applied in `renderDub` through `toneEq`. Room and noise are NOT matched.
+- `api/fishVoices.js`: `GET /model` (self, title, language, page_size, page_number) and `POST /model` (multipart, private, train_mode fast). Written from the docs; never run against the service.
+- Sources for the style: UN-style voice-over practice (original at full level 1–2 s, then ducked), AES papers on ducking (≥ 7 LU for voice over voice; about 15 LU over ambience).

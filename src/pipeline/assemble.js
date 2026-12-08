@@ -66,14 +66,14 @@ const atempo = (t) => (Math.abs(t - 1) < 0.005 ? null : `atempo=${t.toFixed(4)}`
  * @param mix      v1.0.0: null = the standard mix (the English is muted). {style:"natgeo", opts, audioDuration} = the National Geographic style (see natgeo.js):
  *                 the original stays under the Urdu, ducked; the whole mix is then set to broadcast loudness. Only the "fit" render should use it.
  */
-export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, onProgress = () => {} }) {
+export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, toneEq = "", onProgress = () => {} }) {
   await fs.rm(workDir, { recursive: true, force: true });
   await fs.mkdir(workDir, { recursive: true });
   let done = 0;
   await mapLimit(plan, 4, async (c) => {
     const info = prepared.get(c.ttsId);
     const gain = info.lufs === null ? 0 : Math.max(-15, Math.min(15, target - info.lufs)); // same loudness as the kept speech
-    const chain = [atempo(c.tempo), `volume=${gain.toFixed(2)}dB`, "alimiter=limit=0.97", FMT].filter(Boolean).join(",");
+    const chain = [atempo(c.tempo), toneEq || null, `volume=${gain.toFixed(2)}dB`, "alimiter=limit=0.97", FMT].filter(Boolean).join(",");
     await ffmpeg(["-i", info.rawPath, "-af", chain, "-c:a", "pcm_s16le", path.join(workDir, `${c.ttsId}.wav`)]);
     onProgress(++done, plan.length);
   });

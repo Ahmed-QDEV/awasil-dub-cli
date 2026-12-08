@@ -10,6 +10,7 @@ import { prepareUrdu, renderDub } from "../pipeline/assemble.js";
 import { planBalanced, tierSummary } from "../pipeline/fitting.js";
 import { slowdownSummary, buildWarpedAudio, buildWarpedVideo } from "../pipeline/slowdown.js";
 import { natgeoOptions } from "../pipeline/natgeo.js";
+import { matchTone } from "../pipeline/toneMatch.js";
 import { pickPreviewWindow } from "../pipeline/preview.js";
 import { muxDub } from "../pipeline/video.js";
 
@@ -57,8 +58,12 @@ export async function runPreview(ctx) {
   }
   const mixWav = path.join(dir, "mix.wav");
   const mix = plan.mixStyle === "natgeo" ? { style: "natgeo", opts: natgeoOptions(s), audioDuration: dur } : null;
+  let toneEq = ""; // the same tone matching as the whole dub (equalisation only)
+  if (plan.tone && s.toneMatch !== false) {
+    try { toneEq = (await matchTone({ originalAudio: orig, spans: bal.events.filter((e) => e.type === "ur").map((e) => ({ start: e.start, end: e.end })), clips: [...prepared.values()].map((v) => v.rawPath), workDir: path.join(dir, "tone") })).filter; } catch { toneEq = ""; }
+  }
   status("Building preview.mp3 …");
-  await T("Building preview.mp3", () => renderDub({ plan: bal.plan, events: bal.events, prepared, originalAudio: orig, workDir: path.join(dir, "build"), outPath: path.join(out, "preview.mp3"), target: target.lufs, keepMix: mixWav, mix }));
+  await T("Building preview.mp3", () => renderDub({ plan: bal.plan, events: bal.events, prepared, originalAudio: orig, workDir: path.join(dir, "build"), outPath: path.join(out, "preview.mp3"), target: target.lufs, keepMix: mixWav, mix, toneEq }));
   status(null);
   say.ok(`preview.mp3  →  ${say.path(path.join(out, "preview.mp3"))}`);
   if (videoFor) {

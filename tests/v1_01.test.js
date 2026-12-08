@@ -154,3 +154,49 @@ await test("lead-in: the clip starts later (at most a quarter of its English) an
   assert.ok(Math.abs(spans[0].start - lead[0].start) < 1e-9, "the original is ducked exactly when the Urdu begins");
   assert.ok(NATGEO_DEFAULTS.backgroundLu >= 15 && NATGEO_DEFAULTS.leadInSec === 0.8 && NATGEO_DEFAULTS.attackSec >= 0.3);
 });
+
+// ---- Fish Audio: choosing a voice without knowing its id (fishVoices.js)
+import { fishListUrl, parseFishList, describeFishVoice, listFishVoices, cloneFields, cloneFishVoice } from "../src/api/fishVoices.js";
+console.log("fishVoices.js");
+await test("the list URL carries only the filters given; the reply is read leniently", () => {
+  assert.equal(fishListUrl("https://api.fish.audio/", { self: true, pageSize: 5 }), "https://api.fish.audio/model?self=true&page_size=5&page_number=1");
+  assert.match(fishListUrl("", { title: "ali baba", language: "ur" }), /title=ali\+baba&language=ur&page_size=20/);
+  const p = parseFishList({ total: 2, items: [{ _id: "abc", title: "Calm", state: "trained", languages: ["ur", "en"], author: { nickname: "Sam" }, task_count: 7 }, { nothing: 1 }] });
+  assert.equal(p.items.length, 1); assert.equal(p.items[0].id, "abc"); assert.equal(p.total, 2);
+  assert.equal(describeFishVoice(p.items[0]), "Calm · ur,en · by Sam");
+  assert.deepEqual(parseFishList(null), { total: 0, items: [] }); assert.deepEqual(parseFishList({ items: "x" }).items, []);
+});
+await test("listing and cloning go through the injected request: the key is sent, the sample is a private fast-trained voice", async () => {
+  const calls = [];
+  const req = async (url, o) => { calls.push([url, o]); return { text: () => JSON.stringify(url.includes("/model?") ? { total: 1, items: [{ _id: "v1", title: "T" }] } : { _id: "newid", state: "trained" }) }; };
+  const l = await listFishVoices({ key: "K123456789", baseUrl: "", self: true, request: req });
+  assert.equal(l.items[0].id, "v1"); assert.equal(calls[0][1].headers.Authorization, "Bearer K123456789"); assert.equal(calls[0][1].method, "GET");
+  const f = Object.fromEntries(cloneFields({ title: " Mine ", text: "" })); assert.deepEqual(f, { type: "tts", title: "Mine", train_mode: "fast", visibility: "private", enhance_audio_quality: "true" });
+  const c = await cloneFishVoice({ key: "K123456789", baseUrl: "", title: "Mine", file: "/x/a.mp3", request: req, readFile: () => Buffer.from("abc") });
+  assert.deepEqual(c, { id: "newid", state: "trained" });
+  const body = calls[1][1].body; assert.equal(calls[1][0], "https://api.fish.audio/model"); assert.equal(body.get("type"), "tts"); assert.equal(body.get("visibility"), "private"); assert.equal(body.get("voices").name, "a.mp3");
+  await assert.rejects(cloneFishVoice({ key: "k", title: "t", file: "/x", request: async () => ({ text: () => "{}" }), readFile: () => Buffer.from("a") }), /no voice id/);
+  await assert.rejects(cloneFishVoice({ key: "k", title: "t", file: "/x", request: req, readFile: () => Buffer.alloc(0) }), /empty/);
+});
+
+// ---- tone matching (toneMatch.js)
+import { BANDS, parseMeanVolume, toneGains, eqFilter, matchTone, toneSummary } from "../src/pipeline/toneMatch.js";
+console.log("toneMatch.js");
+await test("band levels are read from volumedetect; the gains keep loudness, are limited to ±6 dB and ignore a missing band", () => {
+  assert.equal(parseMeanVolume("[Parsed_volumedetect_1] mean_volume: -23.4 dB\n"), -23.4); assert.equal(parseMeanVolume("mean_volume: -inf dB"), null); assert.equal(parseMeanVolume(""), null);
+  const orig = [-30, -28, -26, -30, -34, -40, -50], urdu = [-40, -30, -26, -26, -30, -36, -44];
+  const g = toneGains(orig, urdu); assert.equal(g.length, BANDS.length);
+  assert.ok(g.every((x) => Math.abs(x) <= 6)); assert.ok(Math.abs(g.reduce((a, b) => a + b, 0) / g.length) < 0.5, "the average gain is about zero: the loudness does not change");
+  assert.ok(g[0] > 0 && g[3] < 0, "bass was missing in the dub, mids were too strong");
+  assert.deepEqual(toneGains([null, null, null, -20, null, null, null], urdu), BANDS.map(() => 0), "too few bands measured → no change");
+  assert.equal(eqFilter(BANDS.map(() => 0.4)), ""); assert.match(eqFilter(g), /^equalizer=f=125:width_type=o:w=1:g=/);
+  assert.match(toneSummary({ filter: "x", gains: g }), /equalisation only, not the room/); assert.match(toneSummary(null), /nothing changed/);
+});
+await test("matchTone measures original speech vs the dubbed clips through the injected ffmpeg, and says when there is too little to compare", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tone-")); let n = 0;
+  const ff = async (args) => { const af = args[args.indexOf("-af") + 1] || ""; if (af.includes("volumedetect")) { const orig = args.some((a) => String(a).includes("tone_original")); const f = Number(/f=(\d+)/.exec(af)[1]); return { stderr: `mean_volume: ${orig ? -30 : -34 - (f < 300 ? 8 : 0)} dB` }; } n++; if (args.includes("-f") && args.includes("concat")) return {}; return {}; };
+  const r = await matchTone({ originalAudio: "o.wav", spans: [{ start: 1, end: 5 }, { start: 8, end: 12 }], clips: ["a.wav", "b.wav"], workDir: dir, ffmpeg: ff });
+  assert.ok(r.filter.includes("equalizer=f=125"), "the missing bass is added"); assert.ok(n > 0);
+  const e = await matchTone({ originalAudio: "o.wav", spans: [{ start: 1, end: 1.2 }], clips: ["a.wav"], workDir: dir, ffmpeg: ff }); assert.equal(e.filter, ""); assert.match(e.reason, /too little/);
+  setTarget("ur"); assert.equal(dubBaseName({ source: "local", tone: true }), "dub_ur_local_eq_std"); assert.match(describeDub("dub_ur_local_eq_std"), /tone matched/);
+});

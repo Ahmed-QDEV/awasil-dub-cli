@@ -44,8 +44,8 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
   { match: /Clean the recording/, value: "off" },
-  { match: /Which dubbing style/, value: "standard" },
-  { match: /PREVIEW/, value: "yes" },
+  { match: /Dubbing style/, value: "standard" },
+  { match: /Preview first/, value: "yes" },
   // ---- step 2: the "human" fixes a word in the review file
   { match: /What do you want to do/, value: "2" },
   { match: /Which video/, value: () => theJob() },
@@ -77,13 +77,13 @@ globalThis.__ANSWERS = [
       return "3";
   } },
   { match: /Which video/, value: () => theJob() },
-  { match: /How do you want to get the Urdu audio/, value: () => {
+  { match: /audio come from/, value: () => {
       for (const id of ["u0001", "u0002"]) ff(["-f", "lavfi", "-i", "sine=f=200:d=2.5", "-af", "volume=0.3,adelay=300|300", "-c:a", "libmp3lame", J("tts", `${id}.mp3`)]);
       fs.mkdirSync(J("output"), { recursive: true });
       fs.writeFileSync(J("output", "test_dub.mp3"), "left by an older version"); // v1.0.0: removed when the step has finished
       return "check";
   } },
-  { match: /sound like the speaker/, value: "no" },
+  { match: /Copy the speaker/, value: "no" },
   { match: /WHOLE dub/, value: () => {
       assert.ok(fs.existsSync(J("output", "preview.mp3")), "preview.mp3 is made");
       assert.ok(!fs.existsSync(dubOut("mp3")), "the whole dub is not made before the maintainer agrees");
@@ -93,9 +93,9 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "3" },
   { match: /Which video/, value: () => theJob() },
   // the Urdu audio found in tts/ is reused: no audio-source question the second time
-  { match: /Which dubbing style/, value: "standard" },
-  { match: /PREVIEW/, value: "no" },
-  { match: /sound like the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
+  { match: /Dubbing style/, value: "standard" },
+  { match: /Preview first/, value: "no" },
+  { match: /Copy the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
   { match: /What do you want to do/, value: "q" },
 ];
 

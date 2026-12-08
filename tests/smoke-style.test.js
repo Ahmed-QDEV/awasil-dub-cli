@@ -46,10 +46,9 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
   { match: /Clean the recording/, value: "wind" },
-  { match: /What do you want as the result/, value: "video" },
-  { match: /picture be slowed/, value: "yes" },
-  { match: /Which dubbing style/, value: "natgeo" },
-  { match: /PREVIEW/, value: "no" },
+  { match: /Result: video or audio/, value: "video" },
+  { match: /Dubbing style/, value: "natgeo" },
+  { match: /Preview first/, value: "no" },
   // ---- step 2: the "human" fixes a word in the review file
   { match: /What do you want to do/, value: "2" },
   { match: /Which video/, value: () => theJob() },
@@ -81,13 +80,13 @@ globalThis.__ANSWERS = [
       return "3";
   } },
   { match: /Which video/, value: () => theJob() },
-  { match: /How do you want to get the Urdu audio/, value: () => {
+  { match: /audio come from/, value: () => {
       // the first sentence is far too long for its 3 s of English (6.5 s at ×1.5 = 4.3 s, but the Arabic recitation starts at 4 s): the picture has to slow down
       ff(["-f", "lavfi", "-i", "sine=f=200:d=6.5", "-af", "volume=0.3", "-c:a", "libmp3lame", J("tts", "u0001.mp3")]);
       ff(["-f", "lavfi", "-i", "sine=f=200:d=1.2", "-af", "volume=0.3", "-c:a", "libmp3lame", J("tts", "u0002.mp3")]);
       return "check";
   } },
-  { match: /sound like the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
+  { match: /Copy the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
   { match: /What do you want to do/, value: "q" },
 ];
 

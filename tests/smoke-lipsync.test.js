@@ -89,7 +89,7 @@ const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are
   const hit = list.filter((f) => f.startsWith("dub_ur_") && f.endsWith("." + ext) && f.includes("_lipsync") === lipsync).sort()[0];
   return J("output", hit || `(no dub .${ext})`);
 };
-fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ lipsyncMergeGapSec: 0, lipsyncPadSec: 0 })); // two Urdu stretches → two clips
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ lipsyncMergeGapSec: 0, lipsyncPadSec: 0, videoSlow: false })); // two Urdu stretches → two clips
 // v0.15.0: lip-sync is an option of STEP 4 "Video editing" → part 4 (export). Menu 4 → start → the finished dub from the Jobs list (so the lip-sync flow is NOT asked
 // "which video") → language → parts 2 and 3 untouched → part 4 → lip-sync. The captions part runs in test mode (dryRun): no Whisper, no export.
 const enterLipSync = () => [
@@ -114,21 +114,21 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
   { match: /Clean the recording/, value: "off" },
-  { match: /Which dubbing style/, value: "standard" },
-  { match: /PREVIEW/, value: "no" },
-  { match: /picture be slowed/, value: "no" },
+  { match: /Match the original.s tone/, value: "yes" },
+  { match: /Dubbing style/, value: "standard" },
+  { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
   { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: "" },
   { match: /Translate automatically with an API/, value: "claude" },
   { match: /Continue to step 3/, value: true },
-  { match: /How do you want to get the Urdu audio/, value: "api" },
-  { match: /sound like the speaker/, value: "no" },
+  { match: /audio come from/, value: "api" },
+  { match: /Copy the speaker/, value: "no" },
   { match: /Voice provider/, value: "elevenlabs" },
   { match: /Try only the FIRST piece first/, value: false },
   { match: /^Go\?/, value: true },
-  { match: /What do you want as the result/, value: "video" },
+  { match: /Result: video or audio/, value: "video" },
   // ---- step 4, first visit: everything up to the consent, then "No"
   ...enterLipSync(),
   { match: /What do you want to do/, value: "api" },

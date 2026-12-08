@@ -136,3 +136,10 @@ The language the speech is dubbed INTO is a setting (Settings → *Language to d
 It changes the translation prompt (script, punctuation, numbers, Arabic terms), the checks on the AI's reply (Chinese is written without spaces), the default edge-tts/Azure voice, the local MMS model (none known for Chinese), the language used to listen to the finished speech, and the file names (`dub_fa_…`).
 The translation file keeps the name `translation_ur.txt` whatever the target. A job remembers its target; if Settings change, step 3 stops and says so.
 Captions: Chinese is split into short lines without spaces. The default Amiri font does not cover Chinese (and may not cover Cyrillic): put a suitable font (e.g. Noto Sans / Noto Sans CJK) into `fonts/` and choose it in the captions tool.
+
+## Dubbing style, gaps and tone (v1.1.0, in development)
+- **National Geographic style** follows UN-style voice-over practice: the original is heard at full level for a moment (up to 0.8 s, at most a quarter of the sentence), then the Urdu starts and the original is ducked (15 LU below, 0.3 s fade). The lead-in is the first thing given up when a sentence needs room. Numbers are settings.
+- **No silent mouth movement:** a sentence shorter than the English it replaces is slowed a little (to ×0.88 at most). Setting `fillShort: false` turns it off.
+- **Tone matching** (equalisation only, ±6 dB, loudness unchanged): automatic for a local or own voice; asked for an API voice. It does not copy the room, the microphone or the noise.
+- **Fish Audio:** pick one of your voices, search the public library, clone a voice from a sample (private, on your Fish account), or type an id. Not yet tried against the real service.
+- **Fewer questions:** voice-copy checking (`voiceCheck`) and picture slow-down (`videoSlow`) are settings, saving a voice is offered at the end.

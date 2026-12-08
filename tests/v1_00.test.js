@@ -522,9 +522,9 @@ await test("the audio sources: the free LOCAL model first (the install hint only
   const s = getSettings();
   const off = await ST.audioSourceChoices(s, { check: () => false });
   assert.deepEqual(off.map((c) => c.value), ["local", "api", "blocks", "manual", "check", "back"]);
-  assert.match(off[0].name, /^Run the free LOCAL model for me.*pip install transformers torch scipy/); assert.match(off[1].name, /ElevenLabs \/ Fish Audio \/ Azure, the three models/);
+  assert.match(off[0].name, /^Free local model, runs here.*pip install transformers torch scipy/); assert.match(off[1].name, /ElevenLabs \/ Fish Audio \/ Azure/);
   const on = await ST.audioSourceChoices(s, { check: () => true });
-  assert.equal(on[0].name, "Run the free LOCAL model for me", "installed and verified: no install phrase"); assert.equal(on[0].value, "local");
+  assert.equal(on[0].name, "Free local model, runs here", "installed and verified: no install phrase"); assert.equal(on[0].value, "local");
   const throws = await ST.audioSourceChoices(s, { check: () => { throw new Error("no python"); } });
   assert.match(throws[0].name, /pip install/, "a check that fails is 'not installed'");
 });

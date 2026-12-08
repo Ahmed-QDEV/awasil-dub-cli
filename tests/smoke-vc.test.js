@@ -34,7 +34,7 @@ process.env.PYTHONPATH = path.join(here, "fake-seedvc", "pystubs");
 process.env.FAKE_DEVICE = "cuda";
 process.env.FAKE_VC_GAIN = "0.5";
 process.env.FAKE_VC_LOG = path.join(tmp, "vc-calls.log");
-fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ seedVcDir: path.join(here, "fake-seedvc"), voiceConvert: "ask" }));
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ seedVcDir: path.join(here, "fake-seedvc"), voiceConvert: "ask", voiceCheck: "listen" })); // v1.1.0: the one-sentence trial is a setting now, not a question
 globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];
@@ -50,10 +50,10 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
   { match: /Clean the recording/, value: "off" },
-  { match: /Which dubbing style/, value: "standard" },
-  { match: /PREVIEW/, value: "no" },
-  { match: /Which dubbing style/, value: "standard" }, // step 3 runs twice in this test: every up-front question comes twice
-  { match: /PREVIEW/, value: "no" },
+  { match: /Dubbing style/, value: "standard" },
+  { match: /Preview first/, value: "no" },
+  { match: /Dubbing style/, value: "standard" }, // step 3 runs twice in this test: every up-front question comes twice
+  { match: /Preview first/, value: "no" },
   // ---- step 2: the "human" fixes a word in the review file
   { match: /What do you want to do/, value: "2" },
   { match: /Which video/, value: () => theJob() },
@@ -85,14 +85,12 @@ globalThis.__ANSWERS = [
       return "3";
   } },
   { match: /Which video/, value: () => theJob() },
-  { match: /How do you want to get the Urdu audio/, value: () => {
+  { match: /audio come from/, value: () => {
       for (const id of ["u0001", "u0002"]) ff(["-f", "lavfi", "-i", "sine=f=200:d=2.5", "-af", "volume=0.3,adelay=300|300", "-c:a", "libmp3lame", J("tts", `${id}.mp3`)]);
       return "check";
   } },
   // ---- the optional Seed-VC step: the question (once), the ONE-sentence trial, then the rest
-  { match: /sound like the speaker/, value: "yes" },
-  { match: /How should the voice copy be checked/, value: "listen" }, // v1.0.0: asked at the start; "listen" keeps the one-sentence trial of this test
-  { match: /How should the voice copy be checked/, value: "auto" }, // second run of step 3: nothing is converted again
+  { match: /Copy the speaker/, value: "yes" },
   { match: /Convert all the others like this/, value: () => {
       assert.ok(fs.existsSync(J("operations", "work", "voice_ref.wav")), "the reference sample was cut from the video before the trial");
       assert.ok(fs.existsSync(J("tts", "_vc", "u0001.wav")), "ONE converted sentence exists before the maintainer is asked");
@@ -100,13 +98,13 @@ globalThis.__ANSWERS = [
       return "all";
   } },
   // v0.13.0: the trial was approved → the tool offers to keep the reference as a saved voice (asked ONCE; here: yes, with a name that needs cleaning)
-  { match: /Keep this voice for the next videos/, value: true },
+  { match: /Save this voice for next videos/, value: true },
   { match: /A name for this voice/, value: "  Test/Sheikh  " },
   // ---- step 3 AGAIN: the setting is now "on" and every result is valid → no question, no trial, Seed-VC is not called
   { match: /What do you want to do/, value: "3" },
   { match: /Which video/, value: () => theJob() },
   // v0.13.0: a voice is saved now, so step 3 asks whose voice; the saved copy is byte-identical to the approved sample → the same fingerprint → nothing is converted again
-  { match: /Whose voice should the Urdu copy/, value: "TestSheikh" },
+  { match: /Whose voice to copy/, value: "TestSheikh" },
   { match: /What do you want to do/, value: "q" },
 ];
 

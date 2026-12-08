@@ -62,8 +62,8 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
   { match: /Clean the recording/, value: "off" },
-  { match: /Which dubbing style/, value: "standard" },
-  { match: /PREVIEW/, value: "no" },
+  { match: /Dubbing style/, value: "standard" },
+  { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
   { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
@@ -72,8 +72,8 @@ globalThis.__ANSWERS = [
       assert.equal(fs.readFileSync(J("translation_ur.txt"), "utf8"), "past here\n", "step 2 creates the reply file with the placeholder"); // Batch v0.9.0
       fs.writeFileSync(J("translation_ur.txt"), `[L001] ${URDU[0]}\n[L002] ${URDU[1]}\n`); return "3"; } },
   { match: /Which video/, value: () => theJob() },
-  { match: /How do you want to get the Urdu audio/, value: "blocks" },
-  { match: /sound like the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
+  { match: /audio come from/, value: "blocks" },
+  { match: /Copy the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
   { match: /Block audio found: 0 of 1/, value: () => { // the block text must exist now; "make" its audio
       const txt = fs.readFileSync(J("tts", "blocks", "B01.txt"), "utf8");
       assert.equal(txt, `${URDU[0]}\n\n${URDU[1]}\n`);

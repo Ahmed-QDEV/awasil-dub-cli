@@ -38,6 +38,7 @@ import { checkMeanVc, planDownloads, installMeanVc, manualRoute } from "../pipel
 import { fmtSize, sizeText, listComponents } from "../pipeline/downloads.js";
 import { formatEta } from "../pipeline/eta.js";
 import { ffmpeg } from "../utils/ffmpeg.js";
+import { matchTone, toneSummary } from "../pipeline/toneMatch.js";
 import { listVoices, saveVoice } from "../pipeline/voiceLibrary.js";
 import { probeVideo, muxDub } from "../pipeline/video.js";
 import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
@@ -46,6 +47,7 @@ import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api
 import { planSchedule } from "../pipeline/schedule.js";
 import { analyzeTiming, formatReport } from "../pipeline/report.js";
 import { hasKey, setKey, getKey } from "../api/keys.js";
+import { listFishVoices, cloneFishVoice, describeFishVoice } from "../api/fishVoices.js";
 import { TRANSLATE_PROVIDERS } from "../api/aiProviders.js";
 import { translateWithApi } from "../api/translateRun.js";
 import { TTS_PROVIDERS, isFishCloud, checkFishReferenceId } from "../api/ttsProviders.js";
@@ -375,13 +377,13 @@ export async function step3(preset) {
   // v1.0.0: ONE stop. Every question of this step is asked once, before the work (the audio source first — it decides whether there is anything to do — then the rest).
   // After it the tool runs on its own until everything is written, so the computer can be left (and, if you chose so, shut down by itself).
   let plan = null;
-  const askOnce = async () => (plan ??= await askBeforeWork({ s, vid }));
+  const askOnce = async (how = job.ttsSource || "local") => (plan ??= await askBeforeWork({ s, vid, how }));
 
   let { missing } = findTtsAudio(pieces, ttsDir);
   say.ok(`${count} Urdu texts are in:  ${say.path(ttsDir)}`);
   while (missing.length) {
     say.plain(`\nAudio still needed for ${missing.length} of ${count} texts (u0001.txt → u0001.mp3 …).`);
-    const how = await askMenu("How do you want to get the Urdu audio?", await audioSourceChoices(s, { announce: true }));
+    const how = await askMenu(`Where does the ${targetFor(s.targetLang).name} audio come from?`, await audioSourceChoices(s, { announce: true }));
     if (how === "back") return say.info("Your progress is kept. Run step 3 again when the audio is ready.");
     if (how === "manual") {
       say.plain(`\n1. Open the folder:  ${say.path(ttsDir)}`);
@@ -394,9 +396,9 @@ export async function step3(preset) {
     }
     if (["manual", "local", "api", "blocks"].includes(how)) job.ttsSource = how; // v1.0.0: the name of the dub files says where the Urdu voice came from
     if (["local", "api", "blocks"].includes(how)) {
-      const pre = how === "api" ? await apiPreflight(pieces, ttsDir) : null; // v1.0.0: the provider, key, voice and "go?" are asked here, inside the single stop
+      const pre = how === "api" ? await apiPreflight(pieces, ttsDir, { sample: jobPath(job, "work", "voice_ref.wav") }) : null; // v1.0.0: the provider, key, voice and "go?" are asked here, inside the single stop
       if (how === "api" && !pre) continue;
-      await askOnce(); // the other questions come now, before anything is processed
+      await askOnce(how); // the other questions come now, before anything is processed
       status("Starting …"); // opening a model/provider takes a moment — the animation runs from the choice until the real work prints something
       if (how === "local") await T(`The local ${targetFor(s.targetLang).name} model`, () => runLocalScript(path.join(ttsDir, "make_audio_local.py")));
       if (how === "api") await T("The Urdu audio from the API", () => runApiTts(pieces, ttsDir, pre));
@@ -448,6 +450,17 @@ export async function step3(preset) {
   if (job.voiceCopy) say.info(`Loudness after the voice copy: the ${job.voiceCopy.converted} copied sentence(s) were measured again and set to the same level as the rest (automatic).`);
   const urDur = new Map([...prepared].map(([id, v]) => [id, v.duration]));
   const urText = new Map(events.filter((e) => e.type === "ur").map((e) => [e.ttsId, e.text]));
+  // v1.1.0: tone matching (equalisation only) — measured once, applied to every dubbed clip in the renders below
+  let toneEq = "";
+  const toneNote = [];
+  if (plan.tone && s.toneMatch !== false) {
+    try {
+      const t = await T("Matching the tone", () => matchTone({ originalAudio, spans: events.filter((e) => e.type === "ur").map((e) => ({ start: e.start, end: e.end })), clips: [...prepared.values()].map((v) => v.rawPath), workDir: jobPath(job, "work", "tone") }));
+      toneEq = t.filter;
+      toneNote.push(toneSummary(t));
+      say.info(toneNote[0]);
+    } catch (e) { say.warn(`Tone matching was skipped: ${e.message}`); }
+  }
   const analysis = analyzeTiming({ events, urDur, ...sched });
   const reportText = formatReport(analysis);
   const out = jobPath(job, "output");
@@ -459,7 +472,7 @@ export async function step3(preset) {
     status(`Building ${name} …`);
     const sp = givenPlan || planSchedule(ev, urDur, { ...sched, mode, audioDuration: dur });
     const r = await T(`Building ${name}`, () => renderDub({
-      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix,
+      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix, toneEq,
       onProgress: (d, t) => status(`Building ${name} ${d}/${t}`),
     }));
     status(null);
@@ -473,7 +486,7 @@ export async function step3(preset) {
 
   // v1.0.0: BALANCED fitting (fitting.js): each sentence that needs help gets the smallest EFFORT: speed-up and borrowed silence together, the slowed picture joining after 40 % — none of the three is pushed to its limit
   // while the others are untouched. The picture is slowed only for a video result and with the maintainer's consent.
-  const extra = [];
+  const extra = [...toneNote];
   let fitEv = events;
   let fitOrig = originalAudio;
   let fitDur = job.duration;
@@ -501,7 +514,7 @@ export async function step3(preset) {
   job.slowed = slowed ? { windows: slowed.windows.length, minFactor: slowed.minFactorUsed, addedSec: slowed.addedSec } : null;
   job.mixStyle = plan.mixStyle;
   // v1.0.0 (update): the file names say what was done (voice source · voice copy · style · slowed picture), so different choices never overwrite each other
-  const base = dubBaseName({ source: job.ttsSource, copy: job.voiceCopy, style: plan.mixStyle, slowed: !!slowed });
+  const base = dubBaseName({ source: job.ttsSource, copy: job.voiceCopy, style: plan.mixStyle, slowed: !!slowed, tone: !!toneEq });
   const mp3 = `${base}.mp3`;
   const mp4 = `${base}.mp4`;
   job.dubBase = base;
@@ -552,6 +565,22 @@ export async function step3(preset) {
   say.plain("\n" + rep.join("\n"));
   fs.appendFileSync(path.join(out, "timing_report.txt"), "\n" + rep.join("\n") + "\n", "utf8");
   say.clock(`Step 3 finished at ${clockText()}`);
+  await offerSaveVoice(plan.voice);
+}
+
+/** v1.1.0: after the work — keep the speaker's voice sample for the next videos? (asked once, at the end, only when a sample cut from this video was really used). */
+async function offerSaveVoice(voice) {
+  if (!voice?.sample || !fs.existsSync(voice.sample)) return;
+  if (!(await askConfirm("Save this voice for next videos? (Settings → Saved voices)", false))) return;
+  say.warn("Use only voices you have the right to use.");
+  let name = await askText("A name for this voice:", "");
+  if (!name) return;
+  let replace = false;
+  if (listVoices(config.voices.dir).some((v) => String(v.name).toLowerCase() === name.trim().toLowerCase())) {
+    replace = await askConfirm(`A voice named "${name}" already exists. Replace it?`, false);
+    if (!replace) return;
+  }
+  saveVoiceAs(voice.sample, name, replace);
 }
 
 /** The audio-source menu. The free local model is FIRST; the install hint is shown only while it is not installed. v1.0.0 */
@@ -561,11 +590,11 @@ export async function audioSourceChoices(s, { check = checkLocalTts, announce = 
   try { installed = !!(await check(s)); } catch { installed = false; }
   if (announce) status(null);
   return [
-    { name: `Run the free LOCAL model for me${installed ? "" : "  (needs once: pip install transformers torch scipy)"}`, value: "local" },
-    { name: "Generate it with an API — ElevenLabs / Fish Audio / Azure, the three models (automatic)", value: "api" },
-    { name: "A few BIG audio blocks (recommended when you make the audio yourself): you make 3–7 audio files, the tool cuts them into pieces", value: "blocks" },
-    { name: "One audio file per piece — I will do it myself (any app/site)", value: "manual" },
-    { name: "I made the files — check again", value: "check" },
+    { name: `Free local model, runs here${installed ? "" : "  (needs once: pip install transformers torch scipy)"}`, value: "local" },
+    { name: "API voice: ElevenLabs / Fish Audio / Azure (automatic)", value: "api" },
+    { name: "A few big audio blocks (you make 3–7 files; the tool cuts them)", value: "blocks" },
+    { name: "One audio file per piece (you make them yourself)", value: "manual" },
+    { name: "Files are ready, check again", value: "check" },
     { name: "← Back (come back later)", value: "back" },
   ];
 }
@@ -575,37 +604,32 @@ export async function audioSourceChoices(s, { check = checkLocalTts, announce = 
  * unless "pause to listen" or "preview first" is chosen here), so the maintainer can leave the computer working. It must stay ON and awake: the tool tells the maintainer so.
  * @returns {Promise<{voice:object, want:"video"|"audio", slow:boolean, mixStyle:string, preview:boolean}>}
  */
-async function askBeforeWork({ s, vid }) {
+async function askBeforeWork({ s, vid, how = "local" }) {
   say.plain("\nAll the questions of this step come now, once — then the tool works on its own.");
   const voice = await askVoiceCopy({ s, ownRef: !!String(s.voiceRefFile || "").trim() });
-  if (voice.on) {
-    voice.check = await askMenu("How should the voice copy be checked?", [
-      { name: "Convert everything without stopping (best when you leave the tool running) — you can listen afterwards in the tts/_vc folder", value: "auto" },
-      { name: "Stop after ONE sentence so I can listen first (a question will come in the middle)", value: "listen" },
-    ], s.voiceCheck === "listen" ? "listen" : "auto");
-  }
+  if (voice.on) voice.check = s.voiceCheck === "listen" ? "listen" : "auto"; // v1.1.0: no question — converted without stopping unless Settings say "listen"; the preview below is the way to listen first
   let want = "audio";
   let slow = false;
   if (vid.hasVideo) {
-    want = await askMenu("What do you want as the result?", [
-      { name: "A video: the original video with the dubbed audio on it", value: "video" },
-      { name: "Audio only (an .mp3 named after the choices, e.g. dub_ur_local_std.mp3)", value: "audio" },
+    want = await askMenu("Result: video or audio?", [
+      { name: "Video with the dubbed audio on it", value: "video" },
+      { name: "Audio only (an .mp3 named after the choices)", value: "audio" },
     ], s.lastResult === "audio" ? "audio" : "video");
-    if (want === "video") {
-      slow = (await askMenu(`If a sentence still does not fit even at ×${s.tempoCap}, may the picture be slowed down (never below ×${s.videoSlowMin}) around it? The video is then re-encoded.`, [
-        { name: "Yes — only where it is needed", value: "yes" },
-        { name: "No — keep the picture at its own speed", value: "no" },
-      ], s.videoSlow === false ? "no" : "yes")) === "yes";
-    }
+    slow = want === "video" && s.videoSlow !== false; // v1.1.0: a setting (Settings → picture slow-down), no question
   } else say.info("The source has no picture (or it was moved), so the result is audio only.");
-  const mixStyle = await askMenu("Which dubbing style?", Object.entries(MIX_STYLES).map(([value, name]) => ({ name, value })), normaliseMixStyle(s.mixStyle));
+  // v1.1.0: match the tone (equalisation) of the original — automatic for a local/own voice, asked for an API voice
+  const tone = how === "api" ? (await askMenu("Match the original's tone? (EQ only)", [
+    { name: "Yes, match the tone", value: "yes" },
+    { name: "No, leave the API voice as it is", value: "no" },
+  ], s.toneMatchApi === false ? "no" : "yes")) === "yes" : true;
+  const mixStyle = await askMenu("Dubbing style?", Object.entries(MIX_STYLES).map(([value, name]) => ({ name, value })), normaliseMixStyle(s.mixStyle));
   // v1.0.0: asked HERE, at the start — a short preview to listen to first, or not. "Yes" makes the one place where the tool stops later: after the preview it asks whether to go on.
-  const preview = (await askMenu(`Make a short PREVIEW first (about ${s.previewSec} seconds you can listen to) before the whole dub?`, [
-    { name: "No — make the whole dub now; nothing more will be asked", value: "no" },
-    { name: "Yes — a preview first; the tool stops ONCE after it and asks whether to go on", value: "yes" },
+  const preview = (await askMenu(`Preview first? (about ${s.previewSec} seconds to listen to)`, [
+    { name: "No, make the whole dub now (nothing more is asked)", value: "no" },
+    { name: "Yes, preview first (it stops once to ask)", value: "yes" },
   ], "no")) === "yes";
   try { saveSettings({ voiceCheck: voice.check || s.voiceCheck, lastResult: vid.hasVideo ? want : s.lastResult, videoSlow: vid.hasVideo && want === "video" ? slow : s.videoSlow, mixStyle }); } catch (e) { log(`could not save the answers: ${e.message}`); }
-  return { voice, want, slow, mixStyle, preview };
+  return { voice, want, slow, mixStyle, preview, tone };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -743,11 +767,11 @@ async function askVoiceCopy({ job, s, ownRef }) {
   let engine = engineOf(s); // "seedvc" (the default) or "meanvc2"
   if (s.voiceConvert !== "on") {
     const other = engine === "seedvc" ? "meanvc2" : "seedvc";
-    const a = await askMenu("Make the Urdu sound like the speaker?", [
-      { name: `Yes — with ${ENGINES[engine].label}, on this computer; I check ONE sentence with you before the rest`, value: "yes" },
-      { name: `Yes — with ${ENGINES[other].label} instead`, value: "other" },
-      { name: "Not now", value: "no" },
-      { name: "Never (you can change it in Settings)", value: "never" },
+    const a = await askMenu("Copy the speaker's voice?", [
+      { name: `Yes, with ${ENGINES[engine].label} on this computer${engine === "seedvc" ? " (needs an NVIDIA card)" : ""}`, value: "yes" },
+      { name: `Yes, with ${ENGINES[other].label} instead`, value: "other" },
+      { name: "No, not now", value: "no" },
+      { name: "No, never (change it in Settings)", value: "never" },
     ]);
     if (a === "never") { saveSettings({ voiceConvert: "off" }); return off; }
     if (a === "no") return off;
@@ -760,26 +784,16 @@ async function askVoiceCopy({ job, s, ownRef }) {
   if (!ownRef && !profile) {
     const saved = listVoices(config.voices.dir);
     if (saved.length) {
-      profile = await askMenu("Whose voice should the Urdu copy?", [
+      profile = await askMenu("Whose voice to copy?", [
         { name: "The speaker in THIS video (a sample is cut from it)", value: "" },
         ...saved.map((v) => ({ name: `Saved voice: ${v.name}${v.seconds ? `  (${v.seconds}s)` : ""}`, value: v.name })),
       ]);
     }
   }
   // a sample cut from THIS video can be kept for the next videos — decided now, saved only after the trial sentence is approved by ear
-  let saveName = "";
-  let replace = false;
-  if (!ownRef && !profile && (await askConfirm("Keep this voice for the next videos? It will be offered as a choice every time (Settings → Saved voices).", false))) {
-    say.warn("Use only voices you have the right to use.");
-    saveName = await askText("A name for this voice:", "");
-    if (saveName && listVoices(config.voices.dir).some((v) => String(v.name).toLowerCase() === saveName.trim().toLowerCase())) {
-      replace = await askConfirm(`A voice named "${saveName}" already exists. Replace it?`, false);
-      if (!replace) saveName = "";
-    }
-  }
   const ready = await prepareVoiceEngine(sNow, engine);
   if (!ready) return off;
-  return { on: true, engine, profile, saveName, replace, ready };
+  return { on: true, engine, profile, ready };
 }
 
 /** Checks (and, if the maintainer agrees, installs) the chosen voice-copy engine. null = continue with the original Urdu voice. */
@@ -897,7 +911,7 @@ async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
   const { files, used } = applyConverted(found, ttsDir, ref.file, params);
   say.ok(`${used.length} of ${ids.length} sentences are now in the speaker's voice (tts/_vc/); the rest keep the original voice.`);
   // v1.0.0: the voice was chosen to be kept at the start (a sample cut from THIS video; a saved voice or your own file is already kept)
-  if (used.length && pre.saveName && !ref.own && !ref.profile) saveVoiceAs(ref.file, pre.saveName, !!pre.replace);
+  if (used.length && !ref.own && !ref.profile) pre.sample = ref.file; // v1.1.0: offered for saving at the very end (offerSaveVoice), not at the start
   return { files, converted: used.length, engine };
 }
 
@@ -1117,10 +1131,66 @@ async function runLocalScript(script) {
 }
 
 /**
+ * v1.1.0: which Fish Audio voice? — no need to know an id: the user's own voices, the public library, a NEW clone from a sample, or a typed id.
+ * One voice is used for every sentence (else the dub would sound like several people). Returns the id, or null.
+ */
+async function pickFishVoice(s, sample = "") {
+  const key = getKey("fishaudio");
+  const target = targetFor(s.targetLang);
+  for (;;) {
+    const how = await askMenu("Fish Audio voice: how to choose?", [
+      { name: "One of my own voices (list)", value: "mine" },
+      { name: `Search the public library (${target.name} first)`, value: "public" },
+      { name: "Clone a voice from an audio sample", value: "clone" },
+      { name: "I have the voice id (type it)", value: "id" },
+      { name: "← Back", value: "back" },
+    ]);
+    if (how === "back") return null;
+    try {
+      if (how === "id") {
+        const v = await askText("Fish Audio voice id:");
+        const chk = checkFishReferenceId(v);
+        if (!chk.ok) { say.warn("No voice id given."); continue; }
+        if (chk.warn) { say.warn(chk.warn); if (!(await askConfirm("Use it anyway?", false))) continue; }
+        return v.trim();
+      }
+      if (how === "mine" || how === "public") {
+        const title = how === "public" ? await askText("A word to search for in voice names (empty = all):", "") : "";
+        status("Asking Fish Audio for the voices …");
+        let page = await listFishVoices({ key, baseUrl: s.fishBaseUrl, self: how === "mine", title, language: how === "public" ? target.code : "" });
+        if (how === "public" && !page.items.length) page = await listFishVoices({ key, baseUrl: s.fishBaseUrl, self: false, title });
+        status(null);
+        if (!page.items.length) { say.warn(how === "mine" ? "You have no voices on Fish Audio yet. Clone one from a sample." : "No voice found. Try another word, or clone one."); continue; }
+        say.info(`${page.total} voice(s); showing ${page.items.length}. Listen to a voice on its page at fish.audio before relying on it — its quality in ${target.name} is not guaranteed.`);
+        const v = await askMenu("Which voice?", [...page.items.map((m) => ({ name: describeFishVoice(m), value: m.id })), { name: "← Back", value: "" }]);
+        if (v) return v;
+        continue;
+      }
+      if (how === "clone") {
+        say.warn("Use only voices you have the right to use. The sample is uploaded to Fish Audio and kept there as a PRIVATE voice of yours.");
+        let file = sample && fs.existsSync(sample) && (await askConfirm("Use the speaker sample already cut from this video?", true)) ? sample : "";
+        if (!file) file = await askFile("Path to an audio/video file with ONE clean voice (10–30 seconds is best; empty = back):");
+        if (!file) continue;
+        const clip = path.join(path.dirname(file), `.fish_sample_${Date.now()}.mp3`);
+        await ffmpeg(["-i", file, "-t", "60", "-vn", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", clip]);
+        const name = await askText("A name for this voice:", "My voice");
+        status("Sending the sample to Fish Audio …");
+        try {
+          const r = await cloneFishVoice({ key, baseUrl: s.fishBaseUrl, title: name, file: clip });
+          status(null);
+          say.ok(`Voice created: ${name}  (id ${r.id}${r.state ? `, ${r.state}` : ""}). It is saved in Settings, so the next videos use it too.`);
+          return r.id;
+        } finally { status(null); fs.rmSync(clip, { force: true }); }
+      }
+    } catch (e) { status(null); say.err(e.message); }
+  }
+}
+
+/**
  * v1.0.0: everything the API route has to ASK (provider, key, region, voice id, a clash of voice settings, "first piece only?", "go?") — done inside the single stop, before the
  * tool starts working on its own. Returns what runApiTts needs, or null (nothing is sent).
  */
-export async function apiPreflight(pieces, ttsDir) {
+export async function apiPreflight(pieces, ttsDir, { sample = "" } = {}) {
   let s = getSettings();
   const order = Object.entries(TTS_PROVIDERS).sort(([a], [b]) => (a === s.ttsProvider ? -1 : b === s.ttsProvider ? 1 : 0));
   let id = await askMenu("Voice provider", [
@@ -1143,15 +1213,9 @@ export async function apiPreflight(pieces, ttsDir) {
   if (id === "elevenlabs" && !s.elevenlabsVoiceId) s = saveSettings({ elevenlabsVoiceId: await askText("ElevenLabs voice id:") });
   // Batch v0.9.0: the Fish Audio cloud needs the id of the cloned voice — the SAME one for every sentence (else the server may pick another voice each time)
   if (id === "fishaudio" && isFishCloud(s.fishBaseUrl) && !String(s.fishReferenceId || "").trim()) {
-    say.info("Fish Audio needs the id of your cloned voice, the same for every sentence. Copy it from the voice's page in your Fish Audio dashboard (not its name).");
-    const v = await askText("Fish Audio voice id:");
-    const chk = checkFishReferenceId(v);
-    if (!chk.ok) { say.err("No voice id given, so nothing was sent."); return null; }
-    if (chk.warn) {
-      say.warn(chk.warn);
-      if (!(await askConfirm("Use it anyway?", false))) return null;
-    }
-    s = saveSettings({ fishReferenceId: v.trim() });
+    const picked = await pickFishVoice(s, sample);
+    if (!picked) { say.err("No voice chosen, so nothing was sent."); return null; }
+    s = saveSettings({ fishReferenceId: picked });
   }
 
   // Batch v0.9.0: was this audio made with the same voice settings? (tts/_voice.json) Other settings would make some sentences sound like another person.

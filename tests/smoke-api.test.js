@@ -28,6 +28,7 @@ const speechBytes = fs.readFileSync(speech);
 process.env.WHISPER_BIN = path.join(here, "fake-whisper.js");
 process.env.JOBS_DIR = path.join(tmp, "Jobs");
 process.env.DUB_SETTINGS_PATH = path.join(tmp, "settings.json");
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ videoSlow: false })); // v1.1.0: the picture slow-down is a setting (the test used to answer "no")
 process.env.AWASIL_SETTINGS_PATH = path.join(tmp, "keys.json");
 process.env.ANTHROPIC_API_KEY = "test-claude-key-123";
 process.env.ELEVENLABS_API_KEY = "test-eleven-key-123";
@@ -58,21 +59,21 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
   { match: /Path to the video/, value: source },
   { match: /Clean the recording/, value: "off" },
-  { match: /Which dubbing style/, value: "standard" },
-  { match: /PREVIEW/, value: "no" },
-  { match: /picture be slowed/, value: "no" },
+  { match: /Match the original.s tone/, value: "yes" },
+  { match: /Dubbing style/, value: "standard" },
+  { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
   { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: "" },
   { match: /Translate automatically with an API/, value: "claude" },
   { match: /Continue to step 3/, value: true },
-  { match: /How do you want to get the Urdu audio/, value: "api" },
-  { match: /sound like the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
+  { match: /audio come from/, value: "api" },
+  { match: /Copy the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
   { match: /Voice provider/, value: "elevenlabs" },
   { match: /Try only the FIRST piece first/, value: false },
   { match: /^Go\?/, value: true },
-  { match: /What do you want as the result/, value: "video" },
+  { match: /Result: video or audio/, value: "video" },
   { match: /What do you want to do/, value: "q" },
 ];
 const { main } = await import(pathToFileURL(path.join(proj, "src", "index.js")).href);
