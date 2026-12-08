@@ -255,3 +255,9 @@ Order suggested: (3) first — it is only files; then (1) the platform switches;
 - Program-level check before release (not shipped — `tsc` is a developer tool): `tsc --allowJs --checkJs --noEmit --noUnusedLocals …` over `src/` and `bin/`; fix unused imports/locals and undefined names. Then `node --check`, `npm test`, `npm run smoke`.
 - Destructive file rewrites back up first (`work/review.before_*.txt`, `translation_ur.prev.txt`) and ask first; unreadable/invalid AI replies are errors, never silently repaired.
 - Release: bump `package.json` + README title + the version test, add the CHANGELOG entry at the TOP, run the checks, zip as `awasil-dub-cli-vX_Y_Z.zip` without `node_modules`/`Jobs`/`logs`/`settings.json`, delete superseded zips.
+
+## Target languages (v1.1.0)
+- `src/pipeline/targets.js` is the only table of per-target data (prompt words, voices, MMS model, ASR code, spacing rule). `languages.js` keeps a live `TARGET` object; `getSettings()` syncs it with `settings.targetLang`, so every reader sees the same target.
+- Internal names stay as they were: event type `"ur"`, ids `u0001`, `translation_ur.txt`. They mean "a dubbed sentence", not "Urdu".
+- Only Urdu is tested. Persian, Russian, English, Chinese need a real run each: translation quality, voices, captions fonts. Chinese also needs a font and has no known MMS model.
+- Shared across targets: Seed-VC (the voice copy is language-independent), fitting, mixing.

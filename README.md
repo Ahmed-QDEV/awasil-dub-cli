@@ -129,3 +129,10 @@ Source-available, **permission required**: use by you or by your own company/org
 Unmatched questions take the keyboard default; the main menu quits (`q`); key questions stop with a clear message.
 
 **Kaggle:** `notebooks/kaggle.ipynb` runs the tool on a free GPU using this mode (not yet run end-to-end). **CI:** `.github/workflows/ci.yml` runs the tests on Linux (Node 18 and 20).
+
+## Target language (v1.1.0, in development)
+
+The language the speech is dubbed INTO is a setting (Settings → *Language to dub INTO*): **Urdu** (default, the only one tested end to end), Persian, Russian, English and Chinese (supported by design, **not tested yet**).
+It changes the translation prompt (script, punctuation, numbers, Arabic terms), the checks on the AI's reply (Chinese is written without spaces), the default edge-tts/Azure voice, the local MMS model (none known for Chinese), the language used to listen to the finished speech, and the file names (`dub_fa_…`).
+The translation file keeps the name `translation_ur.txt` whatever the target. A job remembers its target; if Settings change, step 3 stops and says so.
+Captions: Chinese is split into short lines without spaces. The default Amiri font does not cover Chinese (and may not cover Cyrillic): put a suitable font (e.g. Noto Sans / Noto Sans CJK) into `fonts/` and choose it in the captions tool.

@@ -1,5 +1,6 @@
 // jobs.js — one folder per video under Jobs/. job.json records where the job stands, so each of
 // the four steps can be run on a different day.
+import { TARGET } from "./pipeline/languages.js";
 import fs from "node:fs";
 import path from "node:path";
 import config from "./config.js";
@@ -72,7 +73,7 @@ export function createJob(sourcePath) {
   for (let n = 2; fs.existsSync(path.join(config.jobs.dir, id)); n++) id = `${base}-${n}`;
   const dir = path.join(config.jobs.dir, id);
   fs.mkdirSync(path.join(dir, OPS_DIR, "work"), { recursive: true });
-  const job = { id, sourcePath: path.resolve(sourcePath), status: "created", createdAt: new Date().toISOString() };
+  const job = { id, sourcePath: path.resolve(sourcePath), status: "created", createdAt: new Date().toISOString(), targetLang: TARGET.code }; // v1.1.0: the language this job is dubbed INTO
   saveJob(job);
   return job;
 }

@@ -320,10 +320,11 @@ async function offerAutoTranslate(job, items, s) {
 // ------------------------------------------------------------------------------------------
 export async function step3(preset) {
   const stepStart = Date.now();
-  say.title("STEP 3 — Urdu audio and assembly");
   const job = preset || (await pickJob("prompted", "finish step 2 first"));
   if (!job) return;
   const s = getSettings();
+  say.title(`STEP 3 — ${targetFor(s.targetLang).name} audio and assembly`);
+  if (job.targetLang && job.targetLang !== s.targetLang) return say.err(`This video was prepared for ${targetFor(job.targetLang).name}, but Settings now say ${targetFor(s.targetLang).name}. Set the target language back to ${targetFor(job.targetLang).name} in Settings (or prepare the video again), then run step 3 again.`);
   const items = readJson(job, "lines.json").items;
   const lines = linesOf(items);
 

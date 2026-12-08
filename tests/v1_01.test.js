@@ -121,3 +121,9 @@ await test("a voice-copy failure shows the program's own last lines, or a hint w
   assert.match(failureText("Seed-VC", "u0002", { code: 1, stderr: "", stdout: "from stdout" }), /from stdout/);
 });
 console.log(`\n${passed} tests passed (with target languages)`);
+await test("a new job remembers its target language", async () => {
+  const { createJob } = await import("../src/jobs.js");
+  const config = (await import("../src/config.js")).default;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jobs-")); const old = config.jobs.dir; config.jobs.dir = dir;
+  try { setTarget("fa"); assert.equal(createJob("/x/a.mp4").targetLang, "fa"); setTarget("ur"); assert.equal(createJob("/x/b.mp4").targetLang, "ur"); } finally { config.jobs.dir = old; setTarget("ur"); }
+});

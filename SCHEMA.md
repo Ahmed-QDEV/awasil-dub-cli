@@ -244,3 +244,10 @@ Invalid files are reported as warnings and skipped. Whatever the values, the saf
 Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is kept in the files for the stand-alone tool; the interface shows `en`.
 
 **AI contract** — translation: reply `{"translations":[{"id":1,"text":"…"}]}`, every input id exactly once, non-empty. Clips: reply `{"clips":[{"title","hook","start_time","end_time","reason"}]}` (seconds, snapped to caption-line boundaries). Invalid JSON → the model is asked again (up to `llmMaxRetries`), then a clear error; content is never repaired silently.
+
+## v1.1.0 additions
+- `settings.json`: `targetLang` (`ur` default | `fa` | `ru` | `en` | `zh`).
+- `job.json`: `targetLang` — the target of this job; step 3 refuses to run when it differs from the setting.
+- File names: `dub_<targetLang>_<source>[_<copy>]_<style>[_slowed]`.
+- `tts/_vc/_error_<id>.log`: full output of a failed voice-copy run.
+- `--answers FILE`: JSON list `[{match, value, repeat?}]` or `{answers, onMissing}`.
