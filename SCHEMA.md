@@ -128,7 +128,7 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `voiceCheck` | string | `"auto"` |
 | `mixStyle` | string | `"standard"` |
 | `natgeoBackgroundLu` | number | `15` |
-| `targetLang` | string | `"ur"` (also `fa`, `ru`, `en`, `zh`; only Urdu/English tested) |
+| `targetLang` | string | `"ur"` (also `fa`, `ru`, `en`; only Urdu tested) |
 | `fillShort` | boolean | `true` (set `false`: do not slow short clips) |
 | `toneMatch` | boolean | `true` (set `false`: no EQ for local/own voices) |
 | `toneMatchApi` | boolean | `false` (the last answer for API voices) |
@@ -253,7 +253,7 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 **AI contract** — translation: reply `{"translations":[{"id":1,"text":"…"}]}`, every input id exactly once, non-empty. Clips: reply `{"clips":[{"title","hook","start_time","end_time","reason"}]}` (seconds, snapped to caption-line boundaries). Invalid JSON → the model is asked again (up to `llmMaxRetries`), then a clear error; content is never repaired silently.
 
 ## v1.1.0 additions
-- `settings.json`: `targetLang` (`ur` default | `fa` | `ru` | `en` | `zh`).
+- `settings.json`: `targetLang` (`ur` default | `fa` | `ru` | `en`).
 - `job.json`: `targetLang` — the target of this job; step 3 refuses to run when it differs from the setting.
 - File names: `dub_<targetLang>_<source>[_<copy>]_<style>[_slowed]`.
 - `tts/_vc/_error_<id>.log`: full output of a failed voice-copy run.

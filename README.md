@@ -132,10 +132,10 @@ Unmatched questions take the keyboard default; the main menu quits (`q`); key qu
 
 ## Target language (v1.1.0)
 
-The language the speech is dubbed INTO is a setting (Settings → *Language to dub INTO*): **Urdu** (default, the only one tested end to end), Persian, Russian, English and Chinese (supported by design, **not tested yet**).
-It changes the translation prompt (script, punctuation, numbers, Arabic terms), the checks on the AI's reply (Chinese is written without spaces), the default edge-tts/Azure voice, the local MMS model (none known for Chinese), the language used to listen to the finished speech, and the file names (`dub_fa_…`).
+The language the speech is dubbed INTO is a setting (Settings → *Language to dub INTO*): **Urdu** (default, the only one tested end to end), Persian, Russian and English (supported by design, **not tested yet**; Chinese is not offered as a target).
+It changes the translation prompt (script, punctuation, numbers, Arabic terms), the checks on the AI's reply (spaces between words, Latin letters), the default edge-tts/Azure voice, the local MMS model (`targets.js`), the language used to listen to the finished speech, and the file names (`dub_fa_…`).
 The translation file keeps the name `translation_ur.txt` whatever the target. A job remembers its target; if Settings change, step 3 stops and says so.
-Captions: Chinese is split into short lines without spaces. The default Amiri font does not cover Chinese (and may not cover Cyrillic): put a suitable font (e.g. Noto Sans / Noto Sans CJK) into `fonts/` and choose it in the captions tool.
+Captions (separate tool, any language): Chinese/Japanese text is split into short lines without spaces. The default Amiri font does not cover Chinese (and may not cover Cyrillic): put a suitable font (e.g. Noto Sans / Noto Sans CJK) into `fonts/` and choose it in the captions tool.
 
 ## Dubbing style, gaps and tone (v1.1.0)
 - **National Geographic style** follows UN-style voice-over practice: the original is heard at full level for a moment (up to 0.8 s, at most a quarter of the sentence), then the Urdu starts and the original is ducked (15 LU below, 0.3 s fade). The lead-in is the first thing given up when a sentence needs room. Numbers are settings.

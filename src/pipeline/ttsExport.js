@@ -135,5 +135,5 @@ export function writeHelperScripts(ttsDir, { voice, rate, mms = "facebook/mms-tt
   ].join("\n");
   fs.writeFileSync(path.join(ttsDir, "make_audio.bat"), bat, "utf8");
   fs.writeFileSync(path.join(ttsDir, "make_audio.sh"), sh, { encoding: "utf8", mode: 0o755 });
-  if (mms) fs.writeFileSync(path.join(ttsDir, "make_audio_local.py"), py, "utf8"); // no local model known for some languages (e.g. Chinese)
+  if (mms) fs.writeFileSync(path.join(ttsDir, "make_audio_local.py"), py, "utf8"); // no local model known for some languages (none for some languages)
 }

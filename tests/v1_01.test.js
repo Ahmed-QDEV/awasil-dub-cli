@@ -69,23 +69,18 @@ await test("Urdu stays the default and its prompt is unchanged; each target has 
   for (const k of targetCodes()) { const t = TARGETS[k]; assert.ok(t.name && t.scriptLabel && t.terms && t.punct && t.numbers && t.spacing && t.edge.length, k); assert.match(t.edge[0], new RegExp(`^${k}-`)); }
   assert.equal(targetFor("xx").code, "ur"); assert.equal(targetFor("").code, "ur");
 });
-await test("the prompt follows the target: Persian, Russian, Chinese, English — and the source language is still replaced separately", () => {
+await test("the prompt follows the target: Persian, Russian, English — and the source language is still replaced separately", () => {
   setTarget("fa"); let p = instructionsFor(null);
   assert.match(p, /professional Persian translator/); assert.doesNotMatch(p, /Urdu/); assert.match(p, /پ چ ژ گ/);
   setTarget("ru"); p = instructionsFor({ dub: "en", dubName: "English", ignore: "ar", ignoreName: "Arabic", off: false });
   assert.match(p, /Cyrillic letters/); assert.match(p, /The lines marked .* are the English speech/s); assert.doesNotMatch(p, /Urdu/);
-  setTarget("zh"); p = instructionsFor({ dub: "de", dubName: "German", ignore: "ar", ignoreName: "Arabic", off: false });
-  assert.match(p, /German speech/); assert.match(p, /no spaces between Chinese characters/); assert.match(p, /Chinese punctuation \(。，？！\)/);
   setTarget("en"); p = instructionsFor({ dub: "es", dubName: "Spanish", ignore: "ar", ignoreName: "Arabic", off: true });
   assert.match(p, /professional English translator/); assert.match(p, /Spanish speech/); assert.doesNotMatch(p, /ARABIC RECITATION/);
   setTarget("ur");
 });
-await test("the reply is checked per target: Chinese has no spaces and is not blamed; Latin words only count when the target is not Latin", () => {
+await test("the reply is checked per target: Latin words only count when the target is not Latin", () => {
   const lines = [{ id: "L001" }];
-  setTarget("zh");
-  let r = parseTranslation("[L001] 这是一个很长的句子，没有空格但是完全正常，因为中文不用空格书写。", lines);
-  assert.deepEqual(r.errors, []);
-  r = parseTranslation("[L001] 你好 hello", lines); assert.match(r.warnings.join(), /Latin word/);
+  setTarget("fa"); let r = parseTranslation("[L001] سلام hello", lines); assert.match(r.warnings.join(), /Latin word/);
   setTarget("en"); r = parseTranslation("[L001] Peace be upon you all, and welcome back to the lesson.", lines);
   assert.deepEqual(r.warnings, []);
   setTarget("ur"); r = parseTranslation("[L001] " + "ابجدابجدابجدابجدابجدابجدابجدابجدابجد", lines); assert.match(r.errors.join(), /joined together/);
@@ -96,18 +91,18 @@ await test("the target can never also be the language to translate or ignore; Pe
 });
 await test("voices: the saved voice is kept only when it belongs to the target; otherwise the target's default", () => {
   assert.equal(voiceFor("fa", "ur-PK-AsadNeural"), "fa-IR-FaridNeural"); assert.equal(voiceFor("fa", "fa-IR-DilaraNeural"), "fa-IR-DilaraNeural");
-  assert.equal(voiceFor("ur", "ur-IN-GulNeural"), "ur-IN-GulNeural"); assert.equal(defaultVoice("zh"), "zh-CN-YunxiNeural"); assert.equal(voiceFor("ru", ""), "ru-RU-DmitryNeural");
+  assert.equal(voiceFor("ur", "ur-IN-GulNeural"), "ur-IN-GulNeural"); assert.equal(defaultVoice("fa"), "fa-IR-FaridNeural"); assert.equal(voiceFor("ru", ""), "ru-RU-DmitryNeural");
 });
 await test("file names carry the target code and read back as that language", () => {
   setTarget("fa"); const b = dubBaseName({ source: "api", style: "natgeo", slowed: true });
   assert.equal(b, "dub_fa_api_natgeo_slowed"); assert.match(describeDub(b), /^Persian dub · API voice · National Geographic/); assert.doesNotMatch(describeDub(b), /Urdu/);
   setTarget("ur"); assert.equal(dubBaseName({ source: "local" }), "dub_ur_local_std"); assert.match(describeDub("dub_ur_local_std"), /^Urdu dub/);
 });
-await test("helper scripts: voice and MMS model follow the target; Chinese gets no local script", () => {
+await test("helper scripts: voice and MMS model follow the target; a language without a known MMS model gets no local script", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "tts-")); const t = targetFor("fa");
   writeHelperScripts(d, { voice: t.edge[0], rate: "+0%", mms: t.mms, langName: t.name });
   assert.match(fs.readFileSync(path.join(d, "make_audio.sh"), "utf8"), /fa-IR-FaridNeural/); assert.match(fs.readFileSync(path.join(d, "make_audio_local.py"), "utf8"), /mms-tts-fas/);
-  const e = fs.mkdtempSync(path.join(os.tmpdir(), "tts-")); writeHelperScripts(e, { voice: "zh-CN-YunxiNeural", rate: "+0%", mms: null, langName: "Chinese" });
+  const e = fs.mkdtempSync(path.join(os.tmpdir(), "tts-")); writeHelperScripts(e, { voice: "fa-IR-FaridNeural", rate: "+0%", mms: null, langName: "Persian" });
   assert.ok(!fs.existsSync(path.join(e, "make_audio_local.py")) && fs.existsSync(path.join(e, "make_audio.bat")));
 });
 await test("Chinese captions: single characters, written without spaces, shorter cues", () => {

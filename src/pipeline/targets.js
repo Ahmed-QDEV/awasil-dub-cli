@@ -1,8 +1,8 @@
 // targets.js — v1.1.0: the language the speech is dubbed INTO (the TARGET). Urdu is the default and the only one tested end to end;
-// Persian, Russian, English and Chinese are added by design and NOT tested yet. Everything that differs per target language lives in this table:
+// Persian, Russian and English are added by design and NOT tested yet. Everything that differs per target language lives in this table:
 // the words of the translation prompt, the written form checks, and the default voices. Pure data + two tiny helpers.
 //
-// `spaced`    — words are separated by spaces (false for Chinese: the "no spaces" check and the word-by-word caption split need another rule)
+// `spaced`    — words are separated by spaces (all current targets are spaced; the field is kept so a no-space language can be added later)
 // `latinOk`   — Latin letters are normal in the written text (English only); otherwise Latin words left in a line are warned about
 // `script`    — the writing system (same names as languages.js); `edge` — free edge-tts voices (first = default); `mms` — Meta MMS-TTS model for the local offline helper (null = none known)
 // `asr`       — Whisper language code used to listen to the finished speech; `terms`/`punct`/`numbers`/`spacing` fill the translation prompt.
@@ -30,12 +30,6 @@ export const TARGETS = {
     scriptLabel: "the Latin alphabet", terms: "ikhfa, idgham, ghunnah, madd, qalqalah, noon sakinah …", punct: "(. , ? !)", numbers: "English words",
     spacing: "a normal space between EVERY pair of words. Never join words together and never remove spaces",
     edge: ["en-US-GuyNeural", "en-US-JennyNeural", "en-GB-RyanNeural", "en-GB-SoniaNeural"], mms: "facebook/mms-tts-eng",
-  },
-  zh: {
-    code: "zh", name: "Chinese", script: "han", spaced: false, latinOk: false, asr: "zh",
-    scriptLabel: "Simplified Chinese characters", terms: "its usual Chinese rendering (for example 伊赫法, 伊德嘎姆 …) — never Latin letters", punct: "(。，？！)", numbers: "Chinese characters",
-    spacing: "no spaces between Chinese characters (Chinese is written without spaces); use Chinese punctuation to separate phrases",
-    edge: ["zh-CN-YunxiNeural", "zh-CN-XiaoxiaoNeural", "zh-CN-YunjianNeural"], mms: null,
   },
 };
 export const DEFAULT_TARGET = "ur";

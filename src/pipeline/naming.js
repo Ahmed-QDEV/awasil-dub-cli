@@ -7,8 +7,8 @@
 // The same settings give the same name: a run again with the same choices replaces its own earlier file (that is the newest version of it); different choices make a new file.
 import { TARGET } from "./languages.js";
 export const SOURCE_TAGS = { local: "local", api: "api", blocks: "blocks", manual: "own" };
-const CODES = ["ur", "fa", "ru", "en", "zh"];
-const CODE_NAMES = { ur: "Urdu", fa: "Persian", ru: "Russian", en: "English", zh: "Chinese" };
+const CODES = ["ur", "fa", "ru", "en"];
+const CODE_NAMES = { ur: "Urdu", fa: "Persian", ru: "Russian", en: "English" };
 const COPY_TAGS = { seedvc: "seedvc", meanvc2: "meanvc2" };
 const STYLE_TAGS = { natgeo: "natgeo", standard: "std" };
 

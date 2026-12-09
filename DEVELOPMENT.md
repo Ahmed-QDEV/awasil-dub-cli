@@ -259,7 +259,7 @@ Order suggested: (3) first — it is only files; then (1) the platform switches;
 ## Target languages (v1.1.0)
 - `src/pipeline/targets.js` is the only table of per-target data (prompt words, voices, MMS model, ASR code, spacing rule). `languages.js` keeps a live `TARGET` object; `getSettings()` syncs it with `settings.targetLang`, so every reader sees the same target.
 - Internal names stay as they were: event type `"ur"`, ids `u0001`, `translation_ur.txt`. They mean "a dubbed sentence", not "Urdu".
-- Only Urdu is tested. Persian, Russian, English, Chinese need a real run each: translation quality, voices, captions fonts. Chinese also needs a font and has no known MMS model.
+- Only Urdu is tested. Persian, Russian, English need a real run each: translation quality, voices, caption fonts (Cyrillic). Chinese was removed as a target (no MMS model, needs a CJK font); `targets.js` can take it back as one more entry with `spaced: false`.
 - Shared across targets: Seed-VC (the voice copy is language-independent), fitting, mixing.
 
 ## Dubbing style, gaps, tone, Fish voices (v1.1.0)
