@@ -128,7 +128,7 @@ Source-available, **permission required**: use by you or by your own company/org
 `match` is a regular expression on the question text; each entry answers once unless `"repeat":true`.
 Unmatched questions take the keyboard default; the main menu quits (`q`); key questions stop with a clear message.
 
-**Kaggle:** `notebooks/kaggle.ipynb` runs the tool on a free GPU using this mode (not yet run end-to-end). **CI:** `.github/workflows/ci.yml` runs the tests on Linux (Node 18 and 20).
+**CI:** `.github/workflows/ci.yml` runs the tests on Linux (Node 18 and 20).
 
 ## Target language (v1.1.0)
 
@@ -142,7 +142,7 @@ Captions (separate tool, any language): Chinese/Japanese text is split into shor
 - **No silent mouth movement:** a sentence shorter than the English it replaces is slowed a little (to ×0.88 at most). Setting `fillShort: false` turns it off.
 - **Tone and room matching:** automatic for a local or own voice; asked for an API voice ("Match tone and room?"). (1) Tone: equalisation only, ±6 dB, loudness unchanged. (2) Room tone: a real quiet stretch of the original is looped under the muted English spans (standard style only), so the background does not drop to digital silence. (3) Reverb: the room's RT60 is estimated from how the original decays after speech stops (needs ≥ 3 pauses) and a matching synthetic reverb is added to the dub. All three are approximations, not a copy of the microphone or the room; noise inside the original speech is not reproduced. Settings `toneMatch`, `toneMatchApi`, `roomMatch`, `noiseMatch` (set to `false` to turn off).
 - **ElevenLabs:** the voice is chosen from your account's voices, cloned from a sample, typed as an id, or the stock one is kept (asked once). Not yet tried against the real service.
-- **Wav2Lip (free lip-sync):** in the lip-sync menu choose Wav2Lip; the tool writes `run_wav2lip.py` next to the clips, which runs your own copy of Wav2Lip over each clip (needs a GPU to be practical; Kaggle/Colab work) and saves the results in `done/`. Not tested against the real Wav2Lip; licence limits commercial use.
+- **Wav2Lip (free lip-sync):** in the lip-sync menu choose Wav2Lip; the tool writes `run_wav2lip.py` next to the clips, which runs your own copy of Wav2Lip over each clip (needs a GPU to be practical) and saves the results in `done/`. Not tested against the real Wav2Lip; licence limits commercial use.
 - **Fish Audio:** pick one of your voices, search the public library, clone a voice from a sample (private, on your Fish account), or type an id. Not yet tried against the real service.
 - **Fewer questions:** every question now starts with a short, self-explaining phrase (the first words say what is asked); 
    voice-copy checking (`voiceCheck`) and picture slow-down (`videoSlow`) are settings, saving a voice is offered at the end.

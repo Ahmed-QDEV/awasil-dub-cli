@@ -207,13 +207,13 @@ export const LIPSYNC_PROVIDERS = {
   },
 
   wav2lip: {
-    label: "Wav2Lip (free, open source — runs on your computer or Kaggle)",
+    label: "Wav2Lip (free, open source — runs on your computer)",
     keyName: "wav2lip",
     api: false,
     note: "no key and no server: a helper script (run_wav2lip.py, written next to the clips) runs Wav2Lip's inference.py over every clip",
     manual: [
       "Get Wav2Lip: git clone https://github.com/Rudrabha/Wav2Lip  and install its requirements (Python 3.6-era pins: on a new Python use a separate environment — see its README). Download its checkpoint wav2lip_gan.pth (link in its README) into Wav2Lip/checkpoints/.",
-      "Wav2Lip needs a graphics card (GPU) to be practical; on a computer without one it is very slow. Kaggle/Colab give a free GPU: upload the lipsync folder and Wav2Lip there.",
+      "Wav2Lip needs a graphics card (GPU) to be practical; on a computer without one it is very slow. Check that your computer has a graphics card (GPU) before trying it.",
       "In the lipsync folder run:  python run_wav2lip.py PATH_TO_Wav2Lip   (add  --resize 2  to go faster at lower quality). Try it on a few clips first: delete the rest or stop with Ctrl+C — finished clips are kept and skipped next time.",
       "Clips where no face is found are reported and keep their original picture. Then menu 4 → “Put the lip-synced clips back”.",
       "Known: Wav2Lip redraws a small mouth region at low resolution, so on HD video the mouth can look soft; its licence limits commercial use. Not tested by us on a real video.",

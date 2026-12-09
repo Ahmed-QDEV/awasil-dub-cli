@@ -1,5 +1,5 @@
 // scripted.js — v1.1.0 (in development): NON-INTERACTIVE runs. `awasil-dub --answers answers.json` answers every question from a file instead of the keyboard, so the tool can run
-// where nobody can type: a Kaggle / Colab notebook cell, a server, a scheduled job. Pure logic here; ui.js plugs it in front of inquirer.
+// where nobody can type: a server, a scheduled job. Pure logic here; ui.js plugs it in front of inquirer.
 //
 // answers.json:  { "answers": [ { "match": "What do you want to do", "value": "3" }, { "match": "PREVIEW", "value": "no" }, … ], "onMissing": "default" }
 //   • "match" is a regular expression (case-insensitive) tested against the question text; the FIRST unused entry that matches answers it. "repeat": true keeps an entry for every later match.

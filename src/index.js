@@ -373,7 +373,7 @@ function menuLangs() {
 
 /** `options.captions` (tests only) replaces parts of STEP 4 "Video editing": io / settingsStore / deps / hooks. */
 export async function main(options = {}) {
-  // v1.1.0: `--answers answers.json` = a run nobody has to type into (Kaggle / Colab / server); the tool says so at the start
+  // v1.1.0: `--answers answers.json` = a run nobody has to type into (server / scheduled job); the tool says so at the start
   const argv = options.argv ?? process.argv.slice(2);
   const ai = argv.indexOf("--answers");
   if (ai >= 0) {

@@ -85,7 +85,7 @@ export async function exportSegments({ segments, sourceVideo, dubWav, outDir, vi
     "   Missing ones are simply left as they are in the original video.",
     "3. In the tool: menu 4 → “Put the lip-synced clips back”.",
     "",
-    "Free option on your own computer / Kaggle: run_wav2lip.py (see menu 4 → Wav2Lip).",
+    "Free option on your own computer: run_wav2lip.py (see menu 4 → Wav2Lip).",
     "The sound of the final video is always the tool's own dubbed audio, not the service's.",
     "",
   ].join("\n"), "utf8");
@@ -93,7 +93,7 @@ export async function exportSegments({ segments, sourceVideo, dubWav, outDir, vi
 }
 
 /**
- * v1.1.0: the helper that runs Wav2Lip (github.com/Rudrabha/Wav2Lip — open source, runs on YOUR computer or on Kaggle/Colab) over every clip.
+ * v1.1.0: the helper that runs Wav2Lip (github.com/Rudrabha/Wav2Lip — open source, runs on YOUR computer) over every clip.
  * Written from Wav2Lip's documented command line (inference.py --checkpoint_path --face --audio --outfile) and NOT run against the real program.
  * Clips already in done/ are skipped, so a stopped run can simply be started again; a clip where it finds no face is reported and left out.
  */
@@ -102,7 +102,7 @@ export function wav2lipScript() {
     "# run_wav2lip.py — runs Wav2Lip over every clip in this folder and saves the results in done/.",
     "# Usage:  python run_wav2lip.py PATH_TO_Wav2Lip_FOLDER [--checkpoint PATH_TO_wav2lip_gan.pth] [--resize 1]",
     "#   The Wav2Lip folder is the one you cloned (it contains inference.py). The checkpoint defaults to <folder>/checkpoints/wav2lip_gan.pth.",
-    "#   Without a graphics card (GPU) this is very slow; Kaggle/Colab give a free one. Wav2Lip is for research/personal use — read its licence before commercial use.",
+    "#   Without a graphics card (GPU) this is very slow. Wav2Lip is for research/personal use — read its licence before commercial use.",
     "import sys, subprocess, glob, os, argparse",
     "ap = argparse.ArgumentParser()",
     "ap.add_argument('wav2lip')",
