@@ -260,3 +260,23 @@ await test("listing and cloning use the xi-api-key header; a reply without a voi
   await assert.rejects(cloneElevenVoice({ key: "k", name: "t", file: "/x", request: async () => ({ text: () => "{}" }), readFile: () => Buffer.from("a") }), /no voice id/);
   await assert.rejects(cloneElevenVoice({ key: "k", name: "t", file: "/x", request: req, readFile: () => Buffer.alloc(0) }), /empty/);
 });
+
+// ---- Wav2Lip (free, local) as a lip-sync route
+import { spawnSync as spawnSync2 } from "node:child_process";
+import { wav2lipScript } from "../src/pipeline/lipsync.js";
+import { LIPSYNC_PROVIDERS as LP } from "../src/api/lipsyncProviders.js";
+console.log("wav2lip");
+await test("Wav2Lip is a manual (no key, no API) route and its helper script is valid Python that skips finished clips", () => {
+  assert.equal(LP.wav2lip.api, false); assert.ok(LP.wav2lip.manual.length >= 4); assert.match(LP.wav2lip.manual.join(" "), /run_wav2lip\.py/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "w2l-")); const f = path.join(dir, "run_wav2lip.py"); fs.writeFileSync(f, wav2lipScript());
+  const r = spawnSync2("python3", ["-c", `import ast,sys; ast.parse(open(${JSON.stringify(f)}).read())`]); assert.equal(r.status, 0, String(r.stderr));
+  const s = wav2lipScript(); assert.match(s, /inference\.py/); assert.match(s, /already done/); assert.match(s, /--checkpoint_path/);
+  // run it against a fake Wav2Lip folder: it must call inference.py once per clip, and report a clip that produced nothing
+  const w = path.join(dir, "W2L"); fs.mkdirSync(path.join(w, "checkpoints"), { recursive: true }); fs.writeFileSync(path.join(w, "checkpoints", "wav2lip_gan.pth"), "x");
+  fs.writeFileSync(path.join(w, "inference.py"), "import sys,shutil\na=sys.argv\nout=a[a.index('--outfile')+1]; face=a[a.index('--face')+1]\nif 'seg_002' in face: sys.exit(1)\nshutil.copy(face,out)\n");
+  for (const n of ["seg_001", "seg_002"]) { fs.writeFileSync(path.join(dir, n + ".mp4"), "v"); fs.writeFileSync(path.join(dir, n + "_audio.mp3"), "a"); }
+  const run = spawnSync2("python3", [f, w], { encoding: "utf8" });
+  assert.ok(fs.existsSync(path.join(dir, "done", "seg_001.mp4")) && !fs.existsSync(path.join(dir, "done", "seg_002.mp4")));
+  assert.match(run.stdout, /1 of 2 clips\. Failed: seg_002/);
+  const again = spawnSync2("python3", [f, w], { encoding: "utf8" }); assert.match(again.stdout, /seg_001: already done/);
+});

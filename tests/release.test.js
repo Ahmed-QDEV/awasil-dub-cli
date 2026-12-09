@@ -11,7 +11,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ $
 
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 await test("package.json is the version of THIS release", () => {
-  assert.equal(pkg.version, "1.1.0"); // bump together with README title and the top CHANGELOG heading
+  assert.equal(pkg.version, "1.1.1"); // bump together with README title and the top CHANGELOG heading
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
 });
 await test("the release guard passes (README title = package.json = newest CHANGELOG heading, docs exist, every logic module has a test)", () => {

@@ -1005,7 +1005,7 @@ const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 async function lipsyncApiFlow(ctx) {
   const { job, vid, dir } = ctx;
   let s = ctx.s;
-  const ORDER = ["heygen", "syncso", "elevenlabs"];
+  const ORDER = ["heygen", "syncso", "wav2lip", "elevenlabs"];
   const pid = await askMenu("Which lip-sync service?", [
     ...Object.entries(LIPSYNC_PROVIDERS).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([k, p]) => ({ name: `${p.label}${p.api && !hasKey(p.keyName) ? "   (no key saved yet)" : ""} — ${p.note}`, value: k })),
     { name: "← Back", value: null },
