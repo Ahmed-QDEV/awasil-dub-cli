@@ -60,7 +60,7 @@ function makeBlockAudio() {
 
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
-  { match: /Path to the video/, value: source },
+  { match: /Video or audio path/, value: source },
   { match: /Clean the recording/, value: "off" },
   { match: /Dubbing style/, value: "standard" },
   { match: /Preview first/, value: "no" },

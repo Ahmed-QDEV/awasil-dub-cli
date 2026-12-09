@@ -13,16 +13,17 @@ const COPY_TAGS = { seedvc: "seedvc", meanvc2: "meanvc2" };
 const STYLE_TAGS = { natgeo: "natgeo", standard: "std" };
 
 /** @param {{source?:string, copy?:{converted?:number, engine?:string}|null, style?:string, slowed?:boolean}} o  @returns {string} the name without extension */
-export function dubBaseName({ source, copy, style, slowed, tone } = {}) {
+export function dubBaseName({ source, copy, style, slowed, tone, room } = {}) {
   const parts = ["dub", TARGET.code, SOURCE_TAGS[source] || "tts"];
   if (copy?.converted > 0) parts.push(COPY_TAGS[copy.engine] || "seedvc");
-  if (tone) parts.push("eq"); // v1.1.0: the tone (equalisation) was matched to the original
+  if (tone) parts.push("eq");
+  if (room) parts.push("room"); // v1.1.0: reverb and/or room tone matched // v1.1.0: the tone (equalisation) was matched to the original
   parts.push(STYLE_TAGS[style] || "std");
   if (slowed) parts.push("slowed");
   return parts.join("_");
 }
 
-const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice blocks", own: "your own audio", tts: "Urdu voice", eq: "tone matched", seedvc: "voice copied with Seed-VC", meanvc2: "voice copied with MeanVC2", natgeo: "National Geographic style", std: "standard style", slowed: "picture slowed", lipsync: "lip-sync", fit: "" };
+const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice blocks", own: "your own audio", tts: "Urdu voice", eq: "tone matched", room: "room matched", seedvc: "voice copied with Seed-VC", meanvc2: "voice copied with MeanVC2", natgeo: "National Geographic style", std: "standard style", slowed: "picture slowed", lipsync: "lip-sync", fit: "" };
 
 /** "dub_ur_local_seedvc_natgeo_slowed_lipsync" → "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync". */
 export function describeDub(stem) {

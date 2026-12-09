@@ -41,10 +41,10 @@ globalThis.__ANSWERS = [
   { match: /^Settings$/, value: "voices" },
   { match: /Saved voices: 0/, value: "default" },     // nothing saved yet → told so, menu again
   { match: /Saved voices: 0/, value: "add" },
-  { match: /Path to the recording/, value: rec },
+  { match: /Recording path/, value: rec },
   { match: /Do you have the right/, value: false },    // refuses → nothing saved
   { match: /Saved voices: 0/, value: "add" },
-  { match: /Path to the recording/, value: rec },
+  { match: /Recording path/, value: rec },
   { match: /Do you have the right/, value: true },
   { match: /A name for this voice/, value: "Ahmad / Lesson 1" },
   { match: /Saved voices: 1/, value: "default" },
@@ -59,7 +59,7 @@ globalThis.__ANSWERS = [
   { match: /Final loudness of the whole mix/, value: -23 },
   { match: /True-peak ceiling/, value: -1.5 },
   { match: /Dubbing style and fitting/, value: "slow" },
-  { match: /May the picture be slowed/, value: true },
+  { match: /Slow the picture where needed/, value: true },
   { match: /Slowest speed of the picture/, value: 0.8 },
   { match: /Dubbing style and fitting/, value: "borrow" },
   { match: /Borrow silence as the last resort\?/, value: false },

@@ -44,7 +44,7 @@ const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are
 globalThis.__ANSWERS = [
   // ---- step 1
   { match: /What do you want to do/, value: "1" },
-  { match: /Path to the video/, value: source },
+  { match: /Video or audio path/, value: source },
   { match: /Clean the recording/, value: "wind" },
   { match: /Result: video or audio/, value: "video" },
   { match: /Dubbing style/, value: "natgeo" },

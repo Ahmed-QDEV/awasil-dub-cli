@@ -264,6 +264,8 @@ Order suggested: (3) first — it is only files; then (1) the platform switches;
 
 ## Dubbing style, gaps, tone, Fish voices (v1.1.0)
 - `schedule.js`: `fillMin` (slow a short clip to fill its English, floor ×0.88), `startDelay`/`startDelays` (lead-in; `fitting.js` reduces it with effort and drops it at effort ≥ 0.5, `LEAD_IN_GONE_AT`). `natgeo.js` ducks from the clip's real start.
-- `toneMatch.js`: 7 octave bands, gains from the average difference, clamped ±6 dB, re-centred; applied in `renderDub` through `toneEq`. Room and noise are NOT matched.
+- `toneMatch.js`: 7 octave bands, gains from the average difference, clamped ±6 dB, re-centred; applied in `renderDub` through `toneEq`. The room is handled by `roomMatch.js`.
+- `roomMatch.js`: `matchRoom` finds the quietest real gap (`findGaps`/`pickQuietest`) → looped room tone laid under muted English spans (`makeToneFill`, standard style only); RT60 from the median decay slope after speech stops in ≥ 3 pauses (`rt60From`) → synthetic IR (`anoisesrc` × `exp(-6.9078·t/RT60)`) convolved with `afir` (`wet = 0.08 + 0.22·RT60`, max 0.35). Computed once before timing analysis (stages.js), applied in `renderDub` (`room`) and in the preview. Settings `roomMatch` (reverb) / `noiseMatch` (room tone). Approximations; never judged by ear.
+- `api/elevenVoices.js`: `GET /v1/voices` and `POST /v1/voices/add` (multipart, header `xi-api-key`); picker `pickElevenVoice` in stages.js; setting `elevenlabsVoiceChosen`. Written from the API description; never run against the service.
 - `api/fishVoices.js`: `GET /model` (self, title, language, page_size, page_number) and `POST /model` (multipart, private, train_mode fast). Written from the docs; never run against the service.
 - Sources for the style: UN-style voice-over practice (original at full level 1–2 s, then ducked), AES papers on ducking (≥ 7 LU for voice over voice; about 15 LU over ambience).

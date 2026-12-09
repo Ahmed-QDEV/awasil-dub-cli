@@ -37,7 +37,7 @@ let callsBeforeStep2 = 0;
 
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
-  { match: /Path to the video/, value: source },
+  { match: /Video or audio path/, value: source },
   { match: /Clean the recording/, value: "off" },
   { match: /What do you want to do/, value: () => {
       // step 1 now splits the mixed line itself; to test the step-2 offer we restore the file as an OLDER version would have written it

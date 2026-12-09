@@ -136,7 +136,7 @@ async function voicesMenu() {
 }
 
 async function addVoiceFromFile() {
-  const raw = cleanPath(await askText("Path to the recording (drag the file here, empty = cancel):", ""));
+  const raw = cleanPath(await askText("Recording path? (drag the file here, empty = cancel):", ""));
   if (!raw) return;
   if (!fs.existsSync(raw)) return say.err("That file was not found.");
   let sec = 0;
@@ -216,8 +216,8 @@ async function engineMenu() {
         if (b !== "cpu") say.info(`The tool downloads only audio.cpp's CPU package. For "${b}" install the matching package yourself and set its program path here.`);
       }
     }
-    if (c === "exe") saveSettings({ meanvcExe: String(await askText("Full path of audiocpp_cli(.exe) (empty = the one the tool downloads into models/meanvc2):", s.meanvcExe) || "").replace(/^"(.*)"$/, "$1") });
-    if (c === "model") saveSettings({ meanvcModel: String(await askText("Full path of the MeanVC2 .gguf model (empty = the default one the tool downloads):", s.meanvcModel) || "").replace(/^"(.*)"$/, "$1") });
+    if (c === "exe") saveSettings({ meanvcExe: String(await askText("audiocpp_cli path? (empty = the one the tool downloads into models/meanvc2):", s.meanvcExe) || "").replace(/^"(.*)"$/, "$1") });
+    if (c === "model") saveSettings({ meanvcModel: String(await askText("MeanVC2 .gguf model path? (empty = the default one the tool downloads):", s.meanvcModel) || "").replace(/^"(.*)"$/, "$1") });
   }
 }
 
@@ -276,7 +276,7 @@ async function fittingMenu() {
       });
     }
     if (c === "slow") {
-      const on = await askMenu("May the picture be slowed down where a sentence still does not fit?", [{ name: "Yes — only where needed (only for a video result)", value: true }, { name: "No", value: false }], s.videoSlow !== false);
+      const on = await askMenu("Slow the picture where needed? (when a sentence still does not fit)", [{ name: "Yes — only where needed (only for a video result)", value: true }, { name: "No", value: false }], s.videoSlow !== false);
       saveSettings({ videoSlow: on, ...(on ? { videoSlowMin: await askNumber("Slowest speed of the picture (0.85 = 15% slower)", s.videoSlowMin, { min: 0.5, max: 0.99 }) } : {}) });
     }
     if (c === "borrow") saveSettings({ silenceBorrow: await askMenu("Borrow silence as the last resort?", [{ name: "Yes", value: true }, { name: "No", value: false }], s.silenceBorrow !== false) });
@@ -349,12 +349,12 @@ async function settingsMenu() {
     }
     if (c === "api") await apiMenu();
     if (c === "vc") {
-      saveSettings({ voiceConvert: await askMenu("Make the Urdu sound like the speaker (runs on your computer)?", [
+      saveSettings({ voiceConvert: await askMenu("Copy the speaker's voice? (runs on your computer)", [
         { name: "Ask me once each time (default)", value: "ask" },
         { name: "Always (how it is checked is chosen at the start of step 3)", value: "on" },
         { name: "Never", value: "off" },
       ]) });
-      const own = await askText("Your own reference recording of the speaker (15–25 s, one clean voice). Empty = the tool cuts one from the video:", s.voiceRefFile);
+      const own = await askText("Speaker reference recording? (15–25 s, one clean voice; empty = the tool cuts one from the video):", s.voiceRefFile);
       saveSettings({ voiceRefFile: String(own || "").trim().replace(/^"(.*)"$/, "$1") });
     }
     if (c === "voice") saveSettings({ ttsVoice: await askMenu("Voice", targetFor(s.targetLang).edge) });

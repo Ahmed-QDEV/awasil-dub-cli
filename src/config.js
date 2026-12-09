@@ -104,6 +104,7 @@ const config = {
     ollamaUrl: "http://localhost:11434",
     ttsProvider: null, // "elevenlabs" | "fishaudio" | "azure"
     elevenlabsVoiceId: "JBFqnCBsd6RMkjVDRZzb", // any voice id from your ElevenLabs library
+    elevenlabsVoiceChosen: false, // true once a voice was chosen/cloned in the picker (the stock id above is only a placeholder)
     elevenlabsModel: "eleven_v3", // v3 is the ElevenLabs model that supports Urdu
     fishModel: "s2.1-pro-free", // Batch v0.8.0: the free developer model (from the maintainer's own curl). A wrong/missing value makes the server use the PAID s2.1-pro — see FISH_MODELS
     fishBaseUrl: "https://api.fish.audio", // a self-hosted local server (e.g. http://127.0.0.1:8080) can be used instead; it needs no key

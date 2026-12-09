@@ -112,9 +112,9 @@ const leaveCaptions = (check) => [
 ];
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },
-  { match: /Path to the video/, value: source },
+  { match: /Video or audio path/, value: source },
   { match: /Clean the recording/, value: "off" },
-  { match: /Match the original.s tone/, value: "yes" },
+  { match: /Match tone and room/, value: "yes" },
   { match: /Dubbing style/, value: "standard" },
   { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
@@ -126,6 +126,7 @@ globalThis.__ANSWERS = [
   { match: /audio come from/, value: "api" },
   { match: /Copy the speaker/, value: "no" },
   { match: /Voice provider/, value: "elevenlabs" },
+  { match: /ElevenLabs voice: how to choose/, value: "keep" },
   { match: /Try only the FIRST piece first/, value: false },
   { match: /^Go\?/, value: true },
   { match: /Result: video or audio/, value: "video" },

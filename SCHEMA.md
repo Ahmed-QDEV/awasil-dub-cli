@@ -127,7 +127,14 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `lastResult` | string | `"video"` |
 | `voiceCheck` | string | `"auto"` |
 | `mixStyle` | string | `"standard"` |
-| `natgeoBackgroundLu` | number | `12` |
+| `natgeoBackgroundLu` | number | `15` |
+| `targetLang` | string | `"ur"` (also `fa`, `ru`, `en`, `zh`; only Urdu/English tested) |
+| `fillShort` | boolean | `true` (set `false`: do not slow short clips) |
+| `toneMatch` | boolean | `true` (set `false`: no EQ for local/own voices) |
+| `toneMatchApi` | boolean | `false` (the last answer for API voices) |
+| `roomMatch` | boolean | `true` (set `false`: no reverb) |
+| `noiseMatch` | boolean | `true` (set `false`: no room tone under muted spans) |
+| `elevenlabsVoiceChosen` | boolean | `false` (true once a voice was chosen/cloned) |
 | `natgeoTargetLufs` | number | `-24` |
 | `natgeoTruePeakDb` | number | `-2` |
 | `pauseBetweenSec` | number | `0.3` |

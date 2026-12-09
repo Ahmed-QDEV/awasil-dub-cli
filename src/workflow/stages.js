@@ -39,6 +39,7 @@ import { fmtSize, sizeText, listComponents } from "../pipeline/downloads.js";
 import { formatEta } from "../pipeline/eta.js";
 import { ffmpeg } from "../utils/ffmpeg.js";
 import { matchTone, toneSummary } from "../pipeline/toneMatch.js";
+import { matchRoom, roomSummary } from "../pipeline/roomMatch.js";
 import { listVoices, saveVoice } from "../pipeline/voiceLibrary.js";
 import { probeVideo, muxDub } from "../pipeline/video.js";
 import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
@@ -47,6 +48,7 @@ import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api
 import { planSchedule } from "../pipeline/schedule.js";
 import { analyzeTiming, formatReport } from "../pipeline/report.js";
 import { hasKey, setKey, getKey } from "../api/keys.js";
+import { listVoices as listElevenVoices, cloneVoice, describeVoice } from "../api/elevenVoices.js";
 import { listFishVoices, cloneFishVoice, describeFishVoice } from "../api/fishVoices.js";
 import { TRANSLATE_PROVIDERS } from "../api/aiProviders.js";
 import { translateWithApi } from "../api/translateRun.js";
@@ -94,7 +96,7 @@ export async function step1() {
   if (spawnSync(config.audio.ffmpegBin, ["-version"]).error) return say.err("FFmpeg is not installed / not on PATH.");
   if (!resolveWhisperInvocation().found) { say.err("Transcription engine missing. Install it with:"); return say.cmd("pip install -U whisper-ctranslate2"); }
 
-  const file = await askFile("Path to the video or audio file (drag the file here, empty = back):", { extensions: config.audio.extensions });
+  const file = await askFile("Video or audio path? (drag the file here, empty = back):", { extensions: config.audio.extensions });
   if (!file) return;
   const s = getSettings();
   // v1.0.0: wind and rumble are mistaken for speech by the silence detector and by Whisper. Only the copy used for FINDING the words is cleaned; the original sound is never changed.
@@ -335,7 +337,7 @@ export async function step3(preset) {
   let file = def;
   if (!fs.existsSync(def)) {
     say.warn(`Expected the AI's reply in:\n  ${def}`);
-    file = await askFile("…or give the path to the translated file (empty = back):");
+    file = await askFile("Translated file path? (empty = back):");
     if (!file) return;
   }
   const reply = fs.readFileSync(file, "utf8");
@@ -461,6 +463,15 @@ export async function step3(preset) {
       say.info(toneNote[0]);
     } catch (e) { say.warn(`Tone matching was skipped: ${e.message}`); }
   }
+  // v1.1.0: the room (reverb + room tone) is measured once on the original recording
+  let room = null;
+  if (plan.tone && (s.roomMatch !== false || s.noiseMatch !== false)) {
+    try {
+      room = await T("Matching the room", () => matchRoom({ originalAudio, events, duration: job.duration, workDir: jobPath(job, "work", "room"), wantReverb: s.roomMatch !== false, wantTone: s.noiseMatch !== false }));
+      for (const n of roomSummary(room)) { toneNote.push(n); say.info(n); }
+      if (!room.tone && !room.reverb) room = null;
+    } catch (e) { say.warn(`Room matching was skipped: ${e.message}`); }
+  }
   const analysis = analyzeTiming({ events, urDur, ...sched });
   const reportText = formatReport(analysis);
   const out = jobPath(job, "output");
@@ -472,7 +483,7 @@ export async function step3(preset) {
     status(`Building ${name} …`);
     const sp = givenPlan || planSchedule(ev, urDur, { ...sched, mode, audioDuration: dur });
     const r = await T(`Building ${name}`, () => renderDub({
-      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix, toneEq,
+      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix, toneEq, room,
       onProgress: (d, t) => status(`Building ${name} ${d}/${t}`),
     }));
     status(null);
@@ -514,7 +525,7 @@ export async function step3(preset) {
   job.slowed = slowed ? { windows: slowed.windows.length, minFactor: slowed.minFactorUsed, addedSec: slowed.addedSec } : null;
   job.mixStyle = plan.mixStyle;
   // v1.0.0 (update): the file names say what was done (voice source · voice copy · style · slowed picture), so different choices never overwrite each other
-  const base = dubBaseName({ source: job.ttsSource, copy: job.voiceCopy, style: plan.mixStyle, slowed: !!slowed, tone: !!toneEq });
+  const base = dubBaseName({ source: job.ttsSource, copy: job.voiceCopy, style: plan.mixStyle, slowed: !!slowed, tone: !!toneEq, room: !!room });
   const mp3 = `${base}.mp3`;
   const mp4 = `${base}.mp4`;
   job.dubBase = base;
@@ -618,8 +629,8 @@ async function askBeforeWork({ s, vid, how = "local" }) {
     slow = want === "video" && s.videoSlow !== false; // v1.1.0: a setting (Settings → picture slow-down), no question
   } else say.info("The source has no picture (or it was moved), so the result is audio only.");
   // v1.1.0: match the tone (equalisation) of the original — automatic for a local/own voice, asked for an API voice
-  const tone = how === "api" ? (await askMenu("Match the original's tone? (EQ only)", [
-    { name: "Yes, match the tone", value: "yes" },
+  const tone = how === "api" ? (await askMenu("Match tone and room? (EQ, reverb, room tone)", [
+    { name: "Yes, match tone and room", value: "yes" },
     { name: "No, leave the API voice as it is", value: "no" },
   ], s.toneMatchApi === false ? "no" : "yes")) === "yes" : true;
   const mixStyle = await askMenu("Dubbing style?", Object.entries(MIX_STYLES).map(([value, name]) => ({ name, value })), normaliseMixStyle(s.mixStyle));
@@ -893,7 +904,7 @@ async function voiceConvertStep({ job, items, ttsDir, found, pre }) {
     say.ok(`Converted in ${formatEta(sec)}:  ${say.path(out)}`);
     say.plain(`  Original for comparison:  ${say.path(found.get(first))}`);
     if (ids.length > 1) say.info(`All ${ids.length} sentences would take at most about ${formatEta(sec * ids.length)} (the first run is slower: it loads the model).`);
-    const go = await askMenu("Listen to the converted sentence. Convert all the others like this?", [
+    const go = await askMenu("Convert the rest like this? (listen to the converted sentence first)", [
       { name: "Yes — convert all", value: "all" },
       { name: "No — keep the original Urdu voice (this time)", value: "no" },
     ]);
@@ -941,7 +952,7 @@ export async function lipSync({ jobId } = {}) {
     if (c === "export") {
       // Batch v0.11.0: cutting again wipes lipsync/ (returned clips and the job list too) — never without asking
       const hasResults = fs.existsSync(path.join(dir, "done")) && fs.readdirSync(path.join(dir, "done")).length > 0;
-      if ((hasResults || fs.existsSync(jobsPath(dir))) && !(await askConfirm("Cutting the clips again DELETES the lip-synced clips already returned and the list of jobs sent to a service. Continue?", false))) return;
+      if ((hasResults || fs.existsSync(jobsPath(dir))) && !(await askConfirm("Cut again and delete returned clips? (it DELETES the lip-synced clips already returned and the list of jobs sent to a service)", false))) return;
       await cutClips(ctx, { confirm: true });
     } else if (c === "api") {
       await lipsyncApiFlow(ctx);
@@ -1131,6 +1142,52 @@ async function runLocalScript(script) {
 }
 
 /**
+ * v1.1.0: which ElevenLabs voice? — one of the account's voices, a NEW clone from a sample, a typed id, or the stock one. Returns the id, "" (keep the current one) or undefined (back out).
+ */
+async function pickElevenVoice(s, sample = "") {
+  const key = getKey("elevenlabs");
+  for (;;) {
+    const how = await askMenu("ElevenLabs voice: how to choose?", [
+      { name: "One of my voices (list)", value: "mine" },
+      { name: "Clone a voice from an audio sample", value: "clone" },
+      { name: "I have the voice id (type it)", value: "id" },
+      { name: "Keep the stock voice", value: "keep" },
+      { name: "← Back", value: "back" },
+    ]);
+    if (how === "back") return undefined;
+    if (how === "keep") return "";
+    try {
+      if (how === "id") { const v = (await askText("ElevenLabs voice id:", "")).trim(); if (v) return v; continue; }
+      if (how === "mine") {
+        status("Asking ElevenLabs for the voices …");
+        const list = await listElevenVoices({ key, baseUrl: s.elevenlabsBaseUrl });
+        status(null);
+        if (!list.length) { say.warn("No voices found in the account."); continue; }
+        const v = await askMenu("Which voice?", [...list.map((m) => ({ name: describeVoice(m), value: m.id })), { name: "← Back", value: "" }]);
+        if (v) return v;
+        continue;
+      }
+      if (how === "clone") {
+        say.warn("Use only voices you have the right to use. The sample is uploaded to ElevenLabs and kept as a voice of your account (instant cloning may need a paid plan).");
+        let file = sample && fs.existsSync(sample) && (await askConfirm("Use the speaker sample already cut from this video?", true)) ? sample : "";
+        if (!file) file = await askFile("Sample file path? (audio/video with ONE clean voice, 10–30 s is best; empty = back):");
+        if (!file) continue;
+        const clip = path.join(path.dirname(file), `.eleven_sample_${Date.now()}.mp3`);
+        await ffmpeg(["-i", file, "-t", "60", "-vn", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", clip]);
+        const name = await askText("A name for this voice:", "My voice");
+        status("Sending the sample to ElevenLabs …");
+        try {
+          const r = await cloneVoice({ key, baseUrl: s.elevenlabsBaseUrl, name, file: clip });
+          status(null);
+          say.ok(`Voice created: ${name}  (id ${r.id}). It is saved in Settings.`);
+          return r.id;
+        } finally { status(null); fs.rmSync(clip, { force: true }); }
+      }
+    } catch (e) { status(null); say.err(e.message); }
+  }
+}
+
+/**
  * v1.1.0: which Fish Audio voice? — no need to know an id: the user's own voices, the public library, a NEW clone from a sample, or a typed id.
  * One voice is used for every sentence (else the dub would sound like several people). Returns the id, or null.
  */
@@ -1155,7 +1212,7 @@ async function pickFishVoice(s, sample = "") {
         return v.trim();
       }
       if (how === "mine" || how === "public") {
-        const title = how === "public" ? await askText("A word to search for in voice names (empty = all):", "") : "";
+        const title = how === "public" ? await askText("Search word? (a word in voice names; empty = all):", "") : "";
         status("Asking Fish Audio for the voices …");
         let page = await listFishVoices({ key, baseUrl: s.fishBaseUrl, self: how === "mine", title, language: how === "public" ? target.code : "" });
         if (how === "public" && !page.items.length) page = await listFishVoices({ key, baseUrl: s.fishBaseUrl, self: false, title });
@@ -1169,7 +1226,7 @@ async function pickFishVoice(s, sample = "") {
       if (how === "clone") {
         say.warn("Use only voices you have the right to use. The sample is uploaded to Fish Audio and kept there as a PRIVATE voice of yours.");
         let file = sample && fs.existsSync(sample) && (await askConfirm("Use the speaker sample already cut from this video?", true)) ? sample : "";
-        if (!file) file = await askFile("Path to an audio/video file with ONE clean voice (10–30 seconds is best; empty = back):");
+        if (!file) file = await askFile("Sample file path? (audio/video with ONE clean voice, 10–30 s is best; empty = back):");
         if (!file) continue;
         const clip = path.join(path.dirname(file), `.fish_sample_${Date.now()}.mp3`);
         await ffmpeg(["-i", file, "-t", "60", "-vn", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", clip]);
@@ -1210,7 +1267,11 @@ export async function apiPreflight(pieces, ttsDir, { sample = "" } = {}) {
     }
   }
   if (id === "azure" && !s.azureRegion) s = saveSettings({ azureRegion: await askText("Azure Speech region (e.g. westeurope, uaenorth):") });
-  if (id === "elevenlabs" && !s.elevenlabsVoiceId) s = saveSettings({ elevenlabsVoiceId: await askText("ElevenLabs voice id:") });
+  if (id === "elevenlabs" && (!s.elevenlabsVoiceId || !s.elevenlabsVoiceChosen)) { // v1.1.0: the stock voice id is only a placeholder — choose or clone one once
+    const picked = await pickElevenVoice(s, sample);
+    if (picked === undefined) return null;
+    s = saveSettings({ elevenlabsVoiceId: picked || s.elevenlabsVoiceId, elevenlabsVoiceChosen: true });
+  }
   // Batch v0.9.0: the Fish Audio cloud needs the id of the cloned voice — the SAME one for every sentence (else the server may pick another voice each time)
   if (id === "fishaudio" && isFishCloud(s.fishBaseUrl) && !String(s.fishReferenceId || "").trim()) {
     const picked = await pickFishVoice(s, sample);

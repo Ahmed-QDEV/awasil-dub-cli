@@ -48,7 +48,7 @@ const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are
 globalThis.__ANSWERS = [
   // ---- step 1
   { match: /What do you want to do/, value: "1" },
-  { match: /Path to the video/, value: source },
+  { match: /Video or audio path/, value: source },
   { match: /Clean the recording/, value: "off" },
   { match: /Dubbing style/, value: "standard" },
   { match: /Preview first/, value: "no" },
@@ -91,7 +91,7 @@ globalThis.__ANSWERS = [
   } },
   // ---- the optional Seed-VC step: the question (once), the ONE-sentence trial, then the rest
   { match: /Copy the speaker/, value: "yes" },
-  { match: /Convert all the others like this/, value: () => {
+  { match: /Convert the rest like this/, value: () => {
       assert.ok(fs.existsSync(J("operations", "work", "voice_ref.wav")), "the reference sample was cut from the video before the trial");
       assert.ok(fs.existsSync(J("tts", "_vc", "u0001.wav")), "ONE converted sentence exists before the maintainer is asked");
       assert.ok(!fs.existsSync(J("tts", "_vc", "u0002.wav")), "…and only that one");

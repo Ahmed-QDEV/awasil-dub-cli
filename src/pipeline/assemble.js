@@ -1,6 +1,7 @@
 // assemble.js — Step 3b (menu 3 since v0.9.0; it was step 4): Urdu audio + the ORIGINAL audio → the dubbed audio, on the original timeline.
 //   Urdu: edge silence trimmed → speed-up if the schedule says so (pitch kept) → loudness matched (LUFS) to the Arabic that is kept.
 //   Original: copied untouched everywhere except the English spans (see mixer.js).
+import { reverbGraph, makeToneFill } from "./roomMatch.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ffmpeg, probeDuration, measureLufs, mapLimit } from "../utils/ffmpeg.js";
@@ -66,15 +67,19 @@ const atempo = (t) => (Math.abs(t - 1) < 0.005 ? null : `atempo=${t.toFixed(4)}`
  * @param mix      v1.0.0: null = the standard mix (the English is muted). {style:"natgeo", opts, audioDuration} = the National Geographic style (see natgeo.js):
  *                 the original stays under the Urdu, ducked; the whole mix is then set to broadcast loudness. Only the "fit" render should use it.
  */
-export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, toneEq = "", onProgress = () => {} }) {
+export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, toneEq = "", room = null, onProgress = () => {} }) {
   await fs.rm(workDir, { recursive: true, force: true });
   await fs.mkdir(workDir, { recursive: true });
   let done = 0;
   await mapLimit(plan, 4, async (c) => {
     const info = prepared.get(c.ttsId);
     const gain = info.lufs === null ? 0 : Math.max(-15, Math.min(15, target - info.lufs)); // same loudness as the kept speech
-    const chain = [atempo(c.tempo), toneEq || null, `volume=${gain.toFixed(2)}dB`, "alimiter=limit=0.97", FMT].filter(Boolean).join(",");
-    await ffmpeg(["-i", info.rawPath, "-af", chain, "-c:a", "pcm_s16le", path.join(workDir, `${c.ttsId}.wav`)]);
+    const pre = [atempo(c.tempo), toneEq || null].filter(Boolean);
+    const post = [`volume=${gain.toFixed(2)}dB`, "alimiter=limit=0.97", FMT];
+    const dest = path.join(workDir, `${c.ttsId}.wav`);
+    if (room?.reverb) { // v1.1.0: the room's reverb on the dubbed voice (afir with a synthetic impulse response)
+      await ffmpeg(["-i", info.rawPath, "-i", room.reverb.irFile, "-filter_complex", reverbGraph({ pre, post, rt60: room.reverb.rt60, wet: room.reverb.wet }), "-c:a", "pcm_s16le", dest]);
+    } else await ffmpeg(["-i", info.rawPath, "-af", [...pre, ...post].join(","), "-c:a", "pcm_s16le", dest]);
     onProgress(++done, plan.length);
   });
   let mixed = path.join(workDir, "mix.wav");
@@ -87,10 +92,19 @@ export async function renderDub({ plan, events, prepared, originalAudio, workDir
     ducks = await buildDucks({ spans, originalAudio, probeDir: path.join(workDir, "duck_probe"), urduLufs: target, opts });
     mutes = ducks.map((d) => ({ start: d.start, end: d.end, gain: d.gain, fade: d.fade }));
   }
+  const fillClips = [];
+  if (room?.tone && !natgeo) { // v1.1.0: room tone under every muted stretch, so the dub does not sit in a silent hole
+    let k = 0;
+    for (const m of mutes) {
+      if (m.end - m.start < 0.2) continue;
+      const f = await makeToneFill(room.tone, m.end - m.start, path.join(workDir, `tone_fill_${k++}.wav`));
+      fillClips.push({ file: f, start: m.start, maxEnd: m.end });
+    }
+  }
   mixTimeline({
     originalWav: originalAudio,
     outWav: mixed,
-    clips: plan.map((c) => ({ file: path.join(workDir, `${c.ttsId}.wav`), start: c.start, maxEnd: c.maxEnd })),
+    clips: [...fillClips, ...plan.map((c) => ({ file: path.join(workDir, `${c.ttsId}.wav`), start: c.start, maxEnd: c.maxEnd }))],
     mutes,
     limitToOriginal: true, // v1.0.0: never longer than the original (an audio-only result must not outlast the video either)
   });

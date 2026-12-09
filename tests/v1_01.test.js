@@ -200,3 +200,68 @@ await test("matchTone measures original speech vs the dubbed clips through the i
   const e = await matchTone({ originalAudio: "o.wav", spans: [{ start: 1, end: 1.2 }], clips: ["a.wav"], workDir: dir, ffmpeg: ff }); assert.equal(e.filter, ""); assert.match(e.reason, /too little/);
   setTarget("ur"); assert.equal(dubBaseName({ source: "local", tone: true }), "dub_ur_local_eq_std"); assert.match(describeDub("dub_ur_local_eq_std"), /tone matched/);
 });
+
+// ---- room matching (roomMatch.js)
+import { findGaps, pickQuietest, decayRate, median, rt60From, wetFor, irArgs, reverbGraph, matchRoom, roomSummary } from "../src/pipeline/roomMatch.js";
+console.log("roomMatch.js");
+await test("gaps between events, the quietest pause, decay → RT60 → a light wet gain", () => {
+  const g = findGaps([{ start: 2, end: 4 }, { start: 4.2, end: 6 }, { start: 8, end: 9 }], 12);
+  assert.deepEqual(g.map((x) => [x.start, x.end]), [[0, 2], [6, 8], [9, 12]]); assert.equal(g[0].after, null); assert.equal(g[1].after, 6);
+  assert.deepEqual(pickQuietest([{ start: 0, end: 2, level: -50 }, { start: 3, end: 5, level: -62 }, { start: 6, end: 6.2, level: -90 }, { start: 7, end: 9, level: null }]), { start: 3, end: 5, level: -62 });
+  assert.equal(pickQuietest([]), null);
+  assert.equal(decayRate(-30, -48, 0.35), (18 / 0.35)); assert.equal(decayRate(-30, -58, 0.35, -57), null, "already at the noise floor"); assert.equal(decayRate(-30, -28, 0.35), null);
+  assert.equal(median([3, 1, 2]), 2); assert.equal(median([1, 2, 3, 4]), 2.5); assert.equal(median([]), null);
+  assert.equal(rt60From(60 / 0.1), null, "a dry room"); assert.ok(Math.abs(rt60From(100 / 1.2) - 0.72) < 1e-9); assert.equal(rt60From(1), 1.5);
+  assert.equal(wetFor(null), 0); assert.ok(wetFor(0.3) > 0.1 && wetFor(0.3) < wetFor(1.2)); assert.equal(wetFor(5), 0.35);
+  assert.ok(irArgs(0.6, 44100, "x.wav").join(" ").includes("exp(-6.9078*t/0.600)")); assert.match(reverbGraph({ pre: ["atempo=0.9"], post: ["volume=1dB"], rt60: 0.6, wet: 0.2 }), /^\[0:a\]atempo=0\.9,apad=pad_dur=0\.60\[dry\];\[dry\]\[1:a\]afir=dry=1:wet=0\.2,volume=1dB$/);
+});
+await test("matchRoom: picks the quietest pause as room tone and a reverb from the decay; says why when it adds nothing", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "room-")); const calls = [];
+  const mk = (decay, ev0) => async (args) => {
+    calls.push(args);
+    if (args.join(" ").includes("volumedetect")) { const ss = Number(args[args.indexOf("-ss") + 1]); const gapStart = Math.max(0, ...ev0.map((e) => e.end).filter((e) => e <= ss + 1e-9)); const within = ss - gapStart; return { stderr: `mean_volume: ${decay ? (within < 0.3 ? -35 : -35 - decay * 0.35) : (gapStart === 6 ? -62 : -50)} dB` }; }
+    return { stderr: "" };
+  };
+  const ev = [{ start: 2, end: 4 }, { start: 4.2, end: 6 }, { start: 8, end: 9 }, { start: 11, end: 12 }];
+  const r = await matchRoom({ originalAudio: "o.wav", events: ev, duration: 15, workDir: dir, ffmpeg: mk(0, ev) });
+  assert.ok(r.tone && r.tone.level === -62, "the pause at 6 s was the quietest"); assert.equal(r.reverb, null); assert.ok(roomSummary(r).some((n) => /Room tone/.test(n)));
+  const ev2 = [{ start: 1, end: 3 }, { start: 5, end: 7 }, { start: 9, end: 11 }, { start: 13, end: 15 }];
+  const r2 = await matchRoom({ originalAudio: "o.wav", events: ev2, duration: 18, workDir: dir, ffmpeg: mk(40, ev2), wantTone: false });
+  assert.ok(r2.reverb && Math.abs(r2.reverb.rt60 - 1.5) < 1e-9 && r2.reverb.wet > 0 && r2.tone === null);
+  const r3 = await matchRoom({ originalAudio: "o.wav", events: [{ start: 0.2, end: 14.5 }], duration: 15, workDir: dir, ffmpeg: mk(0, [{ start: 0.2, end: 14.5 }]) });
+  assert.equal(r3.tone, null); assert.match(roomSummary(r3).join(), /no quiet stretch|Reverb/);
+  assert.equal(roomSummary(null)[0], "Room: nothing matched.");
+  assert.equal(dubBaseName({ source: "api", tone: true, room: true }), "dub_ur_api_eq_room_std"); assert.match(describeDub("dub_ur_api_eq_room_std"), /tone matched · room matched/);
+});
+await test("the reverb really runs through ffmpeg's afir (a short tone keeps its channels and gets a tail)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  if (spawnSync("ffmpeg", ["-version"]).status !== 0) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afir-"));
+  const run = (a) => spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...a], { cwd: dir });
+  assert.equal(run(["-f", "lavfi", "-i", "sine=f=300:d=1", "-ac", "1", "-ar", "44100", "in.wav"]).status, 0);
+  assert.equal(run(irArgs(0.5, 44100, "ir.wav")).status, 0);
+  const r = run(["-i", "in.wav", "-i", "ir.wav", "-filter_complex", reverbGraph({ pre: [], post: ["aformat=sample_fmts=s16:sample_rates=44100:channel_layouts=stereo"], rt60: 0.5, wet: 0.2 }), "out.wav"]);
+  assert.equal(r.status, 0, String(r.stderr));
+  const d = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=channels,duration", "-of", "csv=p=0", path.join(dir, "out.wav")]).stdout.toString().trim().split(",");
+  assert.equal(d[0], "2"); assert.ok(Number(d[1]) > 1.3, "the tail rings after the tone");
+});
+
+// ---- ElevenLabs: choosing or cloning a voice (elevenVoices.js)
+import { parseVoices, describeVoice as describeElevenVoice, listVoices as listElevenVoices, cloneVoice as cloneElevenVoice } from "../src/api/elevenVoices.js";
+console.log("elevenVoices.js");
+await test("the voice list is read leniently and shown name first", () => {
+  const p = parseVoices({ voices: [{ voice_id: "a1", name: "Rachel", category: "premade", labels: { accent: "american", gender: "female" } }, { name: "no id" }] });
+  assert.equal(p.length, 1); assert.equal(p[0].id, "a1"); assert.equal(describeElevenVoice(p[0]), "Rachel · premade · american, female");
+  assert.deepEqual(parseVoices(null), []); assert.deepEqual(parseVoices({ voices: "x" }), []);
+});
+await test("listing and cloning use the xi-api-key header; a reply without a voice id is an error", async () => {
+  const calls = [];
+  const req = async (url, o) => { calls.push([url, o]); return { text: () => JSON.stringify(url.endsWith("/v1/voices") ? { voices: [{ voice_id: "v9", name: "N" }] } : { voice_id: "newvoice" }) }; };
+  const l = await listElevenVoices({ key: "K1", request: req });
+  assert.equal(l[0].id, "v9"); assert.equal(calls[0][0], "https://api.elevenlabs.io/v1/voices"); assert.equal(calls[0][1].headers["xi-api-key"], "K1");
+  const c = await cloneElevenVoice({ key: "K1", name: " Mine ", file: "/x/a.mp3", request: req, readFile: () => Buffer.from("abc") });
+  assert.deepEqual(c, { id: "newvoice" });
+  assert.equal(calls[1][0], "https://api.elevenlabs.io/v1/voices/add"); assert.equal(calls[1][1].body.get("name"), "Mine"); assert.equal(calls[1][1].body.get("files").name, "a.mp3");
+  await assert.rejects(cloneElevenVoice({ key: "k", name: "t", file: "/x", request: async () => ({ text: () => "{}" }), readFile: () => Buffer.from("a") }), /no voice id/);
+  await assert.rejects(cloneElevenVoice({ key: "k", name: "t", file: "/x", request: req, readFile: () => Buffer.alloc(0) }), /empty/);
+});

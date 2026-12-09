@@ -121,7 +121,7 @@ Docs: [USER_GUIDE.md](USER_GUIDE.md) (Arabic) · [SCHEMA.md](SCHEMA.md) · [DEVE
 ## License
 Source-available, **permission required**: use by you or by your own company/organization is free; selling it, offering it to others as a service, redistribution or derivative works need the maintainer's written permission or agreement. The tool must **not** be used for anything that contradicts Islamic law (Sharia). See [`LICENSE`](LICENSE). Third-party programs and fonts keep their own licenses.
 
-## Non-interactive mode (v1.1.0, in development)
+## Non-interactive mode (v1.1.0)
 
 `awasil-dub --answers answers.json` answers every question from a file instead of the keyboard:
 `[{"match":"PREVIEW","value":"no"},{"match":"style","value":"natgeo"}]` (or `{"answers":[…],"onMissing":"stop"}`).
@@ -130,16 +130,18 @@ Unmatched questions take the keyboard default; the main menu quits (`q`); key qu
 
 **Kaggle:** `notebooks/kaggle.ipynb` runs the tool on a free GPU using this mode (not yet run end-to-end). **CI:** `.github/workflows/ci.yml` runs the tests on Linux (Node 18 and 20).
 
-## Target language (v1.1.0, in development)
+## Target language (v1.1.0)
 
 The language the speech is dubbed INTO is a setting (Settings → *Language to dub INTO*): **Urdu** (default, the only one tested end to end), Persian, Russian, English and Chinese (supported by design, **not tested yet**).
 It changes the translation prompt (script, punctuation, numbers, Arabic terms), the checks on the AI's reply (Chinese is written without spaces), the default edge-tts/Azure voice, the local MMS model (none known for Chinese), the language used to listen to the finished speech, and the file names (`dub_fa_…`).
 The translation file keeps the name `translation_ur.txt` whatever the target. A job remembers its target; if Settings change, step 3 stops and says so.
 Captions: Chinese is split into short lines without spaces. The default Amiri font does not cover Chinese (and may not cover Cyrillic): put a suitable font (e.g. Noto Sans / Noto Sans CJK) into `fonts/` and choose it in the captions tool.
 
-## Dubbing style, gaps and tone (v1.1.0, in development)
+## Dubbing style, gaps and tone (v1.1.0)
 - **National Geographic style** follows UN-style voice-over practice: the original is heard at full level for a moment (up to 0.8 s, at most a quarter of the sentence), then the Urdu starts and the original is ducked (15 LU below, 0.3 s fade). The lead-in is the first thing given up when a sentence needs room. Numbers are settings.
 - **No silent mouth movement:** a sentence shorter than the English it replaces is slowed a little (to ×0.88 at most). Setting `fillShort: false` turns it off.
-- **Tone matching** (equalisation only, ±6 dB, loudness unchanged): automatic for a local or own voice; asked for an API voice. It does not copy the room, the microphone or the noise.
+- **Tone and room matching:** automatic for a local or own voice; asked for an API voice ("Match tone and room?"). (1) Tone: equalisation only, ±6 dB, loudness unchanged. (2) Room tone: a real quiet stretch of the original is looped under the muted English spans (standard style only), so the background does not drop to digital silence. (3) Reverb: the room's RT60 is estimated from how the original decays after speech stops (needs ≥ 3 pauses) and a matching synthetic reverb is added to the dub. All three are approximations, not a copy of the microphone or the room; noise inside the original speech is not reproduced. Settings `toneMatch`, `toneMatchApi`, `roomMatch`, `noiseMatch` (set to `false` to turn off).
+- **ElevenLabs:** the voice is chosen from your account's voices, cloned from a sample, typed as an id, or the stock one is kept (asked once). Not yet tried against the real service.
 - **Fish Audio:** pick one of your voices, search the public library, clone a voice from a sample (private, on your Fish account), or type an id. Not yet tried against the real service.
-- **Fewer questions:** voice-copy checking (`voiceCheck`) and picture slow-down (`videoSlow`) are settings, saving a voice is offered at the end.
+- **Fewer questions:** every question now starts with a short, self-explaining phrase (the first words say what is asked); 
+   voice-copy checking (`voiceCheck`) and picture slow-down (`videoSlow`) are settings, saving a voice is offered at the end.
