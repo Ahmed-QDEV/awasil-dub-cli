@@ -59,6 +59,7 @@ import { dubBaseName, describeDub } from "../src/pipeline/naming.js";
 import { tokenize, segmentWords, distributeWords } from "../src/captions/transcript.js";
 import { failureText } from "../src/pipeline/voiceConvert.js";
 import { writeHelperScripts } from "../src/pipeline/ttsExport.js";
+import { EventEmitter as EE } from "node:events";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 
 console.log("targets.js — the language the speech is dubbed INTO");
@@ -261,22 +262,63 @@ await test("listing and cloning use the xi-api-key header; a reply without a voi
   await assert.rejects(cloneElevenVoice({ key: "k", name: "t", file: "/x", request: req, readFile: () => Buffer.alloc(0) }), /empty/);
 });
 
-// ---- Wav2Lip (free, local) as a lip-sync route
-import { spawnSync as spawnSync2 } from "node:child_process";
-import { wav2lipScript } from "../src/pipeline/lipsync.js";
+// ---- Wav2Lip: installed and run by the tool (wav2lipSetup.js)
 import { LIPSYNC_PROVIDERS as LP } from "../src/api/lipsyncProviders.js";
-console.log("wav2lip");
-await test("Wav2Lip is a manual (no key, no API) route and its helper script is valid Python that skips finished clips", () => {
-  assert.equal(LP.wav2lip.api, false); assert.ok(LP.wav2lip.manual.length >= 4); assert.match(LP.wav2lip.manual.join(" "), /run_wav2lip\.py/);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "w2l-")); const f = path.join(dir, "run_wav2lip.py"); fs.writeFileSync(f, wav2lipScript());
-  const r = spawnSync2("python3", ["-c", `import ast,sys; ast.parse(open(${JSON.stringify(f)}).read())`]); assert.equal(r.status, 0, String(r.stderr));
-  const s = wav2lipScript(); assert.match(s, /inference\.py/); assert.match(s, /already done/); assert.match(s, /--checkpoint_path/);
-  // run it against a fake Wav2Lip folder: it must call inference.py once per clip, and report a clip that produced nothing
-  const w = path.join(dir, "W2L"); fs.mkdirSync(path.join(w, "checkpoints"), { recursive: true }); fs.writeFileSync(path.join(w, "checkpoints", "wav2lip_gan.pth"), "x");
-  fs.writeFileSync(path.join(w, "inference.py"), "import sys,shutil\na=sys.argv\nout=a[a.index('--outfile')+1]; face=a[a.index('--face')+1]\nif 'seg_002' in face: sys.exit(1)\nshutil.copy(face,out)\n");
-  for (const n of ["seg_001", "seg_002"]) { fs.writeFileSync(path.join(dir, n + ".mp4"), "v"); fs.writeFileSync(path.join(dir, n + "_audio.mp3"), "a"); }
-  const run = spawnSync2("python3", [f, w], { encoding: "utf8" });
-  assert.ok(fs.existsSync(path.join(dir, "done", "seg_001.mp4")) && !fs.existsSync(path.join(dir, "done", "seg_002.mp4")));
-  assert.match(run.stdout, /1 of 2 clips\. Failed: seg_002/);
-  const again = spawnSync2("python3", [f, w], { encoding: "utf8" }); assert.match(again.stdout, /seg_001: already done/);
+import * as W from "../src/pipeline/wav2lipSetup.js";
+import crypto from "node:crypto";
+console.log("wav2lipSetup.js");
+const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+await test("Wav2Lip is a local route (no key, no upload) and the weight table has digests and mirrors", () => {
+  assert.equal(LP.wav2lip.local, true); assert.equal(LP.wav2lip.api, false);
+  for (const f of W.WAV2LIP_FILES) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.urls.length >= 2); assert.ok(f.urls.every((u) => u.startsWith("https://"))); }
 });
+await test("setup commands: clone, own venv, then packages (CPU index only without an NVIDIA card)", () => {
+  const base = { cmd: "py", args: ["-3.10"] };
+  const c = W.setupCommands({ dir: "/m/wav2lip", base, platform: "linux" });
+  assert.deepEqual(c.map((x) => x.cmd), ["git", "py", "/m/wav2lip-env/bin/python"]);
+  assert.deepEqual(c[0].args, ["clone", W.WAV2LIP_REPO, "/m/wav2lip"]); assert.deepEqual(c[1].args, ["-3.10", "-m", "venv", "/m/wav2lip-env"]);
+  assert.ok(c[2].args.includes(W.TORCH_CPU_INDEX) && c[2].args.includes("librosa==0.9.2") && c[2].args.includes("numpy<2"));
+  const g = W.setupCommands({ dir: "/m/wav2lip", base, envExists: true, haveRepo: true, commit: "abcdef1234567890", nvidia: true, platform: "linux" });
+  assert.deepEqual(g.map((x) => x.cmd), ["git", "/m/wav2lip-env/bin/python"]); assert.deepEqual(g[0].args, ["checkout", "abcdef1234567890"]); assert.ok(!g[1].args.includes(W.TORCH_CPU_INDEX));
+});
+await test("checkWav2Lip names what is missing and passes when code, weights and packages are there", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "w2l-")); const dir = path.join(d, "wav2lip");
+  const files = [{ id: "w", rel: "checkpoints/w.pth", minBytes: 5, sha256: "x" }];
+  let r = W.checkWav2Lip({ dir, files, platform: "linux" });
+  assert.equal(r.ok, false); assert.match(r.problems.join("\n"), /inference\.py[\s\S]*missing weights[\s\S]*environment is not there/);
+  fs.mkdirSync(path.join(dir, "checkpoints"), { recursive: true }); fs.writeFileSync(path.join(dir, "inference.py"), "#"); fs.writeFileSync(path.join(dir, "checkpoints/w.pth"), "123456");
+  const py = path.join(d, "wav2lip-env/bin/python"); fs.mkdirSync(path.dirname(py), { recursive: true }); fs.writeFileSync(py, "");
+  const run = (cmd, a) => ({ status: a[1] === "import cv2" ? 1 : 0, stdout: a[1].startsWith("import sys") ? py : "" });
+  r = W.checkWav2Lip({ dir, files, platform: "linux", run }); assert.match(r.problems.join(), /lacks packages: cv2/);
+  r = W.checkWav2Lip({ dir, files, platform: "linux", run: () => ({ status: 0, stdout: py }) }); assert.equal(r.ok, true); assert.equal(r.python.cmd, py);
+});
+await test("weights: a mirror with the wrong content is refused, the next mirror is used, a good file is kept", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "w2l-")); const good = Buffer.from("the real weights");
+  const files = [{ id: "w", rel: "checkpoints/w.pth", sha256: sha(good), urls: ["https://bad.example/w", "https://good.example/w"] }];
+  const calls = [];
+  const fetchFn = async (url) => { calls.push(url); const b = url.includes("bad") ? Buffer.from("tampered!") : good; return { ok: true, status: 200, headers: { get: () => String(b.length) }, body: (async function* () { yield b; })() }; };
+  const r = await W.fetchWeights({ dir: d, files, fetchFn });
+  assert.deepEqual(r.got, ["w"]); assert.equal(calls.length, 2); assert.equal(fs.readFileSync(path.join(d, "checkpoints/w.pth")).toString(), "the real weights");
+  assert.ok(!fs.existsSync(path.join(d, "checkpoints/w.pth.dl")));
+  const again = await W.fetchWeights({ dir: d, files, fetchFn }); assert.equal(calls.length, 2); assert.deepEqual(again.got, []); // already right: nothing downloaded
+  const none = await W.fetchWeights({ dir: fs.mkdtempSync(path.join(os.tmpdir(), "w2l-")), files: [{ ...files[0], urls: ["https://bad.example/w"] }], fetchFn });
+  assert.equal(none.failed.length, 1); assert.match(none.failed[0].errors[0], /checksum differs/);
+});
+await test("running: one inference per clip, finished clips skipped, a failed clip reported with its reason, stop respected", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "w2l-")); const dir = path.join(d, "w"); const clips = path.join(d, "lipsync"); fs.mkdirSync(path.join(clips, "done"), { recursive: true }); fs.mkdirSync(dir);
+  const list = [1, 2, 3, 4].map((n) => ({ n, file: `seg_00${n}.mp4`, audio: `seg_00${n}_audio.mp3` }));
+  fs.writeFileSync(path.join(clips, "done", "seg_001.mp4"), "old");
+  const seen = [];
+  const spawnFn = (cmd, args) => {
+    const face = args[args.indexOf("--face") + 1]; const out = args[args.indexOf("--outfile") + 1]; seen.push(path.basename(face));
+    const { EventEmitter } = require_events(); const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stderr = new EventEmitter();
+    setImmediate(() => { if (face.includes("002")) { p.stderr.emit("data", "ValueError: Face not detected! Ensure the video contains a face"); p.emit("close", 1); } else { fs.writeFileSync(out, "new"); p.emit("close", 0); } });
+    return p;
+  };
+  let calls = 0;
+  const r = await W.runWav2Lip({ dir, python: { cmd: "py", args: ["-3"] }, clipsDir: clips, clips: list, spawnFn, shouldStop: () => calls++ >= 3 });
+  assert.deepEqual(r.skipped, [1]); assert.deepEqual(r.done, [3]); assert.equal(r.failed[0].n, 2); assert.match(r.failed[0].error, /no face/);
+  assert.deepEqual(seen, ["seg_002.mp4", "seg_003.mp4"]); assert.ok(fs.existsSync(path.join(dir, "temp"))); assert.ok(fs.existsSync(path.join(clips, "_error_wav2lip_2.log")));
+  const a = W.inferenceArgs({ dir, clip: "c.mp4", audio: "a.mp3", out: "o.mp4", cpu: true }); assert.ok(a.includes("--checkpoint_path") && a.includes("--face_det_batch_size"));
+});
+function require_events() { return { EventEmitter: EE }; }

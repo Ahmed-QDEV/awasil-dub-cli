@@ -119,6 +119,8 @@ const config = {
     voiceProfile: "", // v0.13.0: name of the saved voice to use every time (empty = ask when voices are saved, otherwise cut a sample from the video)
     seedVcDir: "models/seed-vc", // where Seed-VC was downloaded (relative to the tool's folder)
     seedVcCommit: "", // the version that was downloaded first; kept so a re-install gets exactly the same one
+    wav2lipDir: "models/wav2lip", // where Wav2Lip was downloaded (its Python environment is models/wav2lip-env)
+    wav2lipCommit: "", // the version downloaded first; kept so a re-install gets exactly the same one
     vcSteps: 25, // Seed-VC diffusion steps: 25 default · 30–50 best quality · 4–10 fastest
     // ---- v1.0.0: a second voice-copy engine, and a record of what the TOOL installed (so Settings can show how to remove it) ----
     voiceEngine: "seedvc", // "seedvc" (default, as before) | "meanvc2" (small; runs on the CPU through audio.cpp — see src/pipeline/meanVcSetup.js)

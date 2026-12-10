@@ -135,6 +135,8 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `roomMatch` | boolean | `true` (set `false`: no reverb) |
 | `noiseMatch` | boolean | `true` (set `false`: no room tone under muted spans) |
 | `elevenlabsVoiceChosen` | boolean | `false` (true once a voice was chosen/cloned) |
+| `wav2lipDir` | string | `models/wav2lip` (code folder; its Python environment is `models/wav2lip-env`) |
+| `wav2lipCommit` | string | saved after the first install |
 | `natgeoTargetLufs` | number | `-24` |
 | `natgeoTruePeakDb` | number | `-2` |
 | `pauseBetweenSec` | number | `0.3` |

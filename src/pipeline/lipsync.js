@@ -72,7 +72,6 @@ export async function exportSegments({ segments, sourceVideo, dubWav, outDir, vi
   const manifest = { source: path.basename(sourceVideo), width: video.width, height: video.height, fps: video.fps, segments: segments.map((s) => ({ ...s, file: `${name(s.n)}.mp4`, audio: `${name(s.n)}_audio.mp3`, duration: r3(s.end - s.start) })) };
   await fs.writeFile(path.join(outDir, "segments.json"), JSON.stringify(manifest, null, 2));
   const total = segments.reduce((a, s) => a + s.end - s.start, 0);
-  await fs.writeFile(path.join(outDir, "run_wav2lip.py"), wav2lipScript(), "utf8");
   await fs.writeFile(path.join(outDir, "README.txt"), [
     `${segments.length} clips, ${total.toFixed(0)} s in total — ONLY the stretches where the Urdu replaces English. Arabic and pauses are not here: they keep their original lips.`,
     "",
@@ -85,48 +84,10 @@ export async function exportSegments({ segments, sourceVideo, dubWav, outDir, vi
     "   Missing ones are simply left as they are in the original video.",
     "3. In the tool: menu 4 → “Put the lip-synced clips back”.",
     "",
-    "Free option on your own computer: run_wav2lip.py (see menu 4 → Wav2Lip).",
     "The sound of the final video is always the tool's own dubbed audio, not the service's.",
     "",
   ].join("\n"), "utf8");
   return { manifest, total };
-}
-
-/**
- * v1.1.0: the helper that runs Wav2Lip (github.com/Rudrabha/Wav2Lip — open source, runs on YOUR computer) over every clip.
- * Written from Wav2Lip's documented command line (inference.py --checkpoint_path --face --audio --outfile) and NOT run against the real program.
- * Clips already in done/ are skipped, so a stopped run can simply be started again; a clip where it finds no face is reported and left out.
- */
-export function wav2lipScript() {
-  return [
-    "# run_wav2lip.py — runs Wav2Lip over every clip in this folder and saves the results in done/.",
-    "# Usage:  python run_wav2lip.py PATH_TO_Wav2Lip_FOLDER [--checkpoint PATH_TO_wav2lip_gan.pth] [--resize 1]",
-    "#   The Wav2Lip folder is the one you cloned (it contains inference.py). The checkpoint defaults to <folder>/checkpoints/wav2lip_gan.pth.",
-    "#   Without a graphics card (GPU) this is very slow. Wav2Lip is for research/personal use — read its licence before commercial use.",
-    "import sys, subprocess, glob, os, argparse",
-    "ap = argparse.ArgumentParser()",
-    "ap.add_argument('wav2lip')",
-    "ap.add_argument('--checkpoint', default='')",
-    "ap.add_argument('--resize', default='1', help='resize_factor: 2 = half the size (faster)')",
-    "a = ap.parse_args()",
-    "here = os.path.dirname(os.path.abspath(__file__))",
-    "ck = a.checkpoint or os.path.join(a.wav2lip, 'checkpoints', 'wav2lip_gan.pth')",
-    "if not os.path.exists(os.path.join(a.wav2lip, 'inference.py')): sys.exit('inference.py not found in ' + a.wav2lip)",
-    "if not os.path.exists(ck): sys.exit('checkpoint not found: ' + ck)",
-    "os.makedirs(os.path.join(here, 'done'), exist_ok=True)",
-    "clips = sorted(c for c in glob.glob(os.path.join(here, 'seg_*.mp4')))",
-    "bad = []",
-    "for i, clip in enumerate(clips, 1):",
-    "    stem = os.path.basename(clip)[:-4]",
-    "    out = os.path.join(here, 'done', stem + '.mp4')",
-    "    if os.path.exists(out): print(f'[{i}/{len(clips)}] {stem}: already done'); continue",
-    "    print(f'[{i}/{len(clips)}] {stem} ...', flush=True)",
-    "    r = subprocess.run([sys.executable, 'inference.py', '--checkpoint_path', ck, '--face', clip, '--audio', os.path.join(here, stem + '_audio.mp3'), '--outfile', out, '--resize_factor', a.resize], cwd=a.wav2lip)",
-    "    if r.returncode != 0 or not os.path.exists(out): bad.append(stem); print(f'   {stem}: failed (often: no face found) — left as the original picture')",
-    "print(f'Done. {len(clips) - len(bad)} of {len(clips)} clips. Failed: ' + (', '.join(bad) or 'none'))",
-    "print('Next, in the tool: menu 4 → Put the lip-synced clips back.')",
-    "",
-  ].join("\n");
 }
 
 export const DONE_EXTS = [".mp4", ".mov", ".mkv", ".webm"];

@@ -143,6 +143,12 @@ globalThis.__ANSWERS = [
       assert.ok(fs.existsSync(J("operations", "lipsync", "segments.json")), "the clips were cut locally");
       assert.ok(!fs.existsSync(J("operations", "lipsync", "_jobs.json")));
   }),
+  // ---- Wav2Lip (v1.1.1): not installed → the tool says what is missing and offers the install; "Not now" changes nothing on the computer
+  ...enterLipSync(),
+  { match: /What do you want to do/, value: "api" },
+  { match: /Which lip-sync service/, value: "wav2lip" },
+  { match: /^Wav2Lip$/, value: "skip" },
+  ...leaveCaptions(() => { assert.ok(!fs.existsSync(path.join(proj, "models", "wav2lip")), "declining the Wav2Lip install must download nothing"); }),
   ...enterLipSync(),
   { match: /What do you want to do/, value: "api" },
   { match: /Which lip-sync service/, value: "heygen" }, // the key is now saved: no key question

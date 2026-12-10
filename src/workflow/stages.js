@@ -32,7 +32,7 @@ import { buildTimeline } from "../pipeline/timeline.js";
 import { exportTtsTexts, findTtsAudio, writeReadme, writeHelperScripts } from "../pipeline/ttsExport.js";
 import { prepareUrdu, speechTargetLufs, renderDub, removeDraftFiles } from "../pipeline/assemble.js";
 import { pickReference, buildReference } from "../pipeline/voiceRef.js";
-import { seedVcDirOf, checkSeedVc, applyPrepare, planSetup, hasWinget, pythonInstallCommand, commandText, gitHead, CUDA_TORCH_EXAMPLE, SEEDVC_PYTHON_HINT, SEEDVC_PYTHON_OK, SEEDVC_PYTHON_AUTO } from "../pipeline/seedVcSetup.js";
+import { seedVcDirOf, checkSeedVc, applyPrepare, planSetup, hasWinget, pythonInstallCommand, commandText, gitHead, CUDA_TORCH_EXAMPLE, SEEDVC_PYTHON_HINT, SEEDVC_PYTHON_OK, SEEDVC_PYTHON_AUTO, findCompatiblePython, envPythonOf } from "../pipeline/seedVcSetup.js";
 import { VC_PARAMS, ENGINES, engineOf, vcDirOf, referencePath, applyConverted, staleOutdated, convertAll, discardConverted } from "../pipeline/voiceConvert.js";
 import { checkMeanVc, planDownloads, installMeanVc, manualRoute } from "../pipeline/meanVcSetup.js";
 import { fmtSize, sizeText, listComponents } from "../pipeline/downloads.js";
@@ -43,6 +43,7 @@ import { matchRoom, roomSummary } from "../pipeline/roomMatch.js";
 import { listVoices, saveVoice } from "../pipeline/voiceLibrary.js";
 import { probeVideo, muxDub } from "../pipeline/video.js";
 import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
+import { wav2lipDirOf, wav2lipEnvDirOf, checkWav2Lip, setupCommands as wav2lipCommands, fetchWeights, runWav2Lip, hasNvidia, hasGit, WAV2LIP_FILES } from "../pipeline/wav2lipSetup.js";
 import { LIPSYNC_PROVIDERS, SYNC_FALLBACK_MODELS, HEYGEN_RATES } from "../api/lipsyncProviders.js";
 import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api/lipsyncRun.js";
 import { planSchedule } from "../pipeline/schedule.js";
@@ -1017,6 +1018,7 @@ async function lipsyncApiFlow(ctx) {
     status("Cutting clips …");
     await cutClips(ctx, { confirm: false });
   }
+  if (provider.local) return wav2lipFlow(ctx, s);
   if (!provider.api) {
     say.plain(`\n${provider.label}\n`);
     provider.manual.forEach((l, i) => say.plain(`  ${i + 1}. ${l}`));
@@ -1103,6 +1105,112 @@ async function lipsyncApiFlow(ctx) {
   }
   report(await run(null));
   if (findDone(manifest, dir, fs).found.length && (await askConfirm("Put the lip-synced clips back into the video now?", true))) await composeBack(ctx);
+}
+
+/**
+ * v1.1.1: Wav2Lip, installed and run by the tool. Not ready → offer to install it (git clone, own Python environment, packages, weights checked by SHA-256);
+ * ready → run it clip by clip (first clip first), then offer to put the results back. Nothing is uploaded anywhere.
+ */
+async function wav2lipFlow(ctx, s) {
+  const { job, dir } = ctx;
+  const wdir = wav2lipDirOf(s);
+  let chk = checkWav2Lip({ dir: wdir });
+  if (!chk.ok) {
+    chk = await offerWav2LipSetup(wdir, chk);
+    if (!chk) return;
+  }
+  const manifest = readJson(job, "lipsync/segments.json");
+  const todo = pendingSegments(manifest, dir);
+  if (!todo.length) { say.ok("Every clip already has a result in lipsync/done/."); return composeBack(ctx); }
+  const nvidia = hasNvidia();
+  const secs = todo.reduce((a, g) => a + g.duration, 0);
+  say.plain(`\n${todo.length} clip(s), ${formatDuration(secs)} of video to lip-sync on this computer (${nvidia ? "NVIDIA card found" : "no NVIDIA card: processor only — slow; the speed has not been measured, so the first clip is also the test"}). Nothing is uploaded.`);
+  say.info("Wav2Lip redraws a small mouth region at low resolution, so the mouth can look soft on HD video. Its licence limits commercial use.");
+  const resize = 1;
+  const exe = config.audio.ffmpegBin;
+  const ffmpegDir = path.isAbsolute(exe) ? path.dirname(exe) : "";
+  const go = async (only) => {
+    const list = only ? todo.filter((g) => only.includes(g.n)) : todo;
+    const r = await runWav2Lip({ dir: wdir, python: chk.python, clipsDir: dir, clips: list, resize, cpu: !nvidia, ffmpegDir, onProgress: ({ i, total, n }) => status(`Wav2Lip: clip ${n} (${i}/${total}) …`) });
+    status(null);
+    if (r.done.length) say.ok(`${r.done.length} clip(s) saved in ${say.path(path.join(dir, "done"))}`);
+    r.failed.slice(0, 10).forEach((f) => say.warn(`clip ${f.n}: ${f.error} — it keeps the original picture${f.error.startsWith("no face") ? "" : ` (details: _error_wav2lip_${f.n}.log in the lipsync folder)`}`));
+    if (r.failed.length > 10) say.warn(`… and ${r.failed.length - 10} more failed.`);
+    return r;
+  };
+  if (todo.length > 1 && (await askConfirm("Try only the FIRST clip first? (recommended — you see the result and the speed before the rest)", true))) {
+    const t0 = Date.now();
+    const r = await go([todo[0].n]);
+    if (!r.done.length) return say.info("The first clip gave no result, so nothing else was run.");
+    const took = (Date.now() - t0) / 1000;
+    say.plain(`  Result:    ${say.path(path.join(dir, "done", todo[0].file))}\n  Original:  ${say.path(path.join(dir, todo[0].file))}`);
+    say.info(`The first clip (${todo[0].duration.toFixed(1)} s of video) took ${formatDuration(took)}: the rest ≈ ${formatDuration(took * (secs - todo[0].duration) / Math.max(todo[0].duration, 0.5))} if the speed is similar.`);
+    if (!(await askConfirm("Look at the result. Do the remaining clips?", true))) return;
+  }
+  await go(null);
+  if (findDone(manifest, dir, fs).found.length && (await askConfirm("Put the lip-synced clips back into the video now?", true))) await composeBack(ctx);
+}
+
+/** Installs Wav2Lip step by step (asks once). Returns a fresh check result when it is ready, otherwise null. */
+async function offerWav2LipSetup(wdir, chk) {
+  say.plain("\nWav2Lip is not ready on this computer:");
+  chk.problems.forEach((p) => say.plain(`  • ${p}`));
+  const nvidia = hasNvidia();
+  say.warn(`Installing it downloads about ${nvidia ? "2.5 GB" : "1 GB"} (PyTorch ${nvidia ? "" : "CPU build, "}and the packages) plus two weight files: ${WAV2LIP_FILES.map((f) => `${f.id} ≈ ${Math.round(f.approx / 1e6)} MB`).join(", ")}. The weights are public mirrors, accepted only when their SHA-256 matches.`);
+  say.info("Wav2Lip is a separate open-source project; the tool does not include it. It gets its own Python environment: your other Pythons are not touched.");
+  const what = await askMenu("Wav2Lip", [
+    { name: "Install it now (everything is done by the tool; you can watch the output)", value: "install" },
+    { name: "Not now", value: "skip" },
+  ]);
+  if (what !== "install") return null;
+  if (!hasGit()) {
+    if (process.platform === "win32" && hasWinget() && (await askConfirm("Git (needed to download the code) is not installed. Install it now with Windows' own installer (winget)?", true))) {
+      const r = spawnSync("winget", ["install", "-e", "--id", "Git.Git", "--accept-package-agreements", "--accept-source-agreements"], { stdio: "inherit" });
+      if (r.status !== 0) { say.err("Git could not be installed. Install it from https://git-scm.com/download/win and run this again."); return null; }
+      say.err("Git was installed, but this window cannot see it yet. Close PowerShell, open it again and choose this option again — nothing is lost.");
+      return null;
+    }
+    say.err("Git is needed to download the code. Install it (https://git-scm.com/downloads), reopen the window and choose this option again.");
+    return null;
+  }
+  let base = findCompatiblePython();
+  if (!base && !fs.existsSync(envPythonOf(wav2lipEnvDirOf(wdir)))) {
+    const win = process.platform === "win32";
+    if (!win || !hasWinget()) { say.err(`No Python ${SEEDVC_PYTHON_OK.join(" / ")} was found. Install Python ${SEEDVC_PYTHON_AUTO.version} from ${SEEDVC_PYTHON_AUTO.downloadPage} and choose this option again.`); return null; }
+    if (!(await askConfirm(`No Python ${SEEDVC_PYTHON_OK.join(" / ")} found. Install Python ${SEEDVC_PYTHON_AUTO.version} now with winget (${sizeText("python310")})? Your other Pythons stay as they are.`, true))) return null;
+    const inst = pythonInstallCommand();
+    const r = spawnSync(inst.cmd, inst.args, { stdio: "inherit" });
+    if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
+    saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } });
+    base = findCompatiblePython();
+    if (!base) { say.err("Python was installed, but this window cannot see it yet. Close PowerShell, open it again and choose this option again — nothing is lost."); return null; }
+  }
+  const envExists = fs.existsSync(envPythonOf(wav2lipEnvDirOf(wdir)));
+  const cmds = wav2lipCommands({ dir: wdir, base: base || { cmd: "python", args: [] }, envExists, haveRepo: fs.existsSync(path.join(wdir, "inference.py")), commit: getSettings().wav2lipCommit || "", nvidia });
+  for (const c of cmds) {
+    say.info(`→ ${c.label}`);
+    const r = spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" });
+    if (r.status !== 0) {
+      say.err(`This step failed (${c.label}). You can run it yourself:`);
+      say.cmd(commandText(c));
+      say.info("Scroll up to the first line that says \"error\". Nothing already downloaded is lost — choosing this option again continues from here.");
+      return null;
+    }
+  }
+  const head = gitHead(wdir);
+  if (head && !getSettings().wav2lipCommit) saveSettings({ wav2lipCommit: head });
+  say.info("→ download the weight files (checked by SHA-256)");
+  const w = await fetchWeights({ dir: wdir, onProgress: ({ got, total, file }) => status(`${file.id}: ${(got / 1e6).toFixed(0)}${total ? ` / ${(total / 1e6).toFixed(0)}` : ""} MB`) });
+  status(null);
+  if (w.failed.length) {
+    w.failed.forEach((f) => { say.err(`${f.id} could not be downloaded:`); f.errors.forEach((e) => say.plain(`    ${e}`)); });
+    say.info(`Put the file by hand at ${path.join(wdir, WAV2LIP_FILES.find((f) => f.id === w.failed[0].id).rel)} and choose this option again.`);
+    return null;
+  }
+  const again = checkWav2Lip({ dir: wdir });
+  if (!again.ok) { again.problems.forEach((p) => say.err(p)); return null; }
+  say.ok("Wav2Lip is ready.");
+  return again;
 }
 
 async function runLocalScript(script) {
