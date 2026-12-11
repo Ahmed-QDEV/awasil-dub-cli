@@ -1,10 +1,36 @@
 // config.js — central configuration. Everything resolves relative to the tool's own
 // folder (never process.cwd()), and every value can be overridden by an env variable.
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PROJECT_ROOT = path.resolve(__dirname, "..");
+
+/**
+ * v1.1.1: where programs and models the tool downloads (Seed-VC, Wav2Lip, MeanVC2, Fish) live BY DEFAULT: a per-user data folder, like every other model
+ * (Whisper's models are in the user's cache too), not inside the tool's own folder — so replacing or deleting the tool folder never loses or leaves them behind.
+ * Windows %LOCALAPPDATA%\AwasilDubCLI · macOS ~/Library/Application Support/AwasilDubCLI · Linux $XDG_DATA_HOME or ~/.local/share/awasil-dub-cli.
+ * `AWASIL_MODELS_DIR` overrides the whole models folder.
+ */
+export function userDataDir({ env = process.env, platform = process.platform, home = os.homedir() } = {}) {
+  if (platform === "win32") return path.join(env.LOCALAPPDATA || path.join(home, "AppData", "Local"), "AwasilDubCLI");
+  if (platform === "darwin") return path.join(home, "Library", "Application Support", "AwasilDubCLI");
+  return path.join(env.XDG_DATA_HOME || path.join(home, ".local", "share"), "awasil-dub-cli");
+}
+export const modelsHome = (opts = {}) => ((opts.env || process.env).AWASIL_MODELS_DIR ? path.resolve(PROJECT_ROOT, (opts.env || process.env).AWASIL_MODELS_DIR) : path.join(userDataDir(opts), "models"));
+/**
+ * The folder for one downloaded thing. A value the user typed in Settings (anything but empty or the old default "models/<name>") wins. Otherwise: a copy that an
+ * older version already put inside the tool's folder keeps being used (nothing is stranded), else the per-user models folder.
+ */
+export function resolveModelDir(value, name, { exists = fs.existsSync, ...opts } = {}) {
+  const v = String(value || "").trim();
+  const old = path.join("models", name);
+  if (v && path.normalize(v) !== old) return path.resolve(PROJECT_ROOT, v);
+  const legacy = path.resolve(PROJECT_ROOT, old);
+  return exists(legacy) ? legacy : path.join(modelsHome(opts), name);
+}
 
 // Batch v0.9.0: ONE place for the default Whisper model. large-v3 is used "always" (text, language detection and block listening).
 export const DEFAULT_WHISPER_MODEL = "large-v3";
@@ -108,7 +134,7 @@ const config = {
     elevenlabsModel: "eleven_v3", // v3 is the ElevenLabs model that supports Urdu
     fishModel: "s2.1-pro-free", // Batch v0.8.0: the free developer model (from the provider's own example). A wrong/missing value makes the server use the PAID s2.1-pro — see FISH_MODELS
     fishBaseUrl: "https://api.fish.audio", // a self-hosted local server (e.g. http://127.0.0.1:8080) can be used instead; it needs no key
-    fishLocalDir: "models/fish-s2-pro", // where the local model is downloaded
+    fishLocalDir: "", // where the local model is downloaded (empty = the per-user models folder; see userDataDir in config.js)
     fishReferenceId: "", // optional Fish Audio voice id (empty = default voice)
     azureRegion: "", // e.g. "westeurope", "uaenorth"
     azureVoice: "ur-PK-AsadNeural",
@@ -117,14 +143,14 @@ const config = {
     voiceConvert: "ask", // "ask" (asked once per run) | "on" | "off" ("Never")
     voiceRefFile: "", // your own reference recording (15–25 s of the speaker). Empty = the tool cuts one from the video
     voiceProfile: "", // v0.13.0: name of the saved voice to use every time (empty = ask when voices are saved, otherwise cut a sample from the video)
-    seedVcDir: "models/seed-vc", // where Seed-VC was downloaded (relative to the tool's folder)
+    seedVcDir: "", // where Seed-VC is downloaded (empty = the per-user models folder, see userDataDir; its Python environment is next to it)
     seedVcCommit: "", // the version that was downloaded first; kept so a re-install gets exactly the same one
-    wav2lipDir: "models/wav2lip", // where Wav2Lip was downloaded (its Python environment is models/wav2lip-env)
+    wav2lipDir: "", // where Wav2Lip is downloaded (empty = the per-user models folder; its Python environment is next to it)
     wav2lipCommit: "", // the version downloaded first; kept so a re-install gets exactly the same one
     vcSteps: 25, // Seed-VC diffusion steps: 25 default · 30–50 best quality · 4–10 fastest
     // ---- v1.0.0: a second voice-copy engine, and a record of what the TOOL installed (so Settings can show how to remove it) ----
     voiceEngine: "seedvc", // "seedvc" (default, as before) | "meanvc2" (small; runs on the CPU through audio.cpp — see src/pipeline/meanVcSetup.js)
-    meanvcDir: "models/meanvc2", // where the tool puts the MeanVC2 runner and model (relative to the tool's folder)
+    meanvcDir: "", // where the tool puts the MeanVC2 runner and model (empty = the per-user models folder)
     meanvcExe: "", // empty = look for audiocpp_cli(.exe) inside meanvcDir; or the full path of one you installed yourself
     meanvcModel: "", // empty = meanvcDir/MeanVC2-GGUF/meanvc2-120ms-40ms-fp32.gguf; or the full path of a .gguf you downloaded yourself
     meanvcBackend: "cpu", // audio.cpp --backend: cpu (works everywhere) | vulkan (any graphics card, needs the Vulkan build) | cuda (NVIDIA, needs the CUDA build) | best

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import chalk from "chalk";
 import inquirer from "inquirer";
+import { numberedSelect } from "./numberedMenu.js";
 import { scriptedPrompt } from "./scripted.js";
 
 // v1.1.0: with `--answers file.json` every question is answered from the file (see scripted.js) instead of the keyboard
@@ -126,6 +127,8 @@ export async function askMenu(message, choices, def) {
   status(null); // Batch v0.9.0: the animation must never run under a question
   const q = { type: "list", name: "v", message, choices, pageSize: 12 };
   if (def !== undefined) q.default = def;
+  // v1.1.1: with a real terminal every option shows its number and the arrow replaces the number (numberedMenu.js); scripted runs and pipes keep the plain list
+  if (!scripted && process.stdin.isTTY && process.stdout.isTTY) return numberedSelect({ message, choices, def });
   const { v } = await prompt([q]);
   return v;
 }

@@ -59,6 +59,7 @@ import { dubBaseName, describeDub } from "../src/pipeline/naming.js";
 import { tokenize, segmentWords, distributeWords } from "../src/captions/transcript.js";
 import { failureText } from "../src/pipeline/voiceConvert.js";
 import { writeHelperScripts } from "../src/pipeline/ttsExport.js";
+import { spawnSync } from "node:child_process";
 import { EventEmitter as EE } from "node:events";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 
@@ -268,8 +269,8 @@ import * as W from "../src/pipeline/wav2lipSetup.js";
 import crypto from "node:crypto";
 console.log("wav2lipSetup.js");
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
-await test("Wav2Lip is a local route (no key, no upload) and the weight table has digests and mirrors", () => {
-  assert.equal(LP.wav2lip.local, true); assert.equal(LP.wav2lip.api, false);
+await test("Wav2Lip is not an API service, and the weight table has digests and mirrors", () => {
+  assert.equal(LP.wav2lip, undefined, "Wav2Lip is local: it is not in the list of API services");
   for (const f of W.WAV2LIP_FILES) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.urls.length >= 2); assert.ok(f.urls.every((u) => u.startsWith("https://"))); }
 });
 await test("setup commands: clone, own venv, then packages (CPU index only without an NVIDIA card)", () => {
@@ -322,3 +323,92 @@ await test("running: one inference per clip, finished clips skipped, a failed cl
   const a = W.inferenceArgs({ dir, clip: "c.mp4", audio: "a.mp3", out: "o.mp4", cpu: true }); assert.ok(a.includes("--checkpoint_path") && a.includes("--face_det_batch_size"));
 });
 function require_events() { return { EventEmitter: EE }; }
+
+// ---- numbered menus (numberedMenuCore.js, numberedMenu.js) and where downloaded models live (config.js)
+import * as NM from "../src/utils/numberedMenuCore.js";
+import { userDataDir, modelsHome, resolveModelDir, PROJECT_ROOT as ROOT } from "../src/config.js";
+console.log("numberedMenu.js / numberedMenuCore.js");
+await test("every option shows its number and the arrow stands in place of the highlighted option's number", () => {
+  const l = NM.menuLines({ message: "Pick", items: ["One", "Two", { name: "Three", value: 3 }], cursor: 1 });
+  assert.deepEqual(l.slice(1), ["1. One", "❯  Two", "3. Three"]);
+  const ten = NM.menuLines({ message: "Pick", items: Array.from({ length: 10 }, (_, i) => `x${i + 1}`), cursor: 0 }).slice(1);
+  assert.equal(ten[0], "❯   x1"); assert.equal(ten[1], "2.  x2"); assert.equal(ten[9], "10. x10");
+});
+await test("long menus scroll around the cursor and say how many are hidden; keys move and jump", () => {
+  const items = Array.from({ length: 12 }, (_, i) => `Item ${i + 1}`);
+  const l = NM.menuLines({ message: "Q", items, cursor: 9, pageSize: 5 });
+  assert.match(l[1], /7 more above/); assert.match(l.at(-1), /Item 12/); assert.ok(l.some((x) => x.startsWith("❯")));
+  assert.equal(NM.moveCursor(0, 4, "up"), 3); assert.equal(NM.moveCursor(3, 4, "down"), 0); assert.equal(NM.moveCursor(2, 4, "home"), 0); assert.equal(NM.moveCursor(0, 4, "end"), 3);
+  assert.deepEqual(NM.jumpTo("1", "2", 12, 0), { typed: "12", cursor: 11 }); assert.deepEqual(NM.jumpTo("", "9", 4, 2), { typed: "", cursor: 2 }); assert.equal(NM.jumpTo("", "3", 4, 0).cursor, 2);
+  assert.equal(NM.startIndex([{ value: "a" }, { value: "b" }], "b"), 1); assert.equal(NM.startIndex(["x", "y"], 1), 1); assert.equal(NM.startIndex(["x"], "zz"), 0);
+  assert.equal(NM.rowsOf(["a".repeat(100), "b"], 80), 3);
+});
+await test("in a real terminal (pty): ↓, a number, ↑, Enter choose the right option and print the answer line", () => {
+  const py = spawnSync("python3", ["-c", "import pty"]);
+  if (py.status !== 0 || process.platform === "win32") return; // no pty here: the logic above is what is tested
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nm-")); fs.mkdirSync(path.join(dir, "src/utils"), { recursive: true });
+  for (const f of ["numberedMenu.js", "numberedMenuCore.js"]) fs.copyFileSync(new URL(`../src/utils/${f}`, import.meta.url), path.join(dir, "src/utils", f));
+  fs.cpSync(new URL("./stubs", import.meta.url), path.join(dir, "node_modules"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
+  fs.writeFileSync(path.join(dir, "run.mjs"), 'import { numberedSelect } from "./src/utils/numberedMenu.js";\nconst v = await numberedSelect({ message: "Pick one", choices: [{ name: "Alpha", value: "a" }, { name: "Beta", value: "b" }, { name: "Gamma", value: "c" }], def: "a" });\nconsole.log("RESULT=" + v);\n');
+  const drive = `import pty, os, time, select\npid, fd = pty.fork()\nif pid == 0:\n    os.chdir(${JSON.stringify(dir)}); os.execvp('node', ['node','run.mjs'])\ndef rd(t=0.6):\n    out=b''; end=time.time()+t\n    while time.time()<end:\n        r,_,_=select.select([fd],[],[],0.1)\n        if r:\n            try: out+=os.read(fd,4096)\n            except OSError: break\n    return out\nrd(1.5)\nos.write(fd,b'\\x1b[B'); rd()\nos.write(fd,b'3'); rd()\nos.write(fd,b'\\x1b[A'); rd()\nos.write(fd,b'\\r')\nprint(rd(1.0).decode(errors='replace'))\n`;
+  const r = spawnSync("python3", ["-c", drive], { encoding: "utf8", timeout: 30000 });
+  assert.match(r.stdout, /RESULT=b/); assert.match(r.stdout, /Pick one.*Beta/);
+});
+await test("models live in a per-user folder by default; an older copy inside the tool's folder or a typed path still wins", () => {
+  assert.equal(userDataDir({ platform: "win32", env: { LOCALAPPDATA: "C:\\L" }, home: "C:\\H" }), path.join("C:\\L", "AwasilDubCLI"));
+  assert.equal(userDataDir({ platform: "linux", env: {}, home: "/h" }), path.join("/h", ".local", "share", "awasil-dub-cli"));
+  assert.equal(userDataDir({ platform: "linux", env: { XDG_DATA_HOME: "/x" }, home: "/h" }), path.join("/x", "awasil-dub-cli"));
+  assert.equal(userDataDir({ platform: "darwin", env: {}, home: "/Users/u" }), path.join("/Users/u", "Library", "Application Support", "AwasilDubCLI"));
+  const o = { platform: "linux", env: {}, home: "/h", exists: () => false };
+  assert.equal(resolveModelDir("", "seed-vc", o), path.join("/h", ".local", "share", "awasil-dub-cli", "models", "seed-vc"));
+  assert.equal(resolveModelDir("models/seed-vc", "seed-vc", o), path.join("/h", ".local", "share", "awasil-dub-cli", "models", "seed-vc"), "the OLD default value counts as 'not chosen'");
+  assert.equal(resolveModelDir("", "seed-vc", { ...o, exists: (p) => p === path.join(ROOT, "models", "seed-vc") }), path.join(ROOT, "models", "seed-vc"), "an install made by an older version keeps working");
+  assert.equal(resolveModelDir("D:\\mine\\sv", "seed-vc", o), path.resolve(ROOT, "D:\\mine\\sv"));
+  assert.equal(modelsHome({ env: { AWASIL_MODELS_DIR: "/data/m" } }), path.resolve("/data/m"));
+});
+
+// ---- Destroy the tool completely (uninstall.js)
+import * as UN from "../src/pipeline/uninstall.js";
+console.log("uninstall.js");
+const fakeTool = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "un-")); const root = path.join(d, "home", "u", "tools", "awasil-dub-cli");
+  fs.mkdirSync(path.join(root, "src"), { recursive: true }); fs.writeFileSync(path.join(root, "src/config.js"), "x"); fs.writeFileSync(path.join(root, "package.json"), '{"name":"awasil-dub-cli"}');
+  fs.mkdirSync(path.join(root, "Jobs/j1"), { recursive: true }); fs.writeFileSync(path.join(root, "Jobs/j1/review.txt"), "my work");
+  const home = path.join(d, "home", "u"); const data = path.join(home, ".local", "share", "awasil-dub-cli", "models", "wav2lip"); fs.mkdirSync(data, { recursive: true }); fs.writeFileSync(path.join(data, "inference.py"), "#");
+  const keys = path.join(home, ".awasil-cli-settings.json"); fs.writeFileSync(keys, "{}");
+  return { d, root, home, data, keys };
+};
+await test("safe targets: never a drive root, the home folder, or anything above it", () => {
+  assert.equal(UN.isSafeTarget("/"), false); assert.equal(UN.isSafeTarget("/home"), false); assert.equal(UN.isSafeTarget("relative/x"), false);
+  assert.equal(UN.isSafeTarget("/home/u", { home: "/home/u" }), false); assert.equal(UN.isSafeTarget("/home/u/tools", { home: "/home/u" }), true);
+  assert.equal(UN.isSafeTarget("/home", { home: "/home/u" }), false); assert.equal(UN.isSafeTarget("C:\\", { platform: "win32", home: "C:\\Users\\u" }), false);
+});
+await test("the plan lists the tool's folder LAST, the per-user data and the keys; it refuses a folder that is not the tool's", () => {
+  const t = fakeTool();
+  const opts = { root: t.root, env: { XDG_DATA_HOME: path.join(t.home, ".local", "share"), AWASIL_SETTINGS_PATH: t.keys }, platform: "linux", home: t.home };
+  const plan = UN.planUninstall({}, opts);
+  const paths = plan.items.map((i) => i.path);
+  assert.ok(paths.includes(path.join(t.home, ".local", "share", "awasil-dub-cli")), "the per-user data folder"); assert.ok(paths.includes(t.keys), "the saved keys");
+  assert.equal(paths.at(-1), t.root); assert.equal(plan.root, t.root); assert.ok(plan.totalBytes > 0);
+  assert.match(UN.planLines(plan).join("\n"), /ERASE[\s\S]*The tool itself[\s\S]*Total about/);
+  const wrong = UN.planUninstall({}, { ...opts, root: path.join(t.d, "home", "u", "tools"), rootOk: false });
+  assert.equal(wrong.root, ""); assert.ok(wrong.skipped.some((s) => /does not look like the tool's own folder/.test(s.why)));
+  const stray = path.join(t.d, "elsewhere", "seed-vc"); fs.mkdirSync(stray, { recursive: true });
+  const p2 = UN.planUninstall({ seedVcDir: stray }, opts);
+  assert.ok(!p2.items.some((i) => i.path === stray), "a folder outside the tool's places is left alone"); assert.ok(p2.skipped.some((s) => s.path === stray));
+});
+await test("executing erases the listed things, reports a failure and still starts the helper that removes the tool's folder", () => {
+  const t = fakeTool();
+  const opts = { root: t.root, env: { XDG_DATA_HOME: path.join(t.home, ".local", "share"), AWASIL_SETTINGS_PATH: t.keys }, platform: "linux", home: t.home };
+  const plan = UN.planUninstall({}, opts);
+  const launched = []; const steps = [];
+  const r = UN.executeUninstall(plan, { launch: (cmd, args, o) => { launched.push([cmd, args, o]); return { unref() {} }; }, platform: "linux", onStep: (x) => steps.push(x) });
+  assert.ok(!fs.existsSync(path.join(t.home, ".local", "share", "awasil-dub-cli"))); assert.ok(!fs.existsSync(t.keys));
+  assert.ok(fs.existsSync(t.root), "the tool's own folder is removed by the helper AFTER exit, not by the running program");
+  assert.equal(launched.length, 1); assert.deepEqual(launched[0][1], ["-c", 'sleep 2; rm -rf -- "$1"', "sh", t.root]); assert.equal(launched[0][2].detached, true);
+  assert.equal(r.helperStarted, true); assert.deepEqual(r.failed, []); assert.ok(steps.length >= 2);
+  const bad = UN.executeUninstall({ items: [{ id: "x", path: "/p/x" }], wingetUndo: [], root: "" }, { rm: () => { throw new Error("locked"); }, launch: () => assert.fail("no helper without a root"), platform: "linux" });
+  assert.equal(bad.failed[0].error, "locked");
+  assert.equal(UN.selfRemoveCommand("C:\\t\\x", "win32").cmd, "cmd.exe"); assert.match(UN.selfRemoveCommand("C:\\t\\x", "win32").args.join(" "), /rmdir \/s \/q "C:\\t\\x"/);
+});

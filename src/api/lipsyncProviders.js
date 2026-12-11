@@ -206,15 +206,6 @@ export const LIPSYNC_PROVIDERS = {
     },
   },
 
-  wav2lip: {
-    label: "Wav2Lip (free, open source — the tool installs and runs it on this computer)",
-    keyName: "wav2lip",
-    api: false,
-    local: true, // handled by wav2lipFlow in stages.js: no key, no upload, no server
-    note: "free and private (nothing leaves the computer); on a computer without a graphics card it is slow",
-    manual: [],
-  },
-
   elevenlabs: {
     label: "ElevenLabs (in the ElevenLabs app — manual)",
     keyName: "elevenlabs",

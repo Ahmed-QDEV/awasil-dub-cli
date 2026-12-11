@@ -2,10 +2,9 @@
 // Batch v0.8.0: new. The tool prints the exact commands, or downloads the weights with the Python that has huggingface_hub.
 // Serving the model needs the Fish Speech project itself (GPU, its own setup): the tool does not install that; once a server answers,
 // set "Fish Audio server address" in Settings → API and pick Fish Audio — no key is needed.
-import path from "node:path";
 import { spawn as nodeSpawn } from "node:child_process";
 import { pickPython } from "./python.js";
-import { PROJECT_ROOT } from "../config.js";
+import { resolveModelDir } from "../config.js";
 
 export const FISH_REPO = "fishaudio/s2-pro";
 export const FISH_LINKS = {
@@ -15,7 +14,7 @@ export const FISH_LINKS = {
 };
 export const LICENCE_NOTE = "Licence (as quoted to the tool's author, not checked by the tool): the S2-Pro weights are free for research / non-commercial use; commercial use needs a licence from Fish Audio. Read the licence on the model page first.";
 
-export const resolveDir = (dir) => path.resolve(PROJECT_ROOT, dir || "models/fish-s2-pro");
+export const resolveDir = (dir) => resolveModelDir(dir, "fish-s2-pro");
 
 /** The commands a person can paste (also what the tool runs itself). */
 export function suggestCommands(dir) {

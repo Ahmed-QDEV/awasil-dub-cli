@@ -17,6 +17,7 @@ process.env.JOBS_DIR = path.join(tmp, "Jobs");
 process.env.DUB_SETTINGS_PATH = path.join(tmp, "settings.json");
 process.env.AWASIL_SETTINGS_PATH = path.join(tmp, "keys.json");
 delete process.env.VOICES_DIR;
+fs.writeFileSync(process.env.AWASIL_SETTINGS_PATH, "{}"); // something the destroy list can show
 globalThis.__LOG = [];
 
 const rec = path.join(tmp, "my recording.wav");
@@ -67,6 +68,12 @@ globalThis.__ANSWERS = [
   { match: /marked SHORT for the AI/, value: 0.6 },
   { match: /Two lines may be merged only if/, value: 1.2 },
   { match: /Dubbing style and fitting/, value: "back" },
+  // v1.1.1: "Destroy the tool completely" — a wrong word cancels, and so does a "no" at the last question; nothing is erased either time
+  { match: /^Settings$/, value: "destroy" },
+  { match: /type DELETE/, value: "yes please" },
+  { match: /^Settings$/, value: "destroy" },
+  { match: /type DELETE/, value: "DELETE" },
+  { match: /Last chance/, value: false },
   { match: /^Settings$/, value: "back" },
   { match: /What do you want to do/, value: "q" },
 ];
@@ -99,4 +106,7 @@ assert.equal(fs.readdirSync(voices).length, 1, "the refused attempt saved nothin
 assert.equal(s.voiceProfile, "Ahmad Lesson 1", "the default voice is set (by its cleaned name)");
 const info = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=channels,sample_rate", "-of", "csv=p=0", path.join(dir, "reference.wav")], { encoding: "utf8" }).trim();
 assert.equal(info, "24000,1", "the saved reference is mono 24 kHz");
-console.log("smoke-settings test passed — two language options (incl. off and refused pairs) → saved voices: add (rights confirm) → default");
+assert.ok(fs.existsSync(path.join(proj, "src", "index.js")) && fs.existsSync(voices), "cancelled destroy erased nothing");
+assert.ok(fs.existsSync(process.env.AWASIL_SETTINGS_PATH), "the keys file is still there");
+assert.equal((out.match(/Cancelled — nothing was erased/g) || []).length, 2);
+console.log("smoke-settings test passed — two language options (incl. off and refused pairs) → saved voices: add (rights confirm) → default → destroy cancelled twice");

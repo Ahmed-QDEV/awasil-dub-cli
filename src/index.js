@@ -16,6 +16,7 @@ import { listVoices, saveVoice, removeVoice } from "./pipeline/voiceLibrary.js";
 import { machineInfo, requirementsLines, compactLines, levelOf } from "./pipeline/requirements.js";
 import { ESTIMATES, fmtSize, sizeText, listComponents, rowLine, totals, totalsLines, totalsShort } from "./pipeline/downloads.js";
 import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
+import { planUninstall, planLines, executeUninstall, CONFIRM_WORD } from "./pipeline/uninstall.js";
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
 import { askConfirm, cleanPath, useScriptedAnswers } from "./utils/ui.js";
 import { parseAnswers } from "./utils/scripted.js";
@@ -287,6 +288,30 @@ async function fittingMenu() {
   }
 }
 
+/**
+ * v1.1.1: Settings → "Destroy the tool completely". Lists everything (with sizes), needs the word DELETE typed, then one more yes. Erases what the tool downloaded,
+ * its settings and keys, your jobs and voices, and the tool's own folder (removed by a helper once this program has exited). Never runs from a scripted answer by default.
+ */
+async function destroyTool() {
+  say.title("Destroy the tool completely");
+  const plan = planUninstall(getSettings());
+  if (!plan.items.length) return say.warn("Nothing to erase was found.");
+  planLines(plan).forEach((l) => say.plain(l));
+  say.warn("This CANNOT be undone. Copy anything you want to keep (the Jobs folder holds your transcripts, translations and dubbed files) BEFORE going on.");
+  const typed = await askText(`To go on, type ${CONFIRM_WORD} (anything else cancels):`);
+  if (typed !== CONFIRM_WORD) return say.info("Cancelled — nothing was erased.");
+  if (!(await askConfirm("Last chance: erase everything listed above, and then the tool itself?", false))) return say.info("Cancelled — nothing was erased.");
+  const r = executeUninstall(plan, { onStep: (t) => say.info(t) });
+  r.failed.forEach((f) => say.err(`Could not erase ${f.path}: ${f.error}. Erase it by hand.`));
+  if (r.wingetOk === false) say.warn(`Python could not be removed automatically. Run:  ${plan.wingetUndo[0]}`);
+  if (r.helperStarted) {
+    say.ok("Everything the tool downloaded is erased. The tool's own folder is being removed now.");
+    if (process.platform === "win32") say.info("If an EMPTY folder named awasil-dub-cli remains (PowerShell was inside it), close PowerShell and delete that folder by hand.");
+    process.exit(0);
+  }
+  say.ok(r.failed.length ? "Done, except for what is listed above." : "Done.");
+}
+
 async function settingsMenu() {
   let disk = null; // the sizes are measured once per visit and again after a change (measuring a Python environment takes a moment)
   for (;;) {
@@ -313,9 +338,11 @@ async function settingsMenu() {
       { name: `Saved voices for the voice copy: ${listVoices(config.voices.dir).length} saved${s.voiceProfile ? ` · used every time: ${s.voiceProfile}` : ""}`, value: "voices" },
       { name: `Downloads and disk space  ${gray(totalsShort(disk))}`, value: "disk" },
       { name: `Recommended computer (estimates)  ${gray(`this one: ${levelOf(machineInfo()).replace("below", "BELOW the minimum")}`)}`, value: "specs" },
+      { name: "Destroy the tool completely — erase everything it downloaded, all its files, and the tool itself", value: "destroy" },
       { name: "← Back", value: "back" },
     ]);
     if (c === "back") return;
+    if (c === "destroy") { await destroyTool(); disk = null; }
     if (c === "engine") { await engineMenu(); disk = null; }
     if (c === "disk") { await diskMenu(); disk = null; }
     if (c === "specs") { say.title("Recommended computer"); requirementsLines(machineInfo()).forEach((l) => say.plain(l)); }

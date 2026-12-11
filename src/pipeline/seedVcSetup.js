@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { PROJECT_ROOT } from "../config.js";
+import { PROJECT_ROOT, resolveModelDir } from "../config.js";
 import { pickPython, pythonCandidates } from "../utils/python.js";
 
 export const SEEDVC_REPO = "https://github.com/Plachtaa/seed-vc";
@@ -49,7 +49,7 @@ export function applyPrepare(c) {
 }
 const PREPARE = { from: "requirements.txt", to: SEEDVC_REQUIREMENTS_FILE, skip: SEEDVC_SKIP_PACKAGES };
 
-export const seedVcDirOf = (settings) => path.resolve(PROJECT_ROOT, settings.seedVcDir || path.join("models", "seed-vc"));
+export const seedVcDirOf = (settings) => resolveModelDir(settings.seedVcDir, "seed-vc");
 export const entryScript = (dir) => path.join(dir, "inference.py");
 
 /** v0.14.0: where Seed-VC's own Python environment lives (beside the code folder: models/seed-vc-env) and its python executable. */

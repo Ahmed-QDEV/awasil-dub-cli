@@ -942,6 +942,7 @@ export async function lipSync({ jobId } = {}) {
   if (!vid.hasVideo) return say.err("The source file has no picture (or it was moved), so there is nothing to lip-sync.");
   const dir = jobPath(job, "lipsync");
   const c = await askMenu("What do you want to do?", [
+    { name: "Lip-sync on THIS computer, free (Wav2Lip — the tool installs and runs it; nothing is uploaded)", value: "local" },
     { name: "Send the clips to a lip-sync service AUTOMATICALLY (API: asks which models exist, shows the price, you approve)", value: "api" },
     { name: "Export the clips to send to a lip-sync service BY HAND (only where Urdu replaced English)", value: "export" },
     { name: "Put the lip-synced clips back into the video", value: "compose" },
@@ -955,6 +956,13 @@ export async function lipSync({ jobId } = {}) {
       const hasResults = fs.existsSync(path.join(dir, "done")) && fs.readdirSync(path.join(dir, "done")).length > 0;
       if ((hasResults || fs.existsSync(jobsPath(dir))) && !(await askConfirm("Cut again and delete returned clips? (it DELETES the lip-synced clips already returned and the list of jobs sent to a service)", false))) return;
       await cutClips(ctx, { confirm: true });
+    } else if (c === "local") {
+      if (!fs.existsSync(path.join(dir, "segments.json"))) {
+        say.info("The clips are not cut yet — cutting them now (local only).");
+        status("Cutting clips …");
+        await cutClips(ctx, { confirm: false });
+      }
+      await wav2lipFlow(ctx, s);
     } else if (c === "api") {
       await lipsyncApiFlow(ctx);
     } else {
@@ -1006,7 +1014,7 @@ const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 async function lipsyncApiFlow(ctx) {
   const { job, vid, dir } = ctx;
   let s = ctx.s;
-  const ORDER = ["heygen", "syncso", "wav2lip", "elevenlabs"];
+  const ORDER = ["heygen", "syncso", "elevenlabs"];
   const pid = await askMenu("Which lip-sync service?", [
     ...Object.entries(LIPSYNC_PROVIDERS).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([k, p]) => ({ name: `${p.label}${p.api && !hasKey(p.keyName) ? "   (no key saved yet)" : ""} — ${p.note}`, value: k })),
     { name: "← Back", value: null },
@@ -1018,7 +1026,6 @@ async function lipsyncApiFlow(ctx) {
     status("Cutting clips …");
     await cutClips(ctx, { confirm: false });
   }
-  if (provider.local) return wav2lipFlow(ctx, s);
   if (!provider.api) {
     say.plain(`\n${provider.label}\n`);
     provider.manual.forEach((l, i) => say.plain(`  ${i + 1}. ${l}`));

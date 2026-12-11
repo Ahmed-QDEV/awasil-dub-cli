@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { seedVcDirOf, seedVcEnvDir, envPythonOf, entryScript, SEEDVC_PYTHON_AUTO } from "./seedVcSetup.js";
 import { meanVcDirOf, findRunner, modelPathOf } from "./meanVcSetup.js";
+import { wav2lipDirOf, wav2lipEnvDirOf, wav2lipEntry } from "./wav2lipSetup.js";
 import { resolveDir as fishDirOf } from "../utils/fishLocal.js";
 
 export const MB = 1e6;
@@ -43,6 +44,7 @@ export const ESTIMATES = {
     source: "the same model published as F16 is 175 MB, so F32 is about twice that; the program's size is a guess. The install question shows the real sizes from the servers",
   },
   fish: { bytes: 11 * GB, source: "fishaudio/s2-pro weights: about 9–12 GB depending on the copy (bf16 weights + codec)" },
+  wav2lip: { bytes: 1.6 * GB, source: "Wav2Lip code + CPU PyTorch and packages (≈ 1 GB) + wav2lip_gan.pth (≈ 436 MB) + the face detector (≈ 90 MB); not measured here" },
   python310: { bytes: 25 * MB, source: "the Python 3.10 installer (about 25 MB)" },
 };
 
@@ -139,6 +141,14 @@ export function listComponents(settings, { env = process.env, platform = process
     paths: [mvDir], isComplete: () => !!mvExe && exists(mvModel),
     how: "Settings → Voice-copy engine → MeanVC2, then step 3 → Install it now.",
     note: "Only the folder the tool made is listed; a program or model you put somewhere else yourself is not counted.",
+  });
+
+  const wlDir = wav2lipDirOf(settings);
+  add({
+    id: "wav2lip", estId: "wav2lip", label: "Wav2Lip (free lip-sync on this computer: code + its own Python environment + weights)", group: "voice", needed: false,
+    paths: [wlDir, wav2lipEnvDirOf(wlDir)], isComplete: () => exists(wav2lipEntry(wlDir)) && exists(path.join(wlDir, "checkpoints", "wav2lip_gan.pth")) && exists(envPythonOf(wav2lipEnvDirOf(wlDir), platform)),
+    how: "Step 4 → Lip-sync a dubbed video → Lip-sync on THIS computer → install.",
+    note: "Needs a graphics card to be practical.",
   });
 
   add({

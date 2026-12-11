@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { once } from "node:events";
 import { spawnSync } from "node:child_process";
-import { PROJECT_ROOT } from "../config.js";
+import { PROJECT_ROOT, resolveModelDir } from "../config.js";
 
 export const MEANVC_RELEASE_API = "https://api.github.com/repos/0xShug0/audio.cpp/releases/latest";
 export const MEANVC_RELEASES_PAGE = "https://github.com/0xShug0/audio.cpp/releases";
@@ -22,7 +22,7 @@ export const MEANVC_MODEL_URL = `${MEANVC_MODEL_PAGE}/resolve/main/${MEANVC_MODE
 export const MEANVC_BACKENDS = ["cpu", "vulkan", "cuda", "best"];
 export const MEANVC_PROJECT_DOC = "https://github.com/0xShug0/audio.cpp/blob/main/docs/audio_tools.md";
 
-export const meanVcDirOf = (settings) => path.resolve(PROJECT_ROOT, settings.meanvcDir || path.join("models", "meanvc2"));
+export const meanVcDirOf = (settings) => resolveModelDir(settings.meanvcDir, "meanvc2");
 export const backendOf = (settings) => (MEANVC_BACKENDS.includes(settings.meanvcBackend) ? settings.meanvcBackend : "cpu");
 
 /** The model file: the user's own path (Settings) or the default place inside meanvcDir. */

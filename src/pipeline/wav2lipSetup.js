@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { PROJECT_ROOT } from "../config.js";
+import { PROJECT_ROOT, resolveModelDir } from "../config.js";
 import { downloadFile } from "./meanVcSetup.js";
 import { envPythonOf, findCompatiblePython, gitHead } from "./seedVcSetup.js";
 import { pickPython } from "../utils/python.js";
@@ -35,7 +35,7 @@ export const WAV2LIP_FILES = [
   },
 ];
 
-export const wav2lipDirOf = (settings = {}) => path.resolve(PROJECT_ROOT, settings.wav2lipDir || path.join("models", "wav2lip"));
+export const wav2lipDirOf = (settings = {}) => resolveModelDir(settings.wav2lipDir, "wav2lip");
 export const wav2lipEnvDirOf = (dir) => path.join(path.dirname(dir), "wav2lip-env");
 export const wav2lipEntry = (dir) => path.join(dir, "inference.py");
 

@@ -135,7 +135,7 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `roomMatch` | boolean | `true` (set `false`: no reverb) |
 | `noiseMatch` | boolean | `true` (set `false`: no room tone under muted spans) |
 | `elevenlabsVoiceChosen` | boolean | `false` (true once a voice was chosen/cloned) |
-| `wav2lipDir` | string | `models/wav2lip` (code folder; its Python environment is `models/wav2lip-env`) |
+| `wav2lipDir` | string | `""` (empty = the per-user models folder, `<modelsHome>/wav2lip`; its Python environment is `wav2lip-env` beside it) |
 | `wav2lipCommit` | string | saved after the first install |
 | `natgeoTargetLufs` | number | `-24` |
 | `natgeoTruePeakDb` | number | `-2` |
@@ -161,18 +161,18 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `elevenlabsModel` | string | `"eleven_v3"` |
 | `fishModel` | string | `"s2.1-pro-free"` |
 | `fishBaseUrl` | string | `"https://api.fish.audio"` |
-| `fishLocalDir` | string | `"models/fish-s2-pro"` |
+| `fishLocalDir` | string | `""` (empty = `<modelsHome>/fish-s2-pro`) |
 | `fishReferenceId` | string | `""` |
 | `azureRegion` | string | `""` |
 | `azureVoice` | string | `"ur-PK-AsadNeural"` |
 | `azureRate` | string | `"+0%"` |
 | `voiceConvert` | string | `"ask"` |
 | `voiceRefFile` | string | `""` |
-| `seedVcDir` | string | `"models/seed-vc"` |
+| `seedVcDir` | string | `""` (empty = `<modelsHome>/seed-vc`) |
 | `seedVcCommit` | string | `""` |
 | `vcSteps` | number | `25` |
 | `voiceEngine` | string | `"seedvc"` |
-| `meanvcDir` | string | `"models/meanvc2"` |
+| `meanvcDir` | string | `""` (empty = `<modelsHome>/meanvc2`) |
 | `meanvcExe` | string | `""` |
 | `meanvcModel` | string | `""` |
 | `meanvcBackend` | string | `"cpu"` |
@@ -186,6 +186,8 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `spinner` | string | `"braille"` |
 
 Notes (v1.0.0): `settingsVersion` 5 — a saved `whisperModel` / `detectModel` / `blockSplitModel` of `tiny`/`base`/`small` (and their `.en` forms) becomes `medium` once (only `large-v3` and `medium` are offered; `config.whisper.modelChoices`). `analysisClean` — the last answer to step 1's cleaning question (`off` · `wind` = high-pass 120 Hz · `noise` = high-pass + `afftdn` + low-pass 7 kHz), applied to the analysis copy only. `shortLineSec` / `mergeMaxGapSec` — when a line is marked `SHORT` for the AI and how far apart two lines may be to be merged. `silenceBorrow` — the last resort before a sentence is cut (up to half of the shorter silence next to it, then half of the other). `videoSlow` / `videoSlowMin` — the picture may be slowed down to ×`videoSlowMin` (never below ×0.5 whatever is typed; menu limit 0.5–0.99) where the Urdu still does not fit at `tempoCap`; video results only; the last answer is the next default. `lastResult` (`video`|`audio`), `voiceCheck` (`auto` = convert everything without stopping | `listen` = stop after ONE sentence), `mixStyle` — the last answers of the single stop at the start of step 3. `natgeo*` — the National Geographic style numbers (the official spec was not found; these are public broadcast values and research: 12 LU under the Urdu, −24 LUFS, true peak ≤ −2 dBTP). `voiceEngine` / `meanvc*` — the second voice-copy engine (`meanvcBackend` ∈ `cpu · vulkan · cuda · best`; the tool downloads only the CPU package). `installedByTool` — things the TOOL installed outside its own folders (e.g. `{ python310: true }` after a Windows winget install), so Settings → Downloads and disk space can show the removal command. The shutdown choice is never saved (asked every run, default «do nothing»).
+
+Notes (v1.1.1): models folder. `modelsHome` = `AWASIL_MODELS_DIR` if set, else `<per-user data folder>/models` (Windows `%LOCALAPPDATA%\AwasilDubCLI`, macOS `~/Library/Application Support/AwasilDubCLI`, Linux `$XDG_DATA_HOME` or `~/.local/share/awasil-dub-cli`). A folder setting that is empty or still the old `models/<name>` means "not chosen": an existing `<tool folder>/models/<name>` keeps being used, otherwise the per-user folder is used. A typed absolute path always wins.
 
 Notes (v0.15.0): `pauseBetweenSec` (0.3) · `pauseBeforeRecitationSec` (0.45) · `pauseBeforeRecitationMinSec` (0.15, the floor when the cap is reached) · `pauseAfterRecitationSec` (0.3) replace `minGapSec`, which is deleted from an older settings file (`settingsVersion` 4). `captionsTool` — the settings of STEP 4 *Video editing* (see §12). A packaged copy of Seed-VC's list: `<seedVcDir>/requirements-awasil.txt` (written by the installer; `resemblyzer` left out).
 

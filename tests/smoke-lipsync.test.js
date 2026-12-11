@@ -145,8 +145,7 @@ globalThis.__ANSWERS = [
   }),
   // ---- Wav2Lip (v1.1.1): not installed → the tool says what is missing and offers the install; "Not now" changes nothing on the computer
   ...enterLipSync(),
-  { match: /What do you want to do/, value: "api" },
-  { match: /Which lip-sync service/, value: "wav2lip" },
+  { match: /What do you want to do/, value: "local" },
   { match: /^Wav2Lip$/, value: "skip" },
   ...leaveCaptions(() => { assert.ok(!fs.existsSync(path.join(proj, "models", "wav2lip")), "declining the Wav2Lip install must download nothing"); }),
   ...enterLipSync(),
