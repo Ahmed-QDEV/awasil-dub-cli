@@ -531,7 +531,7 @@ export async function step3(preset) {
   const mp4 = `${base}.mp4`;
   job.dubBase = base;
 
-  // Batch v0.8.0: the final version is ALWAYS "speed up each stretch only as much as needed" — the user decided not to be asked.
+  // Batch v0.8.0: the final version is ALWAYS "speed up each stretch only as much as needed" — nothing is asked.
   const natgeo = plan.mixStyle === "natgeo" ? { style: "natgeo", opts: natgeoOptions(s), audioDuration: fitDur } : null;
   const fit = await render(mp3, "fit", { keepMix: mixWav, ev: fitEv, orig: fitOrig, dur: fitDur, mix: natgeo, givenPlan: bal.plan });
   if (natgeo) {

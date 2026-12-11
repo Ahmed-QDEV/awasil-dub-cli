@@ -11,7 +11,7 @@ export const DEFAULT_WHISPER_MODEL = "large-v3";
 // Batch v0.9.0: bump when a default changes in a way that must reach people who already have a settings.json (see settings.js → migrateSettings).
 export const SETTINGS_VERSION = 5;
 // The defaults of v1.0/v1.1 — a saved value equal to one of these was never chosen by the user, so the migration may replace it.
-// v0.14.0: the speed-up cap went from 1.35 to 1.5 at the user's request (settings version 3).
+// v0.14.0: the speed-up cap went from 1.35 to 1.5 (settings version 3).
 export const OLD_TEMPO_CAP_DEFAULT = 1.35;
 // v0.15.0 (settings version 4): minGapSec (0.12) became pauseBetweenSec; a saved 0.12 was never a choice, and the old key is dropped.
 export const OLD_MODEL_DEFAULTS = { whisperModel: "medium", detectModel: "small", blockSplitModel: "medium" };
@@ -28,7 +28,7 @@ const config = {
     // Files per engine launch. Chunk names are short and relative (c0001.wav) so the
     // command line stays far below Windows' 8191-character limit.
     batchSize: parseInt(process.env.WHISPER_BATCH_SIZE, 10) || 60,
-    // v1.0.0: models smaller than medium were removed at the user's request (they mishear too much to be worth the saved time)
+    // v1.0.0: models smaller than medium were removed (they mishear too much to be worth the saved time)
     modelChoices: ["large-v3", "medium"],
   },
   audio: {
