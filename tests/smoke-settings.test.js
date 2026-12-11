@@ -68,7 +68,7 @@ globalThis.__ANSWERS = [
   { match: /marked SHORT for the AI/, value: 0.6 },
   { match: /Two lines may be merged only if/, value: 1.2 },
   { match: /Dubbing style and fitting/, value: "back" },
-  // v1.1.1: "Destroy the tool completely" — a wrong word cancels, and so does a "no" at the last question; nothing is erased either time
+  // v1.2.0: "Destroy the tool completely" — a wrong word cancels, and so does a "no" at the last question; nothing is erased either time
   { match: /^Settings$/, value: "destroy" },
   { match: /type DELETE/, value: "yes please" },
   { match: /^Settings$/, value: "destroy" },

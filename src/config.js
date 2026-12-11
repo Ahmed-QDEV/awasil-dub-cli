@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PROJECT_ROOT = path.resolve(__dirname, "..");
 
 /**
- * v1.1.1: where programs and models the tool downloads (Seed-VC, Wav2Lip, MeanVC2, Fish) live BY DEFAULT: a per-user data folder, like every other model
+ * v1.2.0: where programs and models the tool downloads (Seed-VC, Wav2Lip, MeanVC2, Fish) live BY DEFAULT: a per-user data folder, like every other model
  * (Whisper's models are in the user's cache too), not inside the tool's own folder — so replacing or deleting the tool folder never loses or leaves them behind.
  * Windows %LOCALAPPDATA%\AwasilDubCLI · macOS ~/Library/Application Support/AwasilDubCLI · Linux $XDG_DATA_HOME or ~/.local/share/awasil-dub-cli.
  * `AWASIL_MODELS_DIR` overrides the whole models folder.

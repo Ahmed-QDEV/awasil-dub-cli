@@ -1115,7 +1115,7 @@ async function lipsyncApiFlow(ctx) {
 }
 
 /**
- * v1.1.1: Wav2Lip, installed and run by the tool. Not ready → offer to install it (git clone, own Python environment, packages, weights checked by SHA-256);
+ * v1.2.0: Wav2Lip, installed and run by the tool. Not ready → offer to install it (git clone, own Python environment, packages, weights checked by SHA-256);
  * ready → run it clip by clip (first clip first), then offer to put the results back. Nothing is uploaded anywhere.
  */
 async function wav2lipFlow(ctx, s) {

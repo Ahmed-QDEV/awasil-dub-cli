@@ -127,7 +127,7 @@ export async function askMenu(message, choices, def) {
   status(null); // Batch v0.9.0: the animation must never run under a question
   const q = { type: "list", name: "v", message, choices, pageSize: 12 };
   if (def !== undefined) q.default = def;
-  // v1.1.1: with a real terminal every option shows its number and the arrow replaces the number (numberedMenu.js); scripted runs and pipes keep the plain list
+  // v1.2.0: with a real terminal every option shows its number and the arrow replaces the number (numberedMenu.js); scripted runs and pipes keep the plain list
   if (!scripted && process.stdin.isTTY && process.stdout.isTTY) return numberedSelect({ message, choices, def });
   const { v } = await prompt([q]);
   return v;

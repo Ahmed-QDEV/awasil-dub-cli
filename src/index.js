@@ -289,7 +289,7 @@ async function fittingMenu() {
 }
 
 /**
- * v1.1.1: Settings → "Destroy the tool completely". Lists everything (with sizes), needs the word DELETE typed, then one more yes. Erases what the tool downloaded,
+ * v1.2.0: Settings → "Destroy the tool completely". Lists everything (with sizes), needs the word DELETE typed, then one more yes. Erases what the tool downloaded,
  * its settings and keys, your jobs and voices, and the tool's own folder (removed by a helper once this program has exited). Never runs from a scripted answer by default.
  */
 async function destroyTool() {

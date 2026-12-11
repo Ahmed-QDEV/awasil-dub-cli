@@ -1,4 +1,4 @@
-// numberedMenu.js — v1.1.1: the terminal side of the numbered menu (see numberedMenuCore.js for the layout and the keys).
+// numberedMenu.js — v1.2.0: the terminal side of the numbered menu (see numberedMenuCore.js for the layout and the keys).
 import readline from "node:readline";
 import chalk from "chalk";
 import { itemName, itemValue, menuLines, moveCursor, jumpTo, startIndex, rowsOf } from "./numberedMenuCore.js";

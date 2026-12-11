@@ -1,4 +1,4 @@
-// wav2lipSetup.js — v1.1.1: Wav2Lip (github.com/Rudrabha/Wav2Lip, open source) installed and run BY THE TOOL, on this computer.
+// wav2lipSetup.js — v1.2.0: Wav2Lip (github.com/Rudrabha/Wav2Lip, open source) installed and run BY THE TOOL, on this computer.
 // The tool never ships its code or weights. It does: git clone → its own Python environment (venv, Python 3.10–3.12) → pip packages → two weight files
 // downloaded from public mirrors and CHECKED against a SHA-256 (the digests were read from the mirrors' own file pages; two independent repositories show the
 // same digest for wav2lip_gan.pth) → runs `inference.py` once per clip.

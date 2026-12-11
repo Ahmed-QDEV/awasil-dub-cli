@@ -143,7 +143,7 @@ globalThis.__ANSWERS = [
       assert.ok(fs.existsSync(J("operations", "lipsync", "segments.json")), "the clips were cut locally");
       assert.ok(!fs.existsSync(J("operations", "lipsync", "_jobs.json")));
   }),
-  // ---- Wav2Lip (v1.1.1): not installed → the tool says what is missing and offers the install; "Not now" changes nothing on the computer
+  // ---- Wav2Lip (v1.2.0): not installed → the tool says what is missing and offers the install; "Not now" changes nothing on the computer
   ...enterLipSync(),
   { match: /What do you want to do/, value: "local" },
   { match: /^Wav2Lip$/, value: "skip" },

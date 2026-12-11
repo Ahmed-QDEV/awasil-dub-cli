@@ -1,4 +1,4 @@
-// numberedMenuCore.js — v1.1.1: a list menu where EVERY option starts with its number, so the person can see how many there are, and where the arrow
+// numberedMenuCore.js — v1.2.0: a list menu where EVERY option starts with its number, so the person can see how many there are, and where the arrow
 // REPLACES the number of the highlighted option:
 //      1. Transcribe a video
 //   ❯     Review / edit the transcript        ← the arrow stands where "2." would be

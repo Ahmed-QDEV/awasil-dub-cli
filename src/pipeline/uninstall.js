@@ -1,4 +1,4 @@
-// uninstall.js — v1.1.1: "Destroy the tool completely" (Settings, last item). Erases EVERYTHING the tool put on this computer, and the tool itself.
+// uninstall.js — v1.2.0: "Destroy the tool completely" (Settings, last item). Erases EVERYTHING the tool put on this computer, and the tool itself.
 // Two parts, so the dangerous one is small and tested:
 //   planUninstall()    — pure-ish: lists what would be erased (with sizes) and REFUSES paths that are not clearly the tool's own.
 //   executeUninstall() — erases the listed things one by one (a failure is reported, the rest continues), then hands the tool's own folder to a small
