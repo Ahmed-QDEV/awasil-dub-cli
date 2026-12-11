@@ -17,7 +17,7 @@ import { formatDuration, formatTime } from "../utils/time.js";
 import { createJob, jobPath, listJobs, loadJob, readJson, writeJson, saveJob, statusAtLeast, statusLabel, tidyAllJobs } from "../jobs.js";
 import { transcribeJob } from "../pipeline/transcribe.js";
 import { cleanChoices, normaliseCleanMode } from "../pipeline/analysisFilter.js";
-import { timed, clockText } from "../utils/clock.js";
+import { timedOp } from "../utils/opClock.js";
 import { slowdownSummary, buildWarpedAudio, buildWarpedVideo } from "../pipeline/slowdown.js";
 import { planBalanced, tierSummary } from "../pipeline/fitting.js";
 import { MIX_STYLES, normaliseMixStyle, natgeoOptions, natgeoSummary } from "../pipeline/natgeo.js";
@@ -87,7 +87,8 @@ function openInEditor(file) {
 // STEP 1 — transcribe (English + Arabic, each word in its own language)
 // ------------------------------------------------------------------------------------------
 // v1.0.0: a long operation reports the machine's clock when it took more than a minute; the picture slowed by the timeline warp is kept here
-const T = (label, fn) => timed(label, fn, { print: say.clock });
+/** v1.2.0: runs a processing/download operation and prints ONE line at its end: 🕐 label — started HH:MM:SS · ended HH:MM:SS (took …). */
+const T = (label, fn) => timedOp(label, fn, { print: say.clock });
 const SLOWED_VIDEO = "video_slowed.mp4";
 /** The picture the dub's timeline belongs to: the slowed copy when step 3 had to slow the picture, otherwise the source video. */
 export const timelineVideoOf = (job) => (job.slowed?.windows > 0 && fs.existsSync(jobPath(job, "work", SLOWED_VIDEO)) ? jobPath(job, "work", SLOWED_VIDEO) : job.sourcePath);
@@ -196,7 +197,7 @@ async function offerRepair(job, file) {
   let rawUnits = [];
   try { rawUnits = readJson(job, "units.raw.json"); } catch { /* optional: only used to measure the speaker's Arabic pace */ }
   try {
-    const r = await repairMixed({ job, units: cur.units, rawUnits, settings: { ...getSettings(), silenceDb: job.silenceDb ?? getSettings().silenceDb }, onStatus: status, scripts: L.scripts });
+    const r = await T("Splitting the mixed lines", () => repairMixed({ job, units: cur.units, rawUnits, settings: { ...getSettings(), silenceDb: job.silenceDb ?? getSettings().silenceDb }, onStatus: status, scripts: L.scripts }));
     status(null);
     fs.copyFileSync(file, jobPath(job, "work", "review.before_autofix.txt"));
     fs.writeFileSync(file, renderReview(r.units, { source: path.basename(job.sourcePath), duration: job.duration, L }), "utf8");
@@ -297,7 +298,7 @@ async function offerAutoTranslate(job, items, s) {
   if (!choice) return false;
   say.info(`Note: the ${jobLangs(job).dubName} text of the video is sent to that provider.`);
   try {
-    const r = await translateWithApi({ items, providerId: choice, settings: s, L: jobLangs(job), onProgress: (t) => status(t) });
+    const r = await T("Translation by the API", () => translateWithApi({ items, providerId: choice, settings: s, L: jobLangs(job), onProgress: (t) => status(t) }));
     status(null);
     const out = jobPath(job, "translation_ur.txt");
     if (r.accepted === 0) {
@@ -576,7 +577,6 @@ export async function step3(preset) {
   });
   say.plain("\n" + rep.join("\n"));
   fs.appendFileSync(path.join(out, "timing_report.txt"), "\n" + rep.join("\n") + "\n", "utf8");
-  say.clock(`Step 3 finished at ${clockText()}`);
   await offerSaveVoice(plan.voice);
 }
 
@@ -681,7 +681,7 @@ export async function offerSeedVcSetup(dir, chk, s) {
     const inst = pythonInstallCommand();
     if (!(await askConfirm(`Install Python ${SEEDVC_PYTHON_AUTO.version} now with Windows' own installer (winget; ${sizeText("python310")})? Your other Pythons stay as they are.`, true))) return null;
     say.info(`→ ${inst.label}`);
-    const r = spawnSync(inst.cmd, inst.args, { stdio: "inherit" });
+    const r = await T("Installing Python", async () => spawnSync(inst.cmd, inst.args, { stdio: "inherit" }));
     if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
     saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } }); // so Settings → Downloads can show how to remove it
     plan = planSetup({ dir, commit: s.seedVcCommit });
@@ -696,7 +696,7 @@ export async function offerSeedVcSetup(dir, chk, s) {
       say.err(`This step failed (${c.label}): ${e.message}\n  Is the Seed-VC download complete? Delete the folder ${dir} and run step 3 again.`);
       return null;
     }
-    const r = spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" });
+    const r = await T(`Seed-VC: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
     if (r.status !== 0) {
       say.err(`This step failed (${c.label}). You can run it yourself:`);
       say.cmd(commandText(c));
@@ -739,7 +739,7 @@ export async function offerMeanVcSetup(s, chk, deps = {}) {
     manualRoute(s, platform).steps.forEach((x) => say.plain(`  ${x}`));
     return null;
   }
-  const r = await installMeanVc(s, plan, { fetchFn, run, platform, onProgress: ({ got, total, item }) => status(`Downloading ${item.name}: ${fmtSize(got)}${total ? ` of ${fmtSize(total)}` : ""}`) });
+  const r = await T("Downloading MeanVC2", () => installMeanVc(s, plan, { fetchFn, run, platform, onProgress: ({ got, total, item }) => status(`Downloading ${item.name}: ${fmtSize(got)}${total ? ` of ${fmtSize(total)}` : ""}`) }));
   status(null);
   if (!r.ok) {
     say.err(r.reason);
@@ -985,7 +985,7 @@ async function cutClips({ job, s, vid, mixWav, dir }, { confirm }) {
   const long = segments.filter((g) => g.long);
   if (long.length) say.warn(`${long.length} clip(s) are longer than your limit (${maxLen} s) because ONE sentence is that long — a sentence is never cut in the middle: ${long.map((g) => g.n).join(", ")}`);
   if (confirm && !(await askConfirm("Cut the clips now?", true))) return false;
-  const r = await exportSegments({ segments, sourceVideo: timelineVideoOf(job), dubWav: mixWav, outDir: dir, video: vid, onProgress: (d, t) => status(`Cutting clips ${d}/${t}`) });
+  const r = await T("Cutting the lip-sync clips", () => exportSegments({ segments, sourceVideo: timelineVideoOf(job), dubWav: mixWav, outDir: dir, video: vid, onProgress: (d, t) => status(`Cutting clips ${d}/${t}`) }));
   status(null);
   say.ok(`${r.manifest.segments.length} clips in:  ${say.path(dir)}`);
   if (confirm) say.info("Read lipsync/README.txt: send each clip to a lip-sync service, save every result in lipsync/done/ with the SAME name, then choose “Put the lip-synced clips back”.");
@@ -999,7 +999,7 @@ async function composeBack({ job, vid, mixWav, dir }) {
   if (missing.length) say.warn(`${missing.length} clip(s) have no lip-synced version yet (${missing.slice(0, 10).join(", ")}${missing.length > 10 ? " …" : ""}): they keep their original frames.`);
   const lipName = `${job.dubBase || "dub_fit"}_lipsync.mp4`; // the lip-sync of the newest dub: its name says what it is
   const out = jobPath(job, "output", lipName);
-  await composeLipsync({ sourceVideo: timelineVideoOf(job), dubWav: mixWav, clips: found, video: vid, workDir: jobPath(job, "work", "compose"), outPath: out, onProgress: status });
+  await T("Putting the lip-synced clips back", () => composeLipsync({ sourceVideo: timelineVideoOf(job), dubWav: mixWav, clips: found, video: vid, workDir: jobPath(job, "work", "compose"), outPath: out, onProgress: status }));
   status(null);
   say.ok(`${lipName}  (${found.length} lip-synced clip(s))  →  ${say.path(out)}`);
   say.plain("\n" + stepReport({ title: "lip-sync (step 4)", files: [out], facts: [`${found.length} clip(s) lip-synced${missing.length ? `, ${missing.length} kept their original frames` : ""}. The file is in output/ next to its dub.`], machine: machineInfo() }).join("\n"));
@@ -1092,7 +1092,7 @@ async function lipsyncApiFlow(ctx) {
   say.warn(`This sends the PICTURE (the faces) of those clips and the dubbed audio to ${provider.label}. Only the stretches where Urdu replaced English — never the Arabic and never the pauses.`);
   if (!(await askConfirm(`Send them to ${provider.label} now?`, false))) return say.info("Nothing was sent.");
 
-  const run = (only) => runLipsyncApi({ manifest, dir, providerId: pid, settings: s, key, model, only, onProgress: ({ done, total }) => status(`Lip-sync ${done}/${total} — waiting for the service (this takes minutes) …`) });
+  const run = (only) => T(`Lip-sync by ${provider.label}`, () => runLipsyncApi({ manifest, dir, providerId: pid, settings: s, key, model, only, onProgress: ({ done, total }) => status(`Lip-sync ${done}/${total} — waiting for the service (this takes minutes) …`) }));
   const report = (r) => {
     status(null);
     if (r.done.length) say.ok(`${r.done.length} clip(s) saved in ${say.path(path.join(dir, "done"))}`);
@@ -1138,7 +1138,7 @@ async function wav2lipFlow(ctx, s) {
   const ffmpegDir = path.isAbsolute(exe) ? path.dirname(exe) : "";
   const go = async (only) => {
     const list = only ? todo.filter((g) => only.includes(g.n)) : todo;
-    const r = await runWav2Lip({ dir: wdir, python: chk.python, clipsDir: dir, clips: list, resize, cpu: !nvidia, ffmpegDir, onProgress: ({ i, total, n }) => status(`Wav2Lip: clip ${n} (${i}/${total}) …`) });
+    const r = await T("Wav2Lip lip-sync", () => runWav2Lip({ dir: wdir, python: chk.python, clipsDir: dir, clips: list, resize, cpu: !nvidia, ffmpegDir, onProgress: ({ i, total, n }) => status(`Wav2Lip: clip ${n} (${i}/${total}) …`) }));
     status(null);
     if (r.done.length) say.ok(`${r.done.length} clip(s) saved in ${say.path(path.join(dir, "done"))}`);
     r.failed.slice(0, 10).forEach((f) => say.warn(`clip ${f.n}: ${f.error} — it keeps the original picture${f.error.startsWith("no face") ? "" : ` (details: _error_wav2lip_${f.n}.log in the lipsync folder)`}`));
@@ -1172,7 +1172,7 @@ async function offerWav2LipSetup(wdir, chk) {
   if (what !== "install") return null;
   if (!hasGit()) {
     if (process.platform === "win32" && hasWinget() && (await askConfirm("Git (needed to download the code) is not installed. Install it now with Windows' own installer (winget)?", true))) {
-      const r = spawnSync("winget", ["install", "-e", "--id", "Git.Git", "--accept-package-agreements", "--accept-source-agreements"], { stdio: "inherit" });
+      const r = await T("Installing Git", async () => spawnSync("winget", ["install", "-e", "--id", "Git.Git", "--accept-package-agreements", "--accept-source-agreements"], { stdio: "inherit" }));
       if (r.status !== 0) { say.err("Git could not be installed. Install it from https://git-scm.com/download/win and run this again."); return null; }
       say.err("Git was installed, but this window cannot see it yet. Close PowerShell, open it again and choose this option again — nothing is lost.");
       return null;
@@ -1186,7 +1186,7 @@ async function offerWav2LipSetup(wdir, chk) {
     if (!win || !hasWinget()) { say.err(`No Python ${SEEDVC_PYTHON_OK.join(" / ")} was found. Install Python ${SEEDVC_PYTHON_AUTO.version} from ${SEEDVC_PYTHON_AUTO.downloadPage} and choose this option again.`); return null; }
     if (!(await askConfirm(`No Python ${SEEDVC_PYTHON_OK.join(" / ")} found. Install Python ${SEEDVC_PYTHON_AUTO.version} now with winget (${sizeText("python310")})? Your other Pythons stay as they are.`, true))) return null;
     const inst = pythonInstallCommand();
-    const r = spawnSync(inst.cmd, inst.args, { stdio: "inherit" });
+    const r = await T("Installing Python", async () => spawnSync(inst.cmd, inst.args, { stdio: "inherit" }));
     if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
     saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } });
     base = findCompatiblePython();
@@ -1196,7 +1196,7 @@ async function offerWav2LipSetup(wdir, chk) {
   const cmds = wav2lipCommands({ dir: wdir, base: base || { cmd: "python", args: [] }, envExists, haveRepo: fs.existsSync(path.join(wdir, "inference.py")), commit: getSettings().wav2lipCommit || "", nvidia });
   for (const c of cmds) {
     say.info(`→ ${c.label}`);
-    const r = spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" });
+    const r = await T(`Wav2Lip: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
     if (r.status !== 0) {
       say.err(`This step failed (${c.label}). You can run it yourself:`);
       say.cmd(commandText(c));
@@ -1207,7 +1207,7 @@ async function offerWav2LipSetup(wdir, chk) {
   const head = gitHead(wdir);
   if (head && !getSettings().wav2lipCommit) saveSettings({ wav2lipCommit: head });
   say.info("→ download the weight files (checked by SHA-256)");
-  const w = await fetchWeights({ dir: wdir, onProgress: ({ got, total, file }) => status(`${file.id}: ${(got / 1e6).toFixed(0)}${total ? ` / ${(total / 1e6).toFixed(0)}` : ""} MB`) });
+  const w = await T("Downloading the Wav2Lip weights", () => fetchWeights({ dir: wdir, onProgress: ({ got, total, file }) => status(`${file.id}: ${(got / 1e6).toFixed(0)}${total ? ` / ${(total / 1e6).toFixed(0)}` : ""} MB`) }));
   status(null);
   if (w.failed.length) {
     w.failed.forEach((f) => { say.err(`${f.id} could not be downloaded:`); f.errors.forEach((e) => say.plain(`    ${e}`)); });

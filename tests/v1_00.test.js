@@ -270,21 +270,21 @@ await test("cleaning the ANALYSIS copy: the modes, the exact ffmpeg arguments, a
   const plain = path.join(tmp, "voice_off.wav"); ff(AF.analysisCopyArgs(voice, plain, "off")); near(meanVolume(plain), meanVolume(voice), 0.3, "off changes nothing");
 });
 
-const CK = await import("../src/utils/clock.js");
-await test("the clock: HH:MM:SS (and with a date); timed() prints only when an operation took more than a minute — also when it failed — and returns the result", async () => {
+const CK = await import("../src/utils/opClock.js");
+await test("the clock: HH:MM:SS; an operation prints NOTHING at its start and ONE line at its end (start · end · duration), also when it failed; the result is returned", async () => {
   const d = new Date(2026, 11, 2, 14, 5, 9);
-  assert.equal(CK.clockText(d), "14:05:09"); assert.equal(CK.clockText(d, { withDate: true }), "2026-12-02 14:05:09"); assert.equal(CK.clockText(new Date(2026, 0, 3, 1, 2, 3)), "01:02:03");
-  assert.equal(CK.LONG_OPERATION_MS, 60_000);
-  let t = 0; const lines = [];
-  const opts = { print: (x) => lines.push(x), now: () => t, clock: () => d };
-  assert.equal(await CK.timed("Quick", async () => { t += 59_000; return 42; }, opts), 42); assert.deepEqual(lines, [], "under a minute: silent");
-  assert.equal(await CK.timed("The transcription", async () => { t += 192_000; return "ok"; }, opts), "ok");
-  assert.deepEqual(lines, ["The transcription ended at 14:05:09 (took 3m 12s)"]);
-  await assert.rejects(CK.timed("The voice copy", async () => { t += 61_000; throw new Error("boom"); }, opts), /boom/);
-  assert.equal(lines.length, 2); assert.match(lines[1], /^The voice copy ended at 14:05:09 \(took 1m 1s\)$/);
+  assert.equal(CK.clockText(d), "14:05:09"); assert.equal(CK.clockText(new Date(2026, 0, 3, 1, 2, 3)), "01:02:03");
+  const times = [new Date(2026, 11, 2, 14, 5, 9), new Date(2026, 11, 2, 14, 8, 21)]; let k = 0; const lines = [];
+  const opts = { print: (x) => lines.push(x), clock: () => times[Math.min(k++, 1)] };
+  assert.equal(await CK.timedOp("The transcription", async () => { assert.deepEqual(lines, [], "nothing at the start"); return "ok"; }, opts), "ok");
+  assert.deepEqual(lines, ["The transcription — started 14:05:09 · ended 14:08:21 (took 3m 12s)"]);
+  k = 0; lines.length = 0;
+  await assert.rejects(CK.timedOp("The voice copy", async () => { throw new Error("boom"); }, opts), /boom/);
+  assert.deepEqual(lines, ["The voice copy — started 14:05:09 · stopped by an error 14:08:21 (took 3m 12s)"]);
+  assert.equal(CK.endLine("X", new Date(2026, 11, 2, 23, 59, 0), new Date(2026, 11, 3, 0, 1, 0)), "X — started 23:59:00 · ended 2026-12-03 00:01:00 (took 2m 0s)", "another day → the date is shown");
   const real = []; const orig = console.log; console.log = (...a) => real.push(a.join(" "));
-  try { UI.say.clock("Awasil Dub started at 14:05:09"); } finally { console.log = orig; }
-  assert.match(real[0], /Awasil Dub started at 14:05:09/);
+  try { UI.say.clock("X — started 14:05:09 · ended 14:08:21 (took 3m 12s)"); } finally { console.log = orig; }
+  assert.match(real[0], /^🕐 X — started 14:05:09/);
 });
 
 // =====================================================================================================

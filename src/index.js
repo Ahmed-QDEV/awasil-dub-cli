@@ -1,6 +1,6 @@
 // index.js — main menu. Numbering: 1 Transcribe · 2 Review (builds the translation request) · 3 Urdu audio · 4 Video editing (captions; lip-sync is inside it) · S Settings.
 import { banner, say, askMenu, askNumber, askText, askSecret, pause, gray } from "./utils/ui.js";
-import { clockText } from "./utils/clock.js";
+import { clockText } from "./utils/opClock.js";
 import { MIX_STYLES, normaliseMixStyle } from "./pipeline/natgeo.js";
 import { KEY_PROVIDERS, hasKey, getKey, setKey, maskKey, assertNotOpenAi, keysPath } from "./api/keys.js";
 import { TRANSLATE_PROVIDERS } from "./api/aiProviders.js";
@@ -409,7 +409,7 @@ export async function main(options = {}) {
     useScriptedAnswers(script, (l) => say.info(`[answer] ${l}`));
   }
   banner();
-  say.clock(`Started — the computer's clock: ${clockText(new Date(), { withDate: true })}`);
+  say.clock(`The tool started at ${new Date().toLocaleDateString("en-CA")} ${clockText()}`);
   for (;;) {
     const c = await askMenu("What do you want to do?", [
       { name: `1  Transcribe a video  (${menuLangs()}, each in its own language)`, value: "1" },
@@ -420,7 +420,6 @@ export async function main(options = {}) {
       { name: "Q  Quit", value: "q" },
     ]);
     try {
-      if (["1", "2", "3", "4"].includes(c)) say.clock(`Step ${c} started at ${clockText()}`);
       if (c === "1") compactLines(machineInfo()).forEach((l) => say.info(l)); // v1.0.0: the recommended computer, in the interface (estimates)
       if (c === "1") await step1();
       else if (c === "2") await step2();

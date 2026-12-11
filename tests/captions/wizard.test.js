@@ -205,21 +205,17 @@ test("settings: a refused key (e.g. an OpenAI key) is reported and not kept", as
   assert.ok(SettingsError);
 });
 
-test("v1.0.0: transcription, translation and export that take more than a minute end with the computer's clock; quicker ones print nothing", async () => {
-  const run = async (stepMs) => {
-    const dir = await tmpDir();
-    const video = path.join(dir, "lecture.mp4");
-    await fs.writeFile(video, "fake");
-    const store = await standaloneStore(dir);
-    const io = scriptedIo(["start", video, "ar", "translate", "en", "fiqh", "next", "next", "full", "", "", "high", "y", "y", "finish", "exit"]);
-    let t = 0;
-    await runWizard({ io, settingsStore: store, deps: { dryRun: true, retryDelayMs: 0, root: dir, now: () => (t += stepMs), clock: () => new Date(2026, 11, 2, 14, 5, 9) } });
-    return io.out.join("\n");
-  };
-  const slow = await run(100_000); // every clock reading is 100 s later than the one before
-  assert.match(slow, /The transcription ended at 14:05:09 \(took 1m 40s\)/);
-  assert.match(slow, /The translation ended at 14:05:09/);
-  assert.match(slow, /The export ended at 14:05:09/);
-  const quick = await run(10);
-  assert.ok(!/ended at/.test(quick), "nothing is printed for an operation under a minute");
+test("v1.2.0: transcription, translation and export each end with ONE clock line (start · end · duration), nothing at their start", async () => {
+  const dir = await tmpDir();
+  const video = path.join(dir, "lecture.mp4");
+  await fs.writeFile(video, "fake");
+  const store = await standaloneStore(dir);
+  const io = scriptedIo(["start", video, "ar", "translate", "en", "fiqh", "next", "next", "full", "", "", "high", "y", "y", "finish", "exit"]);
+  let k = 0;
+  await runWizard({ io, settingsStore: store, deps: { dryRun: true, retryDelayMs: 0, root: dir, clock: () => new Date(2026, 11, 2, 14, 5, 9 + 100 * (k++ % 2)) } });
+  const out = io.out.join("\n");
+  for (const what of ["The transcription", "The translation", "The export"]) {
+    assert.match(out, new RegExp(`🕐 ${what} — started 14:05:09 · ended 14:06:49 \\(took 1m 40s\\)`));
+    assert.ok(!new RegExp(`🕐 ${what} — started \\d\\d:\\d\\d:\\d\\d$`, "m").test(out), "no start-only line");
+  }
 });

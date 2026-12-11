@@ -25,7 +25,7 @@ import { reconcileCues, replaceInCues, setCueText, setQuranFlag } from "./transc
 import { formatSrt, parseSrt } from "./utils/srt.js";
 import { cleanPath, baseNameNoExt, formatClock } from "./utils/helpers.js";
 import { maskKey } from "./settings.js";
-import { timed } from "../utils/clock.js";
+import { timedOp as timedOperation } from "../utils/opClock.js";
 
 const TOTAL_STEPS = 4;
 
@@ -50,8 +50,8 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
   const root = deps.root ?? PROJECT_ROOT; // output and work folders are relative to the tool's folder
   const WORK_DIR = path.join(root, "Captions", "operations"); // temp files (transcripts, .ass, edit files): never mixed with the videos
   const print = (s = "") => io.print(s);
-  // v1.0.0: an operation that took more than a minute ends with the computer's clock ("The transcription ended at 14:05:09 (took 3m 12s)"); deps.now / deps.clock let a test skip the waiting
-  const timedOp = (key, fn) => timed(t(key), fn, { print, now: deps.now, clock: deps.clock });
+  // v1.2.0: every operation ends with ONE line holding its start and end times ("🕐 The transcription — started 14:05:09 · ended 14:08:21 (took 3m 12s)"); deps.clock lets a test fix the time
+  const timedOp = (key, fn) => timedOperation(t(key), fn, { print: (l) => print(`🕐 ${l}`), clock: deps.clock });
   const retryDelay = deps.retryDelayMs ?? 800;
 
   const header = (n) => (io.title ?? print)(t("step.header", { n, total: TOTAL_STEPS, title: t(`step.${n}.title`) }));
