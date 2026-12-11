@@ -1,10 +1,10 @@
-// requirements.js — v1.0.0: what computer the tool needs to be PRACTICAL (maintainer request 2026-12-05), shown in Settings, at the start of step 1, and written in README / USER_GUIDE.
+// requirements.js — v1.0.0: what computer the tool needs to be PRACTICAL , shown in Settings, at the start of step 1, and written in README / USER_GUIDE.
 //
-// EVERYTHING HERE IS AN ESTIMATE. It was not measured on the maintainer's computer. Where it comes from:
+// EVERYTHING HERE IS AN ESTIMATE. It was not measured on every computer. Where it comes from:
 //   • Whisper large-v3 / medium through faster-whisper (CTranslate2, int8): published benchmarks of the faster-whisper project and community reports. They DISAGREE on the CPU speed of
 //     large-v3 (from about 0.5× up to about 2.5× the length of the audio, depending on the processor), so a range is given. On a GPU the same model is roughly 10–15× faster and needs
 //     about 3 GB of video memory (int8) to 4.5–6 GB (fp16).
-//   • Seed-VC: its README recommends a GPU (diffusion, 25 steps by default); no CPU speed is published; the only measurement is the maintainer's: about 12 h for 10 min of speech on a CPU-only Windows PC (2026-12-05).
+//   • Seed-VC: its README recommends a GPU (diffusion, 25 steps by default); no CPU speed is published; the only measurement available: about 12 h for 10 min of speech on a CPU-only Windows PC (2026-12-05).
 //   • MeanVC2 and the local Urdu voice (Meta MMS-TTS): small models; not measured here.
 // The tool also measures its own speed in step 1 and prints "time left" — trust that number over these.
 import os from "node:os";
@@ -30,11 +30,11 @@ export const DISK_PARTS = [
 
 /** Time for a 10-minute video on the RECOMMENDED computer without a graphics card. Multiply for longer videos. */
 export const TIMES = [
-  ["Step 1 — text, large-v3", "measured by the maintainer: a 70-second video took 7 min on a 12-core PC without a graphics card (about 6× the audio length), so a 10-minute video ≈ 1 hour. The estimates this tool printed before (10–40 min) were too optimistic"],
+  ["Step 1 — text, large-v3", "measured: a 70-second video took 7 min on a 12-core PC without a graphics card (about 6× the audio length), so a 10-minute video ≈ 1 hour. The estimates this tool printed before (10–40 min) were too optimistic"],
   ["Step 1 — text, medium", "roughly half of large-v3 (not measured here)"],
   ["Step 3 — local Urdu voice", "≈ 1–5 min"],
   ["Step 3 — copy the speaker's voice, MeanVC2", "minutes (not tested on real Urdu)"],
-  ["Step 3 — copy the speaker's voice, Seed-VC", "very slow without a graphics card: the maintainer measured about 12 hours for 10 minutes of speech on his CPU-only PC; an NVIDIA card is strongly recommended"],
+  ["Step 3 — copy the speaker's voice, Seed-VC", "very slow without a graphics card: about 12 hours for 10 minutes of speech were measured on a CPU-only PC; an NVIDIA card is strongly recommended"],
   ["Step 3 — fitting + mixing + the video", "≈ 2–8 min; if the picture is slowed it is re-encoded as a whole (adds roughly 0.5–2× the video's length)"],
   ["Step 4 — captions: text", "none for a video this tool dubbed (the Urdu text is reused); otherwise as step 1"],
   ["Step 4 — captions: burned into the video", "≈ 0.5–2× the video's length"],

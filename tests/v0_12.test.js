@@ -1,5 +1,5 @@
-// v0.12.0 — (1) the AI prompt and the reply reader, tested on the REAL broken reply an AI produced for the maintainer
-//          (2) the job folder: everything the maintainer never touches lives in Jobs/<id>/operations/
+// v0.12.0 — (1) the AI prompt and the reply reader, tested on the REAL broken reply an AI produced for the user
+//          (2) the job folder: everything the user never touches lives in Jobs/<id>/operations/
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -30,7 +30,7 @@ await test("the REAL broken reply (one line, \\[L002], lost '[', twice, first co
   assert.equal(r.byId.get("L003"), "بالکل اس جگہ پر۔");
   assert.ok(r.byId.get("L005").includes("نماز کے قریب نہ جاؤ"), "the sentence that contains a colon and a second sentence stays whole in L005");
   for (const [, t] of r.byId) assert.ok(!t.includes("\\") && !t.includes("[") && !t.includes("]"), t);
-  assert.ok(r.warnings.some((w) => /L001: appeared 2 times/.test(w)), "the maintainer is told that the reply held the lines twice");
+  assert.ok(r.warnings.some((w) => /L001: appeared 2 times/.test(w)), "the user is told that the reply held the lines twice");
 });
 await test("only the no-space copy → an error that says what to ask the AI (never silently accepted)", () => {
   const r = parseTranslation(NOSPACE, ids(6));

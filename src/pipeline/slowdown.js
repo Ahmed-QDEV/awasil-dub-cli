@@ -59,7 +59,7 @@ export function planWithSlowdown({ events, durations, sched, audioDuration, minF
   const factors = events.map((_, i) => Math.min(1, Math.max(0.5, perEvent?.initFactors?.[i] ?? 1))); // v1.0.0: the picture's FORCED share (balanced fitting) is there from the start
   const idxOfTts = new Map(events.map((e, i) => [e.ttsId, i]).filter(([k]) => k));
   const lenOf = (i) => (events[i + 1]?.start ?? audioDuration) - events[i].start; // original length of window i
-  // The order of the maintainer: speed-up to the cap → slow the picture (down to minFactor) → only then borrow silences (planSchedule's borrowSilence). So the rounds below
+  // The order: speed-up to the cap → slow the picture (down to minFactor) → only then borrow silences (planSchedule's borrowSilence). So the rounds below
   // are planned WITHOUT borrowing; the last plan is made with it.
   const build = (borrow = false) => {
     const windows = windowsFromFactors(events, factors, audioDuration);

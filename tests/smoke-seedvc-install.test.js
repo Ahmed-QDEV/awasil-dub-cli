@@ -77,7 +77,7 @@ function computer({ python310 = false, python311 = false, winget = false } = {})
   fs.writeFileSync(log, "");
   fs.writeFileSync(path.join(bin, "_env_py"), ENV_PY);
   put("git", GIT);
-  put("python3", basePy("3.13")); put("python", basePy("3.13"));          // the maintainer's Python 3.13
+  put("python3", basePy("3.13")); put("python", basePy("3.13"));          // a Python 3.13
   for (const v of ["3.10", "3.11", "3.12"]) put(`python${v}`, v === "3.10" && python310 ? basePy("3.10") : v === "3.11" && python311 ? basePy("3.11") : DEAD);
   put("_py_template", basePy("3.13"));                                     // what `py` becomes once winget "installs Python": it knows -3.10
   if (winget) put("winget", WINGET);
@@ -151,7 +151,7 @@ await test("S3: Windows without a suitable Python → asks, winget installs Pyth
   assert.ok(log.indexOf("WINGET") < log.indexOf("VENV") && log.indexOf("VENV") < log.indexOf("ENVPIP"));
   assert.match(result.python.cmd, /seed-vc-env\/Scripts\/python\.exe$/);
 });
-await test("S3b: the maintainer says no to installing Python → nothing runs", async () => {
+await test("S3b: the user says no to installing Python → nothing runs", async () => {
   const c = computer({ winget: true });
   const { result } = await run(c, [INSTALL, { match: /Install Python 3\.10 now/, value: false }], "win32");
   assert.equal(result, null); assert.equal(c.read(), "");

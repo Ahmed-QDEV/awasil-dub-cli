@@ -32,7 +32,7 @@ await test("only 3.10–3.12 are accepted, 3.10 first (the project's own suggest
   assert.deepEqual(S.findCompatiblePython({ run: fakeRun({ python: "3.13", "py -3.12": "3.12", "py -3.11": "3.11" }), candidates: cands }).version, "3.11");
   assert.equal(S.findCompatiblePython({ run: fakeRun({ python: "3.13", "py -3.12": "3.12" }), candidates: cands }).version, "3.12");
 });
-await test("the maintainer's case — only Python 3.13 (and 3.9, 3.14) → none is suitable", () => {
+await test("a case with only Python 3.13 (and 3.9, 3.14) → none is suitable", () => {
   const cands = [{ cmd: "python", args: [] }, { cmd: "python3", args: [] }, { cmd: "py", args: ["-3.9"] }];
   assert.equal(S.findCompatiblePython({ run: fakeRun({ python: "3.13", python3: "3.14", "py -3.9": "3.9" }), candidates: cands }), null);
   assert.equal(S.pythonVersionOf({ cmd: "x", args: [] }, () => ({ status: 1, error: new Error("x") })), "");
@@ -78,7 +78,7 @@ await test("planSetup: base found / Python missing (needPython) / environment al
   assert.deepEqual(S.seedVcCandidates(dir, "win32")[0], { cmd: envPy, args: [] }, "the environment's Python is tried first when checking Seed-VC");
   assert.ok(!S.seedVcCandidates(path.join(tmp, "other", "seed-vc"), "win32").some((x) => x.cmd.includes("seed-vc-env")));
 });
-await test("the Python install command: winget, Python 3.10, no questions asked by winget itself (the tool asked the maintainer first)", () => {
+await test("the Python install command: winget, Python 3.10, no questions asked by winget itself (the tool asked the user first)", () => {
   const c = S.pythonInstallCommand();
   assert.deepEqual(c.args, ["install", "-e", "--id", "Python.Python.3.10", "--accept-package-agreements", "--accept-source-agreements"]);
   assert.equal(S.hasWinget(() => ({ status: 0 })), true);
@@ -102,7 +102,7 @@ await test("a saved 1.35 (the old default) becomes 1.5; any other saved value is
   assert.deepEqual([g.tempoCap, g.silenceDb], [1.5, -30]);
   assert.equal(JSON.parse(fs.readFileSync(process.env.DUB_SETTINGS_PATH, "utf8")).tempoCap, 1.5, "written back once");
 });
-await test("with the cap 1.5 a sentence that needs ×1.45 now fits; one that needs ×1.71 is still cut (the maintainer's L013 needs a shorter translation or a cap of 1.8)", () => {
+await test("with the cap 1.5 a sentence that needs ×1.45 now fits; one that needs ×1.71 is still cut (a sentence like L013 needs a shorter translation or a cap of 1.8)", () => {
   const ev = buildTimeline(buildScript([{ id: "a", lang: "en", start: 0, end: 3, text: "a" }, { id: "k", lang: "ar", start: 3.2, end: 4, text: "" }, { id: "b", lang: "en", start: 4.2, end: 5.4, text: "b" }, { id: "k2", lang: "ar", start: 6.4, end: 8, text: "" }]), new Map([["L001", "x"], ["L002", "y"]]));
   // room of the first = 3.2 − 0.06 = 3.14 s (it may use the pause), of the second = 6.4 − 0.06 − 4.2 = 2.14 s
   const urdu = (a, b) => new Map([["u0001", a], ["u0002", b], ["u0003", 1]]);

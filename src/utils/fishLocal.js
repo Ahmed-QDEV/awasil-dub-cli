@@ -13,7 +13,7 @@ export const FISH_LINKS = {
   weights: "https://huggingface.co/fishaudio/s2-pro",
   selfHosting: "https://docs.fish.audio/developer-guide/self-hosting/introduction",
 };
-export const LICENCE_NOTE = "Licence (as quoted by the maintainer, not checked by the tool): the S2-Pro weights are free for research / non-commercial use; commercial use needs a licence from Fish Audio. Read the licence on the model page first.";
+export const LICENCE_NOTE = "Licence (as quoted to the tool's author, not checked by the tool): the S2-Pro weights are free for research / non-commercial use; commercial use needs a licence from Fish Audio. Read the licence on the model page first.";
 
 export const resolveDir = (dir) => path.resolve(PROJECT_ROOT, dir || "models/fish-s2-pro");
 

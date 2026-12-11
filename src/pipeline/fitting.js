@@ -1,6 +1,6 @@
 // fitting.js — v1.0.0: BALANCED fitting. The three levers — speeding the Urdu up (cap, default ×1.5), slowing the picture (never below ×0.85) and borrowing the silence before the
 // sentence (up to half of it; the silence after it too as a last resort) — are used TOGETHER and a little each, never one after another up to its limit: over-using any single
-// one is audible or visible and sounds unprofessional (maintainer, 2026-12-07).
+// one is audible or visible and sounds unprofessional .
 //
 // Every sentence that needs help gets an EFFORT e (0 … 1, in steps of 0.1) — the share of each lever's range that is used on purpose:
 //     speed   ×(1 + e·(cap − 1))                       ← easy lever 1

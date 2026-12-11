@@ -4,7 +4,7 @@
 //   • State lives in lipsync/_jobs.json: { provider, model, jobs: { seg_001: { jobId, status, submittedAt, finishedAt?, error? } } }.
 //   • Resume: a clip that already has a result is skipped; a clip that was sent but not finished is NOT sent again (its job id is polled).
 //   • A failing clip is recorded and the others go on. 401/403 and 402 (plan/payment) stop the whole run at once.
-//   • Nothing here asks the maintainer anything: consent, the estimate and the one-clip trial are the caller's job (stages.js).
+//   • Nothing here asks the user anything: consent, the estimate and the one-clip trial are the caller's job (stages.js).
 import fs from "node:fs";
 import path from "node:path";
 import { mapLimit, probeDuration } from "../utils/ffmpeg.js";

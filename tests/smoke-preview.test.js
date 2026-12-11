@@ -1,4 +1,4 @@
-// v1.0.0 — PREVIEW + interrupt-and-resume: step 3 with a preview, the maintainer says "stop" after it, then runs step 3 again without a preview. Derived from smoke.test.js.
+// v1.0.0 — PREVIEW + interrupt-and-resume: step 3 with a preview, the user says "stop" after it, then runs step 3 again without a preview. Derived from smoke.test.js.
 // End-to-end smoke test of the whole menu flow (steps 1→4) with:
 //   • REAL ffmpeg/ffprobe  • a FAKE transcription engine  • stubbed chalk/inquirer (scripted answers).
 // It runs inside a temporary copy of the project, so your real folders are never touched.
@@ -72,7 +72,7 @@ globalThis.__ANSWERS = [
       const req = fs.readFileSync(J("translation_request.txt"), "utf8");
       assert.match(req, /\[L001\] This is English sentence one\.\n>>> ARABIC RECITATION \(stays as recorded\)\n\[L002\] This is English sentence 2\./);
       // the "AI" answers (messy on purpose)
-      // the maintainer pastes the reply UNDER "past here" and leaves the placeholder in: it must still work
+      // the user pastes the reply UNDER "past here" and leaves the placeholder in: it must still work
       fs.writeFileSync(J("translation_ur.txt"), "past here\n```\n**[L001]** یہ پہلا جملہ ہے۔\n[L002]: اور یہ دوسرا جملہ ہے۔\n```\n");
       return "3";
   } },
@@ -86,7 +86,7 @@ globalThis.__ANSWERS = [
   { match: /Copy the speaker/, value: "no" },
   { match: /WHOLE dub/, value: () => {
       assert.ok(fs.existsSync(J("output", "preview.mp3")), "preview.mp3 is made");
-      assert.ok(!fs.existsSync(dubOut("mp3")), "the whole dub is not made before the maintainer agrees");
+      assert.ok(!fs.existsSync(dubOut("mp3")), "the whole dub is not made before the user agrees");
       return false;
   } },
   // ---- the rerun: no preview this time, the whole dub

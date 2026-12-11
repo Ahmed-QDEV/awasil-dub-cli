@@ -71,7 +71,7 @@ globalThis.__ANSWERS = [
       const req = fs.readFileSync(J("translation_request.txt"), "utf8");
       assert.match(req, /\[L001\] This is English sentence one\.\n>>> ARABIC RECITATION \(stays as recorded\)\n\[L002\] This is English sentence 2\./);
       // the "AI" answers (messy on purpose)
-      // the maintainer pastes the reply UNDER "past here" and leaves the placeholder in: it must still work
+      // the user pastes the reply UNDER "past here" and leaves the placeholder in: it must still work
       fs.writeFileSync(J("translation_ur.txt"), "past here\n```\n**[L001]** یہ پہلا جملہ ہے۔\n[L002]: اور یہ دوسرا جملہ ہے۔\n```\n");
       return "3";
   } },

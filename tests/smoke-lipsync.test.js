@@ -157,7 +157,7 @@ globalThis.__ANSWERS = [
   { match: /Try only the FIRST clip first/, value: true },
   { match: /Send the remaining clips/, value: () => {
       const made = fs.readdirSync(J("operations", "lipsync", "done"));
-      assert.deepEqual(made, ["seg_001.mp4"], "ONE clip before the maintainer is asked about the rest");
+      assert.deepEqual(made, ["seg_001.mp4"], "ONE clip before the user is asked about the rest");
       assert.equal(heygenCalls().filter((h) => h.url.endsWith("/v3/lipsyncs") && h.method === "POST").length, 1);
       return true;
   } },

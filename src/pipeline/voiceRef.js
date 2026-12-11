@@ -4,7 +4,7 @@
 //   • buildReference() — cuts those stretches (mono, short gaps between them) into work/voice_ref.wav with ffmpeg.
 // What it can judge: loudness contrast (speech clearly above the pauses and above the sound around it), no Arabic/kept speech inside or touching
 // the stretch. What it CANNOT judge: quiet background music or a second voice at the same loudness. That is why the tool always prints the path
-// and asks the maintainer to listen to the sample once, and why `voiceRefFile` lets him give his own file instead.
+// and asks the user to listen to the sample once, and why `voiceRefFile` lets the user give their own file instead.
 import { ffmpeg } from "../utils/ffmpeg.js";
 
 export const REF = { minTotal: 15, maxTotal: 25, floor: 5, minLine: 1.5, maxPieces: 3, gap: 0.2, rate: 24000 };

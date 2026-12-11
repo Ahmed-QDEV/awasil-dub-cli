@@ -5,9 +5,9 @@
 // The only engine that must understand the source is Whisper (it runs on this computer, on the CPU; the model size, not the language, decides the speed). So the list is
 // Whisper's own languages that it handles with acceptable accuracy. The figures are the word error rates (%) of the multilingual Whisper "large-v2" model on the FLEURS
 // test set, read from the Whisper paper (Radford et al. 2022, appendix D.2.4). For Chinese, Japanese and Thai the paper counts characters, not words (CER).
-// v0.15.0 — the maintainer's limit: a language whose error is ABOVE 10 % is NOT offered to translate and dub (a misheard word becomes a wrong sentence in Urdu), and no code can be
+// v0.15.0 — the limit: a language whose error is ABOVE 10 % is NOT offered to translate and dub (a misheard word becomes a wrong sentence in Urdu), and no code can be
 // typed by hand any more.
-// v1.0.0 — the maintainer's PRINCIPLE for the language to IGNORE (2026-12-04): ignored speech is never translated, only recognised and kept exactly as recorded, so its accuracy does not
+// v1.0.0 — the PRINCIPLE for the language to IGNORE: ignored speech is never translated, only recognised and kept exactly as recorded, so its accuracy does not
 // matter; what matters is that its WORD is easy to tell apart from the dubbed language — i.e. that it is written in a different script (Arabic, Chinese, Korean, Hindi, Russian, Thai …
 // next to Latin letters). Then the automatic hiding ("…") and the automatic split of mixed lines work from the letters alone. Two languages that share a script can still be ignored when
 // the ignored one is within the 10 % limit (it cannot be told apart by letters, so Whisper's language identification has to be good enough).

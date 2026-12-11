@@ -320,7 +320,7 @@ await test("slow-down: time is warped by the windows; the factors become windows
   assert.deepEqual(SL.windowsFromFactors(ev, [0.8, 1], 10), [{ start: 0, end: 2, factor: 0.8, eventId: "a" }]);
   assert.equal(SL.SLOW_MIN_FACTOR, 0.85);
 });
-await test("the order of the maintainer: cap ×1.5 → picture slowed (never below ×0.85, only as much as needed) → silence borrowed → only then cut", () => {
+await test("the order: cap ×1.5 → picture slowed (never below ×0.85, only as much as needed) → silence borrowed → only then cut", () => {
   const sched = { ...SCHED, borrowSilence: true };
   const plan = (R, ev = [keep(0, 1), ur(1, 3, 3.5), keep(6, 8)]) => SL.planWithSlowdown({ events: ev, durations: durs(R), sched, audioDuration: 10 });
   let r = plan(3.0);

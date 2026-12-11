@@ -130,9 +130,9 @@ export function renderRequest(partItems, { partIndex = 1, partCount = 1, L = nul
 }
 
 // ---------------------------------------------------------------------------------------
-// The reply file. Batch v0.9.0: it is created for the maintainer with one line, `past here`, so there is something to paste INTO (the AI prompt never mentions it).
+// The reply file. Batch v0.9.0: it is created for the user with one line, `past here`, so there is something to paste INTO (the AI prompt never mentions it).
 // ---------------------------------------------------------------------------------------
-export const PLACEHOLDER = "past here"; // the maintainer's own words (Q7) — kept literally, even though the English word is "paste"
+export const PLACEHOLDER = "past here"; // the exact wording — kept literally, even though the English word is "paste"
 const PLACEHOLDER_LINE = /^[\s>*_\-•#]*(?:past|paste)\s+here\W*$/i;
 
 /** True when the reply file holds nothing but the placeholder (or nothing at all): the AI's reply has not been pasted yet. */
@@ -176,7 +176,7 @@ export function parseTranslation(raw, lines) {
   for (const rawLine of normalized.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || /^```/.test(line)) continue;
-    if (PLACEHOLDER_LINE.test(line)) continue; // Batch v0.9.0: the placeholder is not a translation, wherever the maintainer left it (above, below or between the pasted lines)
+    if (PLACEHOLDER_LINE.test(line)) continue; // Batch v0.9.0: the placeholder is not a translation, wherever the user left it (above, below or between the pasted lines)
     if (ECHO.test(line)) { lastId = null; continue; }
     const m = line.match(LINE_START);
     if (m) {

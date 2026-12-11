@@ -10,8 +10,8 @@ export const PROJECT_ROOT = path.resolve(__dirname, "..");
 export const DEFAULT_WHISPER_MODEL = "large-v3";
 // Batch v0.9.0: bump when a default changes in a way that must reach people who already have a settings.json (see settings.js → migrateSettings).
 export const SETTINGS_VERSION = 5;
-// The defaults of v1.0/v1.1 — a saved value equal to one of these was never chosen by the maintainer, so the migration may replace it.
-// v0.14.0: the speed-up cap went from 1.35 to 1.5 at the maintainer's request (settings version 3).
+// The defaults of v1.0/v1.1 — a saved value equal to one of these was never chosen by the user, so the migration may replace it.
+// v0.14.0: the speed-up cap went from 1.35 to 1.5 at the user's request (settings version 3).
 export const OLD_TEMPO_CAP_DEFAULT = 1.35;
 // v0.15.0 (settings version 4): minGapSec (0.12) became pauseBetweenSec; a saved 0.12 was never a choice, and the old key is dropped.
 export const OLD_MODEL_DEFAULTS = { whisperModel: "medium", detectModel: "small", blockSplitModel: "medium" };
@@ -28,7 +28,7 @@ const config = {
     // Files per engine launch. Chunk names are short and relative (c0001.wav) so the
     // command line stays far below Windows' 8191-character limit.
     batchSize: parseInt(process.env.WHISPER_BATCH_SIZE, 10) || 60,
-    // v1.0.0: models smaller than medium were removed at the maintainer's request (they mishear too much to be worth the saved time)
+    // v1.0.0: models smaller than medium were removed at the user's request (they mishear too much to be worth the saved time)
     modelChoices: ["large-v3", "medium"],
   },
   audio: {
@@ -106,7 +106,7 @@ const config = {
     elevenlabsVoiceId: "JBFqnCBsd6RMkjVDRZzb", // any voice id from your ElevenLabs library
     elevenlabsVoiceChosen: false, // true once a voice was chosen/cloned in the picker (the stock id above is only a placeholder)
     elevenlabsModel: "eleven_v3", // v3 is the ElevenLabs model that supports Urdu
-    fishModel: "s2.1-pro-free", // Batch v0.8.0: the free developer model (from the maintainer's own curl). A wrong/missing value makes the server use the PAID s2.1-pro — see FISH_MODELS
+    fishModel: "s2.1-pro-free", // Batch v0.8.0: the free developer model (from the provider's own example). A wrong/missing value makes the server use the PAID s2.1-pro — see FISH_MODELS
     fishBaseUrl: "https://api.fish.audio", // a self-hosted local server (e.g. http://127.0.0.1:8080) can be used instead; it needs no key
     fishLocalDir: "models/fish-s2-pro", // where the local model is downloaded
     fishReferenceId: "", // optional Fish Audio voice id (empty = default voice)

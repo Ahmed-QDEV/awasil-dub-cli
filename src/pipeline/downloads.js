@@ -2,7 +2,7 @@
 // downloads.js — everything the tool downloads or installs (models, Python environments, programs): how much room it takes, and how to remove it.
 //   • a size is MEASURED on the disk when the thing is there, and an ESTIMATE when it is not (the estimates come from the projects' own pages — see ESTIMATES
 //     for where each number comes from; the tool never pretends an estimate is a measurement: estimates are always shown with "≈" and the word "estimate");
-//   • removeCommand() is the command the maintainer can copy from Settings → Downloads and disk space to remove an installed thing (the tool never deletes by itself);
+//   • removeCommand() is the command the user can copy from Settings → Downloads and disk space to remove an installed thing (the tool never deletes by itself);
 //   • listComponents() / totals() feed that Settings screen; sizeText() feeds the questions that offer to install something.
 // Sizes are decimal (1 GB = 1,000,000,000 bytes) like the model pages use.
 import fs from "node:fs";
@@ -93,7 +93,7 @@ const exists = (p) => { try { return fs.existsSync(p); } catch { return false; }
 const nonEmptyDir = (p) => { try { return fs.statSync(p).isDirectory() && fs.readdirSync(p).length > 0; } catch { return false; } };
 
 /**
- * One entry per thing the tool can download/install. `needed` = the maintainer's current settings use it. Nothing here changes the computer.
+ * One entry per thing the tool can download/install. `needed` = the current settings use it. Nothing here changes the computer.
  * @returns {{id,label,group,needed,paths,installed,complete,bytes,measured,estBytes,remaining,note,how,remove}[]}
  */
 export function listComponents(settings, { env = process.env, platform = process.platform, home = os.homedir() } = {}) {

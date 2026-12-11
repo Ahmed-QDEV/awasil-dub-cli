@@ -31,7 +31,7 @@ export function slugify(name) {
   return s || "video";
 }
 
-// Batch v0.12.0: what the maintainer never touches lives in Jobs/<id>/operations/. At the top of the job folder stays only what a person reads, edits, pastes into or takes away:
+// Batch v0.12.0: what the user never touches lives in Jobs/<id>/operations/. At the top of the job folder stays only what a person reads, edits, pastes into or takes away:
 // review.txt · translation_request*.txt · translation_ur.txt · tts/ · output/.   v1.0.0: lipsync/ went inside operations/ too (the tool always prints its full path when
 // the by-hand route of step 4 needs it). tts/ deliberately STAYS at the top: the person works in it (puts audio files there, listens to tts/_vc to compare the copied voice with the original).
 // Jobs made by older versions are tidied at start, and a folder that cannot be moved (open in Explorer) is still found at its old place.
@@ -105,7 +105,7 @@ export function saveJob(job) {
 
 export function loadJob(id) {
   const job = JSON.parse(fs.readFileSync(jobFile(id), "utf8"));
-  // v1.0.0: the FOLDER NAME is the job's name. When the maintainer renames the folder by hand, job.json still carries the old name — the tool follows the folder
+  // v1.0.0: the FOLDER NAME is the job's name. When the user renames the folder by hand, job.json still carries the old name — the tool follows the folder
   // (every path is built from job.id) and corrects the file, so the new name shows everywhere and nothing is written back under the old name.
   if (job.id !== id) {
     job.renamedFrom = job.id;

@@ -80,7 +80,7 @@ globalThis.__ANSWERS = [
       const req = fs.readFileSync(J("translation_request.txt"), "utf8");
       assert.match(req, /\[L001\] This is English sentence one\.\n>>> ARABIC RECITATION \(stays as recorded\)\n\[L002\] This is English sentence 2\./);
       // the "AI" answers (messy on purpose)
-      // the maintainer pastes the reply UNDER "past here" and leaves the placeholder in: it must still work
+      // the user pastes the reply UNDER "past here" and leaves the placeholder in: it must still work
       fs.writeFileSync(J("translation_ur.txt"), "past here\n```\n**[L001]** یہ پہلا جملہ ہے۔\n[L002]: اور یہ دوسرا جملہ ہے۔\n```\n");
       return "3";
   } },
@@ -93,7 +93,7 @@ globalThis.__ANSWERS = [
   { match: /Copy the speaker/, value: "yes" },
   { match: /Convert the rest like this/, value: () => {
       assert.ok(fs.existsSync(J("operations", "work", "voice_ref.wav")), "the reference sample was cut from the video before the trial");
-      assert.ok(fs.existsSync(J("tts", "_vc", "u0001.wav")), "ONE converted sentence exists before the maintainer is asked");
+      assert.ok(fs.existsSync(J("tts", "_vc", "u0001.wav")), "ONE converted sentence exists before the user is asked");
       assert.ok(!fs.existsSync(J("tts", "_vc", "u0002.wav")), "…and only that one");
       return "all";
   } },
@@ -140,7 +140,7 @@ assert.ok(calls[0].argv.join(" ").includes(J("operations", "work", "voice_ref.wa
 assert.equal(JSON.parse(fs.readFileSync(process.env.DUB_SETTINGS_PATH, "utf8")).voiceConvert, "on");
 const savedDir = path.join(proj, "voices", "TestSheikh");
 assert.ok(fs.existsSync(path.join(savedDir, "reference.wav")) && fs.existsSync(path.join(savedDir, "voice.json")), "the approved reference was saved as a voice (name cleaned of the slash)");
-assert.equal(fs.readFileSync(path.join(savedDir, "reference.wav")).length, fs.readFileSync(J("operations", "work", "voice_ref.wav")).length, "the saved copy is the very sample the maintainer approved");
+assert.equal(fs.readFileSync(path.join(savedDir, "reference.wav")).length, fs.readFileSync(J("operations", "work", "voice_ref.wav")).length, "the saved copy is the very sample the user approved");
 assert.match(captured.join("\n"), /Using the saved voice "TestSheikh"/);
 const refInfo = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0", J("operations", "work", "voice_ref.wav")], { encoding: "utf8" }).trim();
 assert.equal(refInfo, "1", "the reference is mono");

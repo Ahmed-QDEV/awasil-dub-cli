@@ -35,7 +35,7 @@ function optionalArgs(res, pairs) {
 }
 
 /**
- * Batch v0.9.0: the engine prints "Detected language 'en' with probability 1.000000" — shown to the maintainer as a percentage ("… probability 100%").
+ * Batch v0.9.0: the engine prints "Detected language 'en' with probability 1.000000" — shown to the user as a percentage ("… probability 100%").
  * DISPLAY ONLY: logs/ keeps the raw line. Below 1 % → "<1%". A number above 1 is not a probability → left alone.
  */
 export function humanizeEngineLine(line) {

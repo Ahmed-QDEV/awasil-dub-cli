@@ -2,7 +2,7 @@
 //
 // Why: wind and rumble are loud at low frequencies and are mistaken for speech by the silence detector and by Whisper (invented words, wrong cuts).
 // Only the copy that is used for FINDING speech is filtered. original_audio.wav, the kept Arabic parts and the final mix never go through it,
-// so the sound the maintainer hears at the end is exactly as recorded.
+// so the sound the user hears at the end is exactly as recorded.
 //
 // The filters are plain FFmpeg filters (highpass / afftdn). They are NOT a promise that every recording becomes easy: they were checked on synthetic
 // signals only (a low rumble is attenuated, a speech-band tone is not) — see tests/v1_00.test.js.

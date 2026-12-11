@@ -131,7 +131,7 @@ export async function broadcastNormalize({ inWav, outWav, opts = NATGEO_DEFAULTS
   return { before, after, gainDb, ok, tolerance };
 }
 
-/** The sentence shown to the maintainer after the mix. Pure. */
+/** The sentence shown to the user after the mix. Pure. */
 export function natgeoSummary({ ducks, norm, opts }) {
   const dbs = ducks.map((d) => d.db);
   const avg = dbs.length ? dbs.reduce((a, b) => a + b, 0) / dbs.length : 0;
