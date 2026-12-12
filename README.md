@@ -3,8 +3,6 @@
 Replaces the **speech of one language** in a video (or audio file) with **Urdu speech**. By default that language is English and the language left alone is Arabic, but both are settings: **18 languages** can be dubbed and many more can be left untouched (see *Which languages*). **Tested so far only with English, Arabic and Urdu**; the other languages are supported by design but are untested. Everything else in the original audio — the ignored language (e.g. Arabic recitation), the Salam greeting, pauses, music, any other sound —
 stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
 
-يستبدل كلام لغة واحدة (الافتراضي الإنجليزية، وتُضبط من الإعدادات؛ 18 لغة) في الفيديو (أو الملف الصوتي) بصوت أردي (اختُبرت حتى الآن على الإنجليزية والعربية والأردية فقط)، ويُبقي كل ما سواه (العربي، السلام عليكم، السكتات، أي صوت آخر) كما هو تماماً وفي مكانه.
-
 ## Quick start
 ```bash
 pip install -U whisper-ctranslate2      # transcription engine
@@ -25,7 +23,11 @@ Node 18+. The only npm packages are `chalk` and `inquirer`. Tested here on Linux
 Menu numbering history: before v0.9.0 "build the translation request" was its own step 3; until v0.14.0 menu 4 was lip-sync itself; since v0.15.0 it is *Video editing* and lip-sync is an option inside it (again the first entry of its menu since v1.0.0).
 
 Step 1 starts with the one cleaning question (default **No**; the last answer becomes the next default) and shows a **time-left estimate** (`pass 2/3 · 41% · ≈ 12 min left`) with a loading animation. The Whisper models are **large-v3** (default) and **medium** — nothing smaller is offered (a saved smaller choice is moved to medium once). The first use of a model downloads it.
-**The clock:** every step prints the machine's time when it starts, and every operation that takes more than a minute prints `<what> ended at HH:MM:SS (took …)`.
+**The clock:** the tool prints the machine's time once when it starts (`🕐 The tool started at YYYY-MM-DD HH:MM:SS`). After every processing or download operation it prints ONE line with a clock icon: `🕐 <what> — started HH:MM:SS · ended HH:MM:SS (took 3m 12s)`. Nothing is printed when an operation starts; a failed operation ends with `stopped by an error` and the time.
+
+**Wav2Lip picture quality:** Settings → *Wav2Lip picture quality* (standard / high (default) / maximum). The tool patches its own copy of Wav2Lip so the picture is not pushed through a lossy intermediate file, the source's colour labels are kept (same colours as the original), and the mouth is blended with a soft edge. The mouth model itself works at 96×96 pixels, so some softness is inherent. HDR / 10-bit videos get a warning before lip-sync.
+
+**Pinned upstream versions:** Wav2Lip and Seed-VC are downloaded at a pinned commit (settings `wav2lipCommit` / `seedVcCommit`, empty = the pinned one). To depend on your own copy, fork them and set `wav2lipRepo` / `seedVcRepo`.
 
 ## The job folder
 Everything lives in `Jobs/<date>_<name>/`; each step can be run on a different day.

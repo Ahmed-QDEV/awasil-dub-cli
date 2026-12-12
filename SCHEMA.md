@@ -1,7 +1,7 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.0.0)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.2.0)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
-(under "ملاحظات"), and keep reading the old shape where an older job folder may still hold it.
+(under "Notes"), and keep reading the old shape where an older job folder may still hold it.
 
 ## 1. Job folder
 ```
@@ -136,7 +136,9 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `noiseMatch` | boolean | `true` (set `false`: no room tone under muted spans) |
 | `elevenlabsVoiceChosen` | boolean | `false` (true once a voice was chosen/cloned) |
 | `wav2lipDir` | string | `""` (empty = the per-user models folder, `<modelsHome>/wav2lip`; its Python environment is `wav2lip-env` beside it) |
-| `wav2lipCommit` | string | saved after the first install |
+| `wav2lipCommit` | string | `""` (empty = the pinned version; a value is checked out on a fresh download) |
+| `wav2lipRepo` | string | `""` (empty = the official repository; set to your own fork) |
+| `wav2lipQuality` | string | `"high"` (`standard` / `high` / `maximum`) |
 | `natgeoTargetLufs` | number | `-24` |
 | `natgeoTruePeakDb` | number | `-2` |
 | `pauseBetweenSec` | number | `0.3` |
@@ -169,7 +171,8 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `voiceConvert` | string | `"ask"` |
 | `voiceRefFile` | string | `""` |
 | `seedVcDir` | string | `""` (empty = `<modelsHome>/seed-vc`) |
-| `seedVcCommit` | string | `""` |
+| `seedVcCommit` | string | `""` (empty = the pinned version) |
+| `seedVcRepo` | string | `""` (empty = the official repository; set to your own fork) |
 | `vcSteps` | number | `25` |
 | `voiceEngine` | string | `"seedvc"` |
 | `meanvcDir` | string | `""` (empty = `<modelsHome>/meanvc2`) |

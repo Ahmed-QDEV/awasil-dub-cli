@@ -24,7 +24,9 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   video.js                  probe the picture; put the dubbed audio on the original video (stream copy when possible)
   lipsync.js                clips for a lip-sync service (Urdu stretches only), and putting the returned clips back
   autofix.js                repairs mixed English+Arabic lines of the review file from text + pauses + the speaker's pace (step 2)
-  (src/utils/clock.js)      v1.0.0: clockText() · timed(label, fn): prints "<label> ended at HH:MM:SS (took …)" for operations > 60 s
+  (src/utils/opClock.js)    v1.2.0: clockText() · endLine(label, start, end, {failed}) · timedOp(label, fn, {print, clock}): prints NOTHING at the start and ONE line at the end ("<label> — started HH:MM:SS · ended HH:MM:SS (took …)"); errors are rethrown after the line is printed
+  wav2lipPatch.js           v1.2.0: patches the cloned Wav2Lip inference.py (marker "# AWASIL-PATCH v1", original kept as inference.orig.py) to use wav2lip_io.py: ffmpeg reader/writer with explicit colour matrix/range and source colour tags, x264 at the chosen CRF, feathered mouth blend. QUALITY levels standard/high/maximum (setting wav2lipQuality)
+  wav2lip_io.py            v1.2.0: the helper copied beside inference.py as awasil_io.py (probe, Reader, Writer, blend; env AWASIL_CRF / AWASIL_PRESET / AWASIL_FEATHER)
   fitting.js                v1.0.0: BALANCED fitting by EFFORT e (0..1, step 0.1): speed 1+e(cap-1) and silence e·half are used together, the picture joins after e>0.4; the smallest e that fits per sentence; planBalanced raises only still-cut sentences (and their 2 predecessors). Forced shares go to planSchedule (minTempos, forceBorrows) and planWithSlowdown (initFactors)
   preview.js                v1.0.0: pickPreviewWindow — the ~30 s stretch with most Urdu sentences, whole sentences only (pure); workflow/preview.js runs it
   requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines, compactLines
@@ -248,7 +250,7 @@ Whisper transcribes **Urdu** speech; real provider servers; Windows; real inquir
 Order suggested: (3) first — it is only files; then (1) the platform switches; then (2) the package, because it should be built from the Linux-tested tree.
 
 ## Conventions and release
-- Plain semver. Newest CHANGELOG entry first; heading `## [x.y.z] — YYYY-MM-DD — title`; Arabic; what changed by area, why (root cause — say plainly when it was our own mistake), what was removed, known limits, and a closing "لم يُجرَّب" list.
+- Plain semver. Newest CHANGELOG entry first; heading `## [x.y.z] — YYYY-MM-DD — title`; English; what changed by area, why (root cause — say plainly when it was our own mistake), what was removed, known limits, and a closing "Not tried" list. All documentation is written in English.
 - README title carries the version (`# Awasil Dub CLI — vX.Y.Z`); `tests/release.test.js` asserts `package.json`; `scripts/check-release.mjs` ties README, CHANGELOG, docs and tests together (`npm run check`).
 - Every non-obvious change carries a short comment `// Batch vX.Y.Z: why` (this tool's releases are its batches).
 - Program-level check before release (not shipped — `tsc` is a developer tool): `tsc --allowJs --checkJs --noEmit --noUnusedLocals …` over `src/` and `bin/`; fix unused imports/locals and undefined names. Then `node --check`, `npm test`, `npm run smoke`.

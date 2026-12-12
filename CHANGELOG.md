@@ -1,643 +1,644 @@
-# سجل التغييرات (Changelog)
+# Changelog
 
-الإصدارات من الأحدث إلى الأقدم.
+Versions from newest to oldest.
 
-## محطات مهمة — أول مخرج كامل
+## Milestones — the first complete output
 
-| المحطة | الإصدار | التاريخ | الدليل |
+| Milestone | Version | Date | Evidence |
 |---|---|---|---|
-| أول مخرج كامل **في الاختبارات** (بيانات اصطناعية ومحرك تفريغ وهمي) | 0.1.0 | 2026-11-21 | اختبار المسار الكامل شغّل المراحل الأربع حتى `test_dub.mp3` |
-| أول مخرج كامل **بالتصميم الحالي** (الصوت الأصلي هو الخط الزمني) | 0.4.0 | 2026-11-21 | الاختبار الصوتي: الجزء غير المستبدل مطابق للأصل بايتاً ببايت |
-| أول مخرج كامل **على فيديو حقيقي** (124 جملة أردية) | **0.6.0** | 2026-11-22 | في 0.5.0 توقف التشغيل عند الصوت الأردي («Audio still needed for 124 of 124» ثم «No module named 'torch'»). وبعد 0.6.0 ظهرت نهاية المرحلة 4: «Saved: …\output\timing_report.txt» وسؤال «Listen to test_dub.mp3…»، أي أن `test_dub.mp3` وتقرير التوقيت بُنيا. **استنتاج من مخرجات التشغيل لا من سجل مؤكَّد.** |
-| أول ملف نهائي **تلقائي** (`dub_fit.mp3` بلا سؤال) وأول **فيديو** مركّب | 0.8.0 | 2026-11-25 | قبلها كان الملف النهائي يُطلب بقائمة، ولم يكن هناك تركيب فيديو |
+| First complete output **in the tests** (synthetic data and a fake transcription engine) | 0.1.0 | 2026-11-21 | The full-path test ran the four stages through to `test_dub.mp3` |
+| First complete output **with the current design** (the original audio is the timeline) | 0.4.0 | 2026-11-21 | The audio test: the part that is not replaced is byte-for-byte identical to the original |
+| First complete output **on a real video** (124 Urdu sentences) | **0.6.0** | 2026-11-22 | In 0.5.0 the run stopped at the Urdu audio ("Audio still needed for 124 of 124" and then "No module named 'torch'"). After 0.6.0 the end of stage 4 appeared: "Saved: …\output\timing_report.txt" and the question "Listen to test_dub.mp3…", which means `test_dub.mp3` and the timing report were built. **A conclusion drawn from the run's output, not from a confirmed log.** |
+| First **automatic** final file (`dub_fit.mp3` with no question) and first assembled **video** | 0.8.0 | 2026-11-25 | Before it, the final file was requested through a menu, and there was no video assembly |
 
-مهم: لم تصلني بعد نتيجة تشغيل 0.8.0 على فيديو حقيقي، فكل ما فيها «مختبَر بمحاكاة» حتى تُجرّبه.
+Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
-## [1.2.0] — 2026-12-11 — Wav2Lip مجاني · قوائم مرقّمة · مجلد نماذج على الجهاز · تدمير الأداة الشامل
+## [1.2.0] — 2026-12-11 — Free Wav2Lip · numbered menus · per-user models folder · complete uninstall · Wav2Lip picture quality · clock lines
 
-- **Wav2Lip (مجاني، تلقائي):** في قائمة مزامنة الشفاه اختر Wav2Lip فتتولى الأداة كل شيء: تنزيل الكود (git)، بيئة بايثون خاصة (3.10–3.12، وتثبّت 3.10 عبر winget عند الحاجة)، الحزم (PyTorch للمعالج فقط ما لم يوجد كرت NVIDIA)، وتنزيل ملفي الأوزان من مرايا عامة **مع التحقق من SHA-256** (يُرفض أي ملف مختلف وتُجرَّب المرآة التالية). ثم يشغّله على كل مقطع (الأول أولاً مع تقدير للوقت)، ويتخطى ما انتهى، ويبلّغ عن المقاطع التي لا وجه فيها، ويعرض إعادة المقاطع للفيديو. لا يُرفع شيء إلى أي خدمة. لم يُجرَّب على Wav2Lip الحقيقي ولا على التنزيلات الحقيقية؛ السرعة على المعالج غير مقاسة.
+- **Wav2Lip (free, automatic):** choose it in the lip-sync menu and the tool does everything: downloads the code (git), makes a private Python environment (3.10–3.12, installing 3.10 through winget when needed), installs the packages (CPU-only PyTorch unless an NVIDIA card is found), and downloads the two weight files from public mirrors **with a SHA-256 check** (any different file is rejected and the next mirror is tried). Then it runs it on every clip (the first one first, with a time estimate), skips what is finished, reports the clips that have no face, and offers to put the clips back into the video. Nothing is uploaded to any service. Not tried on the real Wav2Lip or on the real downloads; the speed on a processor is not measured.
+- **Wav2Lip picture quality (new setting `wav2lipQuality`: standard · high · maximum; default high).** The original `inference.py` decodes frames with OpenCV, writes the WHOLE picture through a lossy DIVX `.avi`, encodes it again with default settings and no colour labels, and pastes the mouth area as a hard rectangle: the picture is blurred or blocky and colours can shift. The tool now copies a small helper (`wav2lip_io.py`) beside `inference.py` and makes five exact-text changes to it (the original is kept as `inference.orig.py`): frames are decoded and encoded by ffmpeg with the clip's own colour matrix and range, the result is encoded **once** with the clip's own colour labels (high: crf 12; maximum: crf 8, a slower preset and `--pads 0 20 0 0`; standard: crf 18), and the pasted area gets a soft edge. If the file is not the expected version nothing is changed and the tool says so. Colour labels of the source (matrix, primaries, transfer, range) are also kept on the cut clips and on the final video, and a warning is printed for HDR or more-than-8-bit sources. Measured with real ffmpeg on a synthetic test pattern (no model involved): a plain round trip keeps 35–44 dB PSNR against the source, where the original method gave about 26 dB and lost the colour labels. Not run with the real Wav2Lip model. The mouth area itself is still drawn by the model at 96 × 96 pixels and can look soft on HD video.
+- **Pinned upstream versions and own-repository settings.** A fresh download of Wav2Lip and of Seed-VC is checked out at a pinned commit (the repository's last commit when this release was made, read from GitHub; not tested here); an existing folder is not moved. New settings `wav2lipRepo` and `seedVcRepo` let you point to your own copy (fork) so nothing depends on the upstream staying; `wav2lipCommit` and `seedVcCommit` pin another version.
+- **Clock lines rebuilt from scratch.** The old start/step lines were removed. The tool prints its own start time once when it starts. Every processing or download operation (transcription, voice copy, audio building, mixing, installs, downloads, lip-sync, clip cutting, caption transcription, translation and export) now prints nothing when it starts and ONE line when it ends, beginning with a clock icon and holding both times and the duration: `🕐 Voice copy — started 14:05:09 · ended 14:08:21 (took 3m 12s)`; an operation that fails ends with "stopped by an error" instead of "ended"; another day adds the date to the end time (`opClock.js`).
+- **Documentation is now entirely in English.**
+- **Numbered menus:** every option starts with a number (`1.` `2.` …) so you can see how many options there are, and the arrow takes the place of the number of the option it points at. A number can be typed to jump to it. In the non-interactive mode (`--answers`) or without a terminal the old list remains.
+- **Wav2Lip is out of the services list:** it became a separate option at the top of the lip-sync menu ("on this computer, free"), and only HeyGen, Sync.so and ElevenLabs remain in the services list.
+- **Models folder on the computer:** Seed-VC, Wav2Lip, MeanVC2 and local Fish are downloaded by default to the user's data folder (Windows `%LOCALAPPDATA%\AwasilDubCLI\models`) and not to the tool's folder; it can be changed with the variable `AWASIL_MODELS_DIR` or by typing a path in the settings. What was downloaded earlier inside `models/` in the tool's folder stays in use as it is.
+- **"Destroy the tool completely" (Settings → the end of the list):** shows everything that will be erased with its sizes (the downloaded models and environments, the user data folder, the keys, the saved jobs and voices, then the tool's own folder), and requires typing the word `DELETE` and then a final confirmation; any other answer cancels without deleting. It erases only what lies in the tool's known places, refuses broad paths (a drive root, the user's folder or anything above it), and leaves any other folder alone and names it. The tool's folder is deleted by a separate helper after the program exits; on Windows an empty folder may remain if PowerShell is open inside it, and it is then deleted by hand. Not tried on a real computer.
 
-- **قوائم مرقّمة:** كل خيار يبدأ برقم (`1.` `2.` …) ليُعرف عدد الخيارات، ويحلّ السهم محل رقم الخيار الواقف عليه. يمكن كتابة الرقم للانتقال إليه. في الوضع غير التفاعلي (`--answers`) أو بلا طرفية تبقى القائمة القديمة.
-- **Wav2Lip خارج قائمة الخدمات:** صار خياراً مستقلاً في أول قائمة المزامنة («على هذا الجهاز، مجاني»)، وبقيت HeyGen وSync.so وElevenLabs وحدها في قائمة الخدمات.
-- **مجلد النماذج على الجهاز:** Seed-VC وWav2Lip وMeanVC2 وFish المحلي تُنزَّل افتراضياً إلى مجلد بيانات المستخدم (ويندوز `%LOCALAPPDATA%\AwasilDubCLI\models`) لا إلى مجلد الأداة؛ يمكن تغييره بالمتغير `AWASIL_MODELS_DIR` أو بكتابة مسار في الإعدادات. ما نُزّل سابقاً داخل `models/` في مجلد الأداة يبقى مستعملاً كما هو.
-- **«تدمير الأداة الشامل» (الإعدادات ← آخر القائمة):** يعرض كل ما سيُمحى مع أحجامه (النماذج والبيئات المنزَّلة، مجلد بيانات المستخدم، المفاتيح، المهام والأصوات المحفوظة، ثم مجلد الأداة نفسه)، ويشترط كتابة كلمة `DELETE` ثم تأكيداً أخيراً؛ أي جواب آخر يلغي بلا حذف. لا يمحو إلا ما يقع في أماكن الأداة المعروفة، ويرفض المسارات الواسعة (جذر القرص أو مجلد المستخدم أو ما فوقه)، ويترك أي مجلد آخر ويذكره. مجلد الأداة يحذفه مساعد منفصل بعد خروج البرنامج؛ في ويندوز قد يبقى مجلد فارغ إن كان PowerShell مفتوحاً داخله فيُحذف يدوياً. لم يُجرَّب على جهاز حقيقي.
+Everything in 1.1.0 remains as it is.
 
-كل ما في 1.1.0 باقٍ كما هو.
+## [1.1.0] — 2026-12-09 — Non-interactive mode `--answers` · target language · tone and room matching
 
-## [1.1.0] — 2026-12-09 — وضع غير تفاعلي `--answers` · لغة الهدف · مطابقة اللون والغرفة
+- **Running without a keyboard:** `awasil-dub --answers answers.json` answers every question from the file (for servers and GitHub Actions). The file is a list of `{match, value, repeat}` or `{answers:[…], onMissing}`; `match` is a pattern matched against the question text, without a match the default value is used, and the main command menu exits with `q` instead of repeating. Passwords do not appear in the log.
+- **Automatic check on GitHub Actions:** `.github/workflows/ci.yml` on Linux (Node 18 and 20); Windows in stage 2.
+- **Target language (dub INTO):** a new setting `targetLang` in Settings. Urdu is the default, and Persian, Russian and English were added **by design only — not tried**. What changes with the language: the translation instructions for the AI (letters, punctuation, numbers, terms), the reply check, the edge-tts and Azure voices, the local MMS model, the listening language, and the file name `dub_<code>_…`. A job keeps its language in `job.json` and step 3 stops if the language was changed in the settings.
+- **Captions (the caption tool, any language):** Chinese and Japanese are written without spaces and their lines are split shorter, and the caption of the private text uses the target language. The default Amiri font does not cover Chinese; add a suitable font (such as Noto Sans) to `fonts/` and choose it. Chinese is not a dubbing target language.
+- **Voice copy failure:** the last lines of the program's own message appear and the full log is kept in `tts/_vc/_error_<id>.log`, and if it printed nothing a marker appears instead of an empty line.
+- **Room noise and reverb:** room noise = a real quiet passage repeated under the muted parts (standard only); reverb = an RT60 time estimated from how the original fades after speech (≥ 3 pauses) and a similar artificial reverb. Automatic with the local voice and asked with the API; the settings `toneMatch` `toneMatchApi` `roomMatch` `noiseMatch`. The matching notes are written to `timing_report.txt`. Approximate, not tried on a real video.
+- **ElevenLabs without knowing the id:** a list of the account's voices, or cloning from a sample, or typing the id, or keeping the default voice. Not tried on the real service.
+- **Question wording:** every question's idea is understood from its first words, and the details come after.
 
-- **تشغيل بلا لوحة مفاتيح:** `awasil-dub --answers answers.json` يجيب عن كل سؤال من الملف (للخوادم وGitHub Actions). الملف قائمة `{match, value, repeat}` أو `{answers:[…], onMissing}`؛ `match` نمط يُطابق نص السؤال، وبلا مطابقة تُستعمل القيمة الافتراضية، وقائمة الأوامر الرئيسية تخرج بـ `q` بدل التكرار. كلمات السر لا تظهر في السجل.
-- **فحص تلقائي على GitHub Actions:** `.github/workflows/ci.yml` على لينكس (Node 18 و20)؛ ويندوز في المرحلة 2.
-- **لغة الهدف (الدبلجة إلى):** إعداد جديد `targetLang` في Settings. الأردية افتراضية، وأُضيفت الفارسية والروسية والإنجليزية **بالتصميم فقط — لم تُجرَّب**. ما يتغيّر حسب اللغة: تعليمات الترجمة للذكاء الصناعي (الحروف، الترقيم، الأرقام، المصطلحات)، فحص الرد، أصوات edge-tts وAzure، نموذج MMS المحلي، لغة الاستماع، واسم الملف `dub_<رمز>_…`. الوظيفة تحفظ لغتها في `job.json` وتتوقف الخطوة 3 إن تغيّرت اللغة في الإعدادات.
-- **كابشن (أداة الكابشن، أي لغة):** الصينية واليابانية تُكتب بلا مسافات وتُقسَّم أسطرها أقصر، وكابشن النص الخاص يستعمل لغة الهدف. خط Amiri الافتراضي لا يغطي الصينية؛ أضف خطاً مناسباً (مثل Noto Sans) إلى `fonts/` واخترته. الصينية ليست لغة هدف للدبلجة.
-- **فشل نسخ الصوت:** تظهر آخر أسطر رسالة البرنامج نفسه ويُحفظ السجل الكامل في `tts/_vc/_error_<id>.log`، وإن لم يطبع شيئاً تظهر إشارة بدل سطر فارغ.
-- **ترقيم CHANGELOG:** أُزيلت أرقام البنود.
-- **ضجيج الغرفة والصدى:** ضجيج الغرفة = مقطع هادئ حقيقي مُكرَّر تحت الأجزاء المكتومة (standard فقط)؛ الصدى = زمن RT60 مُقدَّر من خفوت الأصل بعد الكلام (≥ 3 وقفات) وصدى اصطناعي مماثل. تلقائي مع الصوت المحلي ويُسأل مع API؛ الإعدادات `toneMatch` `toneMatchApi` `roomMatch` `noiseMatch`. ملاحظات المطابقة تُكتب في `timing_report.txt`. تقريبية، لم تُجرَّب على فيديو حقيقي.
-- **ElevenLabs بلا معرفة الـ id:** قائمة أصوات الحساب، أو استنساخ من عينة، أو كتابة المعرّف، أو إبقاء الصوت الافتراضي. لم يُجرَّب على الخدمة الحقيقية.
-- **صياغة الأسئلة:** كل سؤال تُفهم فكرته من أول كلمات، والتفاصيل بعدها.
+- **Fewer questions in step 3:** the question "how is the voice copy checked" was removed (a full conversion is the default; the test with one sentence became the setting `voiceCheck: "listen"`), and the question "slowing the picture" (it became the setting `videoSlow`, default yes), and the question "save the voice" moved to the end of the step. And the step 3 questions were reworded so they are understood from the first five words.
+- **National Geographic style:** the original is heard at full volume at the start of the sentence (up to 0.8 s, and at most a quarter of the sentence), then the Urdu starts and the original is lowered smoothly (0.3 s) and deeper (15 LU instead of 12), following the "UN-style voice-over" practice. The delay is the first thing given up when time is tight. Not yet heard on a real video.
+- **Silence while the lips move:** an Urdu sentence shorter than the English it replaces is slowed slightly (down to ×0.88) to cover the mouth movement; cancelled with the setting `fillShort: false`.
+- **Fish Audio without knowing the id:** a list of your voices, a search of the public library, cloning a voice from a sample (a voice of your own on Fish), or typing an id. Not tried with the real service.
+- **Tone matching (EQ only):** it measures the spectrum of the original and adjusts the dubbed audio (up to ±6 dB) without changing the loudness; automatic for the local voice and for your own files, and asked with an API voice. It does not copy the room's reverb or the noise (not implemented). The file name carries `eq`.
 
-- **أسئلة أقل في الخطوة 3:** حُذف سؤال «كيف يُفحص نسخ الصوت» (التحويل الكامل افتراضي؛ التجربة بجملة واحدة صارت إعداد `voiceCheck: "listen"`)، وسؤال «إبطاء الصورة» (صار إعداد `videoSlow`، الافتراضي نعم)، وسؤال «حفظ الصوت» انتقل إلى نهاية الخطوة. وأُعيدت صياغة أسئلة الخطوة 3 لتُفهم من أول خمس كلمات.
-- **أسلوب ناشيونال جيوغرافيك:** الأصل يُسمع بصوت كامل في أول الجملة (حتى 0.8 ث، وبحد أقصى ربع الجملة) ثم تبدأ الأردية ويُخفَض الأصل بنعومة (0.3 ث) وأعمق (15 وحدة LU بدل 12)، على ممارسة «UN-style voice-over». التأخير أول ما يُتنازل عنه عند ضيق الوقت. لم يُسمع بعد على فيديو حقيقي.
-- **صمت والشفاه تتحرك:** الجملة الأقصر من الإنجليزية التي تحلّ محلها تُبطَّأ قليلاً (حتى ×0.88) لتغطي حركة الفم؛ تُلغى بالإعداد `fillShort: false`.
-- **Fish Audio بلا معرفة الـ id:** قائمة أصواتك، وبحث في المكتبة العامة، واستنساخ صوت من عينة (صوت خاص بك على Fish)، أو كتابة id. لم يُجرَّب مع الخدمة الحقيقية.
-- **مطابقة اللون (EQ فقط):** تقيس طيف الأصل وتعدّل الصوت المدبلج (حتى ±6 dB) دون تغيير الجهارة؛ تلقائية للصوت المحلي ولملفاتك، وتُسأل مع صوت الـAPI. لا تنسخ صدى الغرفة ولا الضجيج (غير منفَّذ). اسم الملف يحمل `eq`.
+## [1.0.0] — 2026-12-04 — One stop with all the questions · merging short lines by the AI · fitting: speed-up, then slowing the picture, then borrowing silence · National Geographic style · a second voice-copy engine (MeanVC2) · sizes and removal commands · the clock and shutdown · no test_dub.mp3
 
-## [1.0.0] — 2026-12-04 — توقف واحد بكل الأسئلة · دمج الأسطر القصيرة بالذكاء الصناعي · ملاءمة: تسريع ثم إبطاء الصورة ثم استعارة سكوت · أسلوب National Geographic · محرّك ثانٍ لنسخ الصوت (MeanVC2) · أحجام وأوامر إزالة · الساعة والإطفاء · لا test_dub.mp3
+One collecting release for everything added since 0.15.0. **RVC was left out on purpose** (see "What was removed").
 
-إصدار جامع واحد لكل ما أُضيف منذ 0.15.0. **RVC لم يُضَف عمداً** (انظر «ما أُزيل»).
+### Why
+- The tool is left to work alone (with the computer on), so a question must not appear in the middle or at the end of stage 3.
+- A short phrase such as "Well" comes on a separate line lasting a fraction of a second; translating it as a whole Urdu sentence needs a speed-up of ×4 or ×5, which is not acceptable. **This is a gap in our own design**, not a fault in the recording.
+- In the previous release the lip-sync option was buried at the end of part 4 after three caption parts (**a mistake in the tool**, not a deliberate removal), so it was put back at the top of the Video editing menu.
+- The second half of the greeting ("wa rahmatullahi wa barakatuh") sometimes came in a separate passage and so was counted as English and translated.
+- The letters of the ignored language (Arabic and others) sometimes appeared in `review.txt`.
+- `npm test` stopped at the first failure and so hid the rest.
 
-### لماذا
-- الأداة تُترك تعمل وحدها (والجهاز مفتوح)، فلا يصح أن يظهر سؤال في المنتصف أو في آخر المرحلة 3.
-- عبارة قصيرة مثل «Well» تأتي في سطر منفصل زمنه جزء من الثانية؛ ترجمتها جملةً أردية كاملة تحتاج تسريعاً ×4 أو ×5 وهذا غير مقبول. **هذه ثغرة في تصميمنا نحن**، لا خطأ في تسجيلك.
-- في الإصدار الذي سبق كان خيار مزامنة الشفاه مدفوناً في آخر الجزء 4 بعد ثلاثة أجزاء للكابشن (**خطأ في الأداة**، لا إزالة مقصودة)، فأُعيد في أعلى قائمة Video editing.
-- نصف التحية الثاني («wa rahmatullahi wa barakatuh») كان يأتي أحياناً في مقطع مستقل فيُعدّ إنجليزياً ويُترجم.
-- حروف اللغة المتجاهَلة (العربية وغيرها) كانت تظهر أحياناً في `review.txt`.
-- `npm test` كان يتوقف عند أول فشل فيُخفي الباقي.
+### What changed
+- **One stop (stage 3).** After the Urdu audio exists, **all the questions are asked together**: the voice copy (the engine · whose voice · the check "all without stopping" or "one sentence first") · the output **video or audio** · slowing the picture · the dubbing style · **a short preview yes/no**. Then nothing is asked. Your last answers become the next defaults. The question "video or audio" is no longer at the end of the stage.
+- **The audio-source menu:** "Run the free LOCAL model for me" first (the install phrase is dropped if it is installed and the tool confirmed it), then the API with the three models, then the blocks, then a file per passage.
+- **Merging short lines:** the request marks every line lasting ≤ 1.5 s with `(SHORT 0.4 s)` and lets the AI merge it with its neighbour if the silence is ≤ 1 s (the whole sentence on the first line and `=` on the rest). `checkMerges` checks and explains the error exactly, and `buildTimeline` makes the group one event.
+- **The fitting order:** speed-up up to ×1.5 → **slowing the picture down to ×0.85** (for video only and with your approval; the video is re-encoded and the following events and the original audio are shifted with it) → **borrowing silence** (up to half of the shorter neighbour and then half of the other; the status `borrowed` in the report) → cutting last. **The resulting audio is never longer than the original** (for audio only as well).
+- **Loudness after the voice copy:** every sentence is measured again and automatically adjusted to the level of the rest.
+- **National Geographic style** (optional): the original sound stays **quiet** under the Urdu (12 LU lower, not muted) and the whole output is −24 LUFS with a true peak ≤ −2 dBTP. **No official dubbing document of the channel is adopted here; the numbers are general broadcast values and research and not its specification.** They can be changed in the settings.
+- **Two voice-copy engines:** Seed-VC (the larger, ≈ 5.6 GB by estimate) and **MeanVC2** (small, ≈ 0.4 GB by estimate, runs on the processor through audio.cpp). Settings → Voice-copy engine. **Settings → Downloads and disk space:** everything the tool downloaded with its size (measured if installed, an estimate if not, the totals in grey) and a copyable **yellow** removal command; the tool deletes nothing by itself. The install questions show the size before approval.
+- **Step 1:** accepts an **audio file** as well as a video; and one question about **cleaning the analysis copy** of wind/noise (the analysis copy only, not your original sound or the output).
+- **Hiding:** all the letters of the ignored language become `…` in `review.txt` (Arabic, Chinese, Korean, Hindi, Cyrillic and Thai in hiding; but **choosing** Chinese/Korean/Hindi as an ignored language was still forbidden by the ≤ 10% rule). And the second half of "Assalamu alaikum" stays Arabic.
+- **The clock:** the computer's clock at the start of every stage, and "ended at HH:MM:SS (took …)" for every operation over a minute. **There is no shutdown option**: all that is needed is that the computer stays on until the operation ends, and the tool says so. (Replaced by the rebuilt clock lines in 1.2.0.)
+- **Job lists:** a mark of what was done (`Dubbed · voice copied (MeanVC2) · National Geographic style · …`). **Renaming a folder inside Jobs by hand** is followed by the tool, which corrects its record.
+- **Step 4:** lip-sync is the **first option** in Video editing (and it is still in part 4).
+- **The work folder:** `lipsync/` inside `operations/`, and **`tts/` stayed outside** because it is what you work with and `tts/_vc` is compared.
+- **No `test_dub.mp3`** (2026-12-04): it is no longer built (it was a complete second assembly that could overlap the Arabic), and if a file of it remains from an older version **the tool deleted it when stage 3 completed successfully** (and only that name). And it is not moved into the outputs because it can overlap the Arabic, so it is not suitable as a complete output.
+- **Models:** only large-v3 and medium; anything smaller became medium once (`settingsVersion` 5).
+- **Code and tests:** all code comments are in English; `npm test` and `npm run smoke` run **all** the files and do not stop at the first failure (`scripts/run-tests.mjs`); all the report files were updated in detail.
 
-### ما تغيّر
-- **توقف واحد (المرحلة 3).** بعد أن توجد الأصوات الأردية تُسأل **كل الأسئلة معاً**: نسخ الصوت (المحرّك · لمن الصوت · الفحص «الكل دون توقف» أو «جملة واحدة أولاً») · المخرج **فيديو أم صوت** · إبطاء الصورة · أسلوب الدبلجة · **معاينة قصيرة نعم/لا**. ثم لا يُسأل شيء. آخر إجاباتك تصير الافتراضات التالية . سؤال «فيديو أم صوت» لم يعد في آخر المرحلة.
-- **قائمة مصدر الصوت:** «Run the free LOCAL model for me» أولاً (تُحذف عبارة التثبيت إن كان مثبّتاً وتحققت الأداة)، ثم API بالنماذج الثلاثة، ثم الكتل، ثم ملف لكل مقطع.
-- **دمج الأسطر القصيرة:** يوسم الطلب كل سطر زمنه ≤ 1.5 ث بـ`(SHORT 0.4 s)` ويسمح للذكاء الصناعي بدمجه مع جاره إن كان السكوت ≤ 1 ث (الجملة كاملة على السطر الأول و`=` على الباقي). `checkMerges` يتحقق ويشرح الخطأ بدقة، و`buildTimeline` يجعل المجموعة حدثاً واحداً.
-- **ترتيب الملاءمة:** تسريع حتى ×1.5 ← **إبطاء الصورة حتى ×0.85** (للفيديو فقط وبموافقتك؛ يُعاد ترميز الفيديو وتُزاح الأحداث التالية والصوت الأصلي معها) ← **استعارة سكوت** (حتى نصف الأقصر المجاور ثم نصف الآخر؛ حالة `borrowed` في التقرير) ← القطع أخيراً. **الصوت الناتج لا يزيد أبداً عن طول الأصل** (للصوت فقط أيضاً).
-- **جهارة بعد نسخ الصوت:** يُعاد قياس كل جملة وتُضبط تلقائياً على مستوى البقية.
-- **أسلوب National Geographic** (اختياري): الصوت الأصلي يبقى **خافتاً** تحت الأردي (12 LU أخفض، لا يُكتم) والناتج كله −24 LUFS وقمة حقيقية ≤ −2 dBTP. **لا توجد وثيقة دبلجة رسمية للقناة معتمدة هنا؛ الأرقام قيم بث عامة وأبحاث وليست مواصفتها.** قابلة للتعديل في الإعدادات.
-- **محرّكان لنسخ الصوت:** Seed-VC (الأكبر، ≈ 5.6 GB تقديراً) و**MeanVC2** (صغير ≈ 0.4 GB تقديراً، يعمل على المعالج عبر audio.cpp). الإعدادات ← Voice-copy engine. **الإعدادات ← Downloads and disk space:** كل ما نزّلته الأداة مع حجمه (مقيس إن كان مثبّتاً، تقدير إن لم يكن، المجاميع بالرمادي) وأمر إزالة **أصفر** قابل للنسخ؛ الأداة لا تحذف شيئاً بنفسها. أسئلة التثبيت تعرض الحجم قبل الموافقة.
-- **الخطوة 1:** تقبل **ملفاً صوتياً** كما تقبل الفيديو؛ وسؤال واحد عن **تنظيف نسخة التحليل** من الريح/الضجيج (نسخة التحليل فقط، لا صوتك الأصلي ولا المخرج).
-- **الإخفاء:** كل حروف اللغة المتجاهَلة تصير `…` في `review.txt` (العربية والصينية والكورية والهندية والسيريلية والتايلندية في الإخفاء؛ أما **اختيار** الصينية/الكورية/الهندية لغةً متجاهَلة فما زال ممنوعاً بقاعدة ≤ 10%). والنصف الثاني من السلام عليكم يبقى عربياً.
-- **الساعة:** ساعة الجهاز عند بدء كل مرحلة، و«ended at HH:MM:SS (took …)» لكل عملية تتجاوز دقيقة. **لا يوجد خيار إطفاء**: المطلوب فقط أن يبقى الجهاز مفتوحاً حتى تنتهي العملية، وتقوله الأداة.
-- **قوائم الأعمال:** علامة لما تم (`Dubbed · voice copied (MeanVC2) · National Geographic style · …`). **تغيير اسم مجلد داخل Jobs يدوياً** تتبعه الأداة وتصحّح سجلها.
-- **الخطوة 4:** مزامنة الشفاه **أول خيار** في Video editing (وما زالت في الجزء 4).
-- **مجلد العمل:** `lipsync/` داخل `operations/`، و**`tts/` بقي في الخارج** لأن التعامل يكون معه وتقارن `tts/_vc`.
-- **لا `test_dub.mp3`** (2026-12-04): لم يعد يُبنى (كان تركيباً كاملاً ثانياً قد يتداخل مع العربي)، وإن بقي منه ملف من إصدار أقدم **حذفته الأداة عند اكتمال المرحلة 3 بنجاح** (وفقط ذلك الاسم). ولا يُنقل ضمن المخرجات لأنه قد يتداخل مع العربي فلا يصلح مخرجاً كاملاً.
-- **النماذج:** large-v3 وmedium فقط؛ ما كان أصغر صار medium مرة واحدة (`settingsVersion` 5).
-- **الكود والاختبارات:** تعليقات الكود كلها بالإنجليزية؛ `npm test` و`npm run smoke` يشغّلان **كل** الملفات ولا يتوقفان عند أول فشل (`scripts/run-tests.mjs`)؛ كل ملفات التقارير حُدّثت بالتفصيل.
+### What was removed
+- **Building `test_dub.mp3`** (see "No `test_dub.mp3`" above). Models smaller than medium from the lists.
+- **RVC was not added** on purpose: it needs training for every voice on a graphics card, and the tool works from one short sample on a computer without NVIDIA. MeanVC2 is the small alternative engine.
+- The question "video or audio" at the end of stage 3 (moved to the one stop).
 
-### ما أُزيل
-- **بناء `test_dub.mp3`** (انظر 14). النماذج الأصغر من medium من القوائم.
-- **RVC لم يُضَف** عمداً: يحتاج تدريباً لكل صوت على كرت رسوميات، والأداة تعمل من عينة قصيرة واحدة على جهاز بلا NVIDIA. MeanVC2 هو المحرّك الصغير البديل.
-- سؤال «فيديو أم صوت» في آخر المرحلة 3 (انتقل إلى التوقف الواحد).
+### Additions of the second round (inside 1.0.0 itself — the version number did not change until the upload to GitHub)
+- **The ignored language by script:** any language whose letters differ from the dubbing language's is ignored whatever its error (Chinese, Korean and Hindi became choosable), and splitting mixed lines and hiding work for any two scripts. **Transcription success rate** (100 − WER) beside every language. **Balancing** between ×1.5, ×0.85 and half the silence: the tools are used **together and a little of each** (an effort e from 0 to 1): speed-up and silence together first, the picture joins after 40%, and nothing reaches its limit except in the worst cases (corrected on 2026-12-07; the first reading filled one tool before the other inside each degree). **Preview** (about 30 s) is a question in the one stop, and after it "continue?" is asked; and a full test of stopping and restarting (resuming). **A check of the API path** (the key, the voice/region, the price, "start?") inside the one stop. **A simple report** on the screen at the end of stage 3 and at the end of the stage 4 operations, and at the end of `timing_report.txt`; and the lip-sync file `dub_fit_lipsync.mp4` in `output/`. **The caption of the dubbed video** from the tool's text and timing without a second Whisper transcription. **The recommended computer** (an estimate) in the tool's interface, the reports and the settings. **The computer shutdown option was removed.** **`.gitignore`** ready for the upload (the licence is the owner's decision, and CI is optional).
+- **File names that describe what was done:** `dub_ur_<audio source>[_<voice copy>]_<style>[_slowed]` (such as `dub_ur_local_seedvc_natgeo_slowed.mp4`) instead of `dub_fit`, which used to be erased when running again with other choices. Different choices = different files, and the same choices = replace their copy. Lip-sync adds `_lipsync`, and stage 4 shows all the files with their descriptions. **No freezing in the voice copy:** the line is renewed every second (the current sentence and the time); it used to look frozen for hours on a slow processor because the screen did not change until the first sentence ended. And the CPU warning now states the measured figure (about two hours per minute). **Fixes from the first real run:** counting "at normal speed" in the report was wrong (it is now at the actual speed), small file sizes in KB, the naming of the "first estimate" in the timing report, and a correction of the transcription time estimate (measured: 70 s of video = 7 min on 12 cores without a graphics card, about 6 times the duration) and a note that Seed-VC practically needs an NVIDIA card.
 
-### إضافات الجولة الثانية (داخل 1.0.0 نفسه — رقم الإصدار لم يتغير حتى الرفع إلى GitHub)
-- **اللغة المتجاهَلة حسب الخط:** أي لغة تختلف حروفها عن لغة الدبلجة تُتجاهل مهما كان خطؤها (الصينية والكورية والهندية صارت قابلة للاختيار)، وفصل الأسطر المختلطة والإخفاء يعملان لأي خطّين. **12) نسبة نجاح التفريغ** (100 − WER) بجانب كل لغة. **13) الموازنة** بين ×1.5 و×0.85 ونصف السكوت: تُستعمل الأدوات **معاً وبقدر قليل من كلٍّ** (جهد e من 0 إلى 1): التسريع والسكوت معاً أولاً، والصورة تنضم بعد 40%، ولا شيء يبلغ حدّه إلا في أسوأ الحالات (صُحّحت في 2026-12-07؛ القراءة الأولى كانت تُعبّئ أداة قبل الأخرى داخل كل درجة). **14) المعاينة** (نحو 30 ث) سؤال في التوقف الواحد، وبعدها يُسأل «أكمل؟»؛ واختبار شامل للإيقاف وإعادة التشغيل (الاستئناف). **15) فحص مسار الـAPI** (المفتاح، الصوت/المنطقة، السعر، «ابدأ؟») داخل التوقف الواحد. **16) تقرير بسيط** على الشاشة في نهاية المرحلة 3 وفي نهاية عمليات المرحلة 4، وبآخر `timing_report.txt`؛ وملف المزامنة `dub_fit_lipsync.mp4` في `output/`. **17) كابشن الفيديو المدبلج** من نص الأداة وتوقيتها دون تفريغ Whisper ثانٍ. **18) الجهاز الموصى به** (تقديري) في واجهة الأداة والتقارير والإعدادات. **19) حُذف خيار إطفاء الجهاز.** **20) `.gitignore`** جاهز للرفع (الترخيص قرارك، وCI اختياري).
+### Limits
+- **National Geographic:** there is no adopted official specification here; the numbers are optional and adjustable.
+- Slowing the picture re-encodes the video (libx264) and lip-sync works on the slowed copy.
+- Slowing the picture re-encodes the **whole** video (partial encoding was considered and not implemented). The sizes of what is not installed are **estimates**.
+- Chinese/Japanese written without spaces: splitting mixed lines is less accurate with them. And the recommended-computer figures are **estimates** and the sources for processor speed disagree.
+- The API path may ask inside the run for a key or a voice if they are missing.
+- The wind/noise cleaning was tried on synthetic signals only.
 
-- **أسماء ملفات تصف ما فُعل:** `dub_ur_<مصدر الصوت>[_<نسخ الصوت>]_<النمط>[_slowed]` (مثل `dub_ur_local_seedvc_natgeo_slowed.mp4`) بدل `dub_fit` الذي كان يُمحى عند إعادة التشغيل باختيارات أخرى. اختيارات مختلفة = ملفات مختلفة، ونفس الاختيارات = تحل محل نسختها. المزامنة تضيف `_lipsync`، والمرحلة 4 تعرض كل الملفات بأوصافها. **22) لا تجمّد في نسخ الصوت:** السطر يتجدد كل ثانية (الجملة الحالية والوقت)، وكان يبدو متجمداً ساعات على معالج بطيء لأن الشاشة لا تتغير حتى تنتهي أول جملة. وتحذير الـCPU صار يذكر القياس الفعلي (نحو ساعتين لدقيقة). **23) إصلاحات من أول تجربة حقيقية:** عدّ «بسرعة عادية» في التقرير كان خاطئاً (صار بالسرعة الفعلية)، وأحجام الملفات الصغيرة بالـKB، وتسمية «التقدير الأول» في تقرير التوقيت، وتصحيح تقدير زمن التفريغ (قياس: 70 ث فيديو = 7 د على 12 نواة بلا كرت، أي نحو 6 أضعاف المدة) وملاحظة أن Seed-VC عملياً يحتاج كرت NVIDIA.
-
-### حدود
-- **National Geographic:** لا توجد مواصفة رسمية معتمدة هنا؛ الأرقام اختيارية وقابلة للتعديل.
-- إبطاء الصورة يُعيد ترميز الفيديو (libx264) وتعمل مزامنة الشفاه على النسخة المبطأة.
-- إبطاء الصورة يُعيد ترميز الفيديو **كله** (الترميز الجزئي نُظر فيه ولم يُنفَّذ). أحجام ما لم يُثبَّت **تقديرات**.
-- الصينية/اليابانية المكتوبة بلا فراغات: فصل الأسطر المختلطة معها أقل دقة. وأرقام الجهاز الموصى به **تقديرات** ومصادر سرعة المعالج تتضارب.
-- مسار الـAPI قد يسأل داخل التشغيل عن مفتاح أو صوت إن كانا ناقصين.
-- تنظيف الريح/الضجيج جُرّب على إشارات اصطناعية فقط.
-
-### لم يُجرَّب
-- **MeanVC2 / audio.cpp الحقيقي** (لا على أردية ولا على ويندوز)، وSeed-VC وHeyGen وSync Labs ومزوّدو الـAPI الحقيقيون.
-- **أي شيء على ويندوز أو عتاد حقيقي** — الاختبارات بمحرك تفريغ وهمي وصوت اصطناعي وFFmpeg حقيقي على لينكس.
+### Not tried
+- **The real MeanVC2 / audio.cpp** (not on Urdu and not on Windows), and Seed-VC, HeyGen, Sync Labs and the real API providers.
+- **Anything on Windows or on real hardware** — the tests use a fake transcription engine, synthetic audio and a real FFmpeg on Linux.
 - winget.
-- حالة فشل التركيب النهائي مع بقاء المسودة: الكود لا يحذف إلا بعد النجاح (بنية الكود)، ولم يُحاكَ الفشل.
-- التفاعل اليدوي في طرفية حقيقية.
-
-### تحقّق أُجري
-**24 ملف اختبار سريع و10 ملفات دخان — كلها ناجحة** (`npm test` و`npm run smoke`؛ منها `tests/v1_00.test.js` بـ34 اختباراً و`tests/smoke-style.test.js` للمرحلة 3 كاملة بالتوقف الواحد وإبطاء الصورة وأسلوب ناشيونال جيوغرافيك). الصوتيات بـFFmpeg حقيقي على إشارات اصطناعية: الجزء غير المستبدل مطابق للأصل، والصوت لا يزيد على طول الأصل، وقياس الجهارة والقمة لأسلوب ناشيونال جيوغرافيك، وحذف `test_dub.mp3` القديم عند النجاح دون المساس بغيره. وكذلك: `node --check` لكل الملفات، وفحص `tsc` للمتغيرات والاستيرادات غير المستعملة (أُزيل استيراد غير مستعمل)، وحارس الإصدار (`npm run check`)، وبحث عن أسرار في الملفات (لا شيء). **لا شيء من هذا على ويندوز.**
-
-### ما يلزمك
-- `npm install` ثم جرّب **مقطعاً قصيراً** أولاً.
-- في أول تشغيل للمرحلة 3 ستجد التوقف الواحد: أجب عن كل أسئلته ثم اترك الأداة.
-- **لا تلصق مفتاح API في أي موضع عام**؛ إن انكشف فألغِه.
-
-### التحديث القادم (لم يُنفَّذ بعد)
-- أن تعمل على **لينكس وHugging Face**. ٢. أن تكون جاهزة للتصدير **حزمةً مستقلة عن أي مشغّل**. ٣. أن تكون جاهزة **للرفع على GitHub**. الخطة في DEVELOPMENT.md ← Roadmap.
-
-## [0.15.0] — 2026-12-01 — سكوت منطقي بين الجمل · الخطوة 4 «Video editing» (أداة Captions كاملة، ومزامنة الشفاه داخلها) · لغات بخطأ ≤ 10% · إصلاح تثبيت Seed-VC على ويندوز
-
-### لماذا
-- التحدث المتصل بلا سكوت سيّئ سمعياً، وأحياناً تنتهي الأردية ثم تبدأ الآية فوراً.
-- أداة Captions (الكابشن) كانت أداة منفصلة بتجربة مستخدم مختلفة؛ دُمجت بكل قواعدها في الخطوة 4 بتجربة الأداة الرئيسية وبالإنجليزية، ونُقلت مزامنة الشفاه إلى داخلها.
-- نسبة خطأ اللغات يجب ألا تتجاوز 10%.
-- في سجلّ PowerShell لتشغيل حقيقي توقّف تثبيت Seed-VC عند `webrtcvad` بخطأ `Cannot open include file: 'io.h'`.
-
-### ما تغيّر
-- **سكوت منطقي بين الجمل** — أربعة إعدادات بدل `minGapSec`: **0.3 ث** بين جملتين أرديتين · **0.45 ث** قبل الكلام الباقي (الآية) مع حد أدنى **0.15 ث** · **0.3 ث** بعده. تسعى الأداة إلى السكوت المطلوب **بتسريع الأردية داخل الحد المسموح** لا بقصّها؛ فإن لم يكفِ التسريع ينكمش السكوت حتى الحد الأدنى (حالة `tight`)، ولا يُقصّ المقطع إلا إن تجاوز الحد الأدنى. نسخة الإعدادات صارت 4 (يُرحَّل ملفك القديم تلقائياً).
-- **الخطوة 4 صارت «Video editing»** = أداة Awasil Captions (0.4.1) **بكل قواعدها**: الخطوط الافتراضية المقفلة وإعدادات الشكل الملتصقة بالخط، المنطقة الآمنة 20%، علامات RTL، تعليم الآيات، ترجمة الكابشن بالذكاء الصناعي (Claude · DeepSeek · Ollama)، المراجعة اليدوية، المقاطع القصيرة. بتجربة الأداة الرئيسية: قوائم بالأسهم، أسطر `say`، أيقونة التحميل، **بالإنجليزية فقط**. تشارك الأداة الرئيسية في: محرك Whisper ونموذجه، ffmpeg، **مفاتيح API** (ملف المفاتيح المشترك ولا تُكتب في settings.json)، والإعدادات (`settings.json` ← `captionsTool`). المخرجات في `Captions/` (والداخلي في `Captions/operations/`). ويعرض اختيار الفيديو الدبلجات المنتهية من `Jobs/`.
-- **مزامنة الشفاه** انتقلت إلى **الجزء 4 (Export)** من Video editing وتعمل على دبلجة الفيديو المختار فيه دون سؤال «أي فيديو». لأنها تُنتج فيديو جديداً (`dub_fit_lipsync.mp4`) فالترتيب الأسلم: **مزامنة الشفاه أولاً ثم الكابشن أخيراً**.
-- **اللغات ≤ 10%**: قائمة لغات الدبلجة صارت **18 لغة** (خطأ Whisper ≤ 10%). **العربية استثناء مقصود في قائمة التجاهل فقط** (19 لغة): الكلام المتجاهَل لا يُترجَم أصلاً، والعربية حالتك الأساسية. اللغات تُختار من قائمة ولا تُكتب بالرمز. قائمة لغة التفريغ في Video editing **غير محدودة** (تُظهر خطأ كل لغة المقاس) لأن العربية استعمالها الأساسي.
-- **إصلاح Seed-VC على ويندوز**: يتخطى التثبيت الآن حزمة `resemblyzer` (يستخدمها `eval.py` للتقييم فقط، وتجرّ `webrtcvad` الذي لا نسخة جاهزة له على ويندوز ويحتاج Windows SDK لبنائه). تنفّذ الأداة `pip install` على نسخة مُرشَّحة من متطلبات المشروع (`requirements-awasil.txt`) دون المساس بملفه الأصلي.
-- **دمج ملفات التقارير**: README وUSER_GUIDE وSCHEMA وDEVELOPMENT وهذا السجل تشمل الآن أداة Captions، وحارس الإصدار (`npm run check`) يتحقق أن كل وحدة في `src/captions/` لها اختبار.
-- **تلميح الخطوة 3** يشير الآن إلى «Video editing» لمطابقة الشفاه.
-
-### ما أُزيل
-- `minGapSec` (استُبدل بإعدادات السكوت الأربعة).
-- لغات الدبلجة التي خطؤها فوق 10% من القائمة (26 لغة)؛ وكتابة رمز اللغة يدوياً.
-- من أداة Captions المنفصلة: واجهة العربي/الإنجليزي (صارت إنجليزية فقط)، وملف إعداداتها ومفاتيحها الخاصة (صارت مشتركة)، وتشغيلها كأمر مستقل.
-
-### حدود
-- Seed-VC بلا كرت NVIDIA بطيء جداً.
-- أداة Video editing لا تبني الكابشن بعد من نص أردي أنتجته الأداة الرئيسية؛ تفرّغ صوت الفيديو بـ Whisper، وخطؤه على الأردية نحو **22.6%** فراجع الجزء 2 (Review) جيداً.
-- قياسات خطأ اللغات من أرقام FLEURS لنموذج large-v2؛ large-v3 (الافتراضي في الأداة) لم يُقَس هنا.
-
-### لم يُجرَّب
-- **Seed-VC الحقيقي** على ويندوز: إصلاح `webrtcvad` اختُبر ببرامج وهمية فقط، وقد تفشل حزمة أخرى في البناء.
-- Whisper وmodels الذكاء الصناعي الحقيقية داخل Video editing، وتصدير فيديو طويل، وويندوز/ماك.
-- التفاعل اليدوي في طرفية حقيقية (الاختبارات بإدخال مُبرمج).
-
-### تحقّق أُجري
-أكثر من 300 اختبار آلي ناجح (`npm test`، منها 53 لأداة Video editing بـ`node --test` تشمل فحص بكسلات حقيقياً للمنطقة الآمنة بـffmpeg) و9 اختبارات دخان (`npm run smoke`: القائمة الرئيسية ← 4 ← الأجزاء، مزامنة الشفاه من داخلها، تثبيت Seed-VC ببرامج وهمية)، وفحص الأنواع (`tsc`) بلا متغيرات غير مستعملة، وفحص المفاتيح المسرّبة، وحارس الإصدار (`npm run check`).
+- The case of a failure of the final assembly while the draft remains: the code deletes only after success (the structure of the code), and the failure was not simulated.
+- Manual interaction in a real terminal.
+
+### Verification done
+**24 quick test files and 10 smoke files — all passing** (`npm test` and `npm run smoke`; among them `tests/v1_00.test.js` with 34 tests and `tests/smoke-style.test.js` for the whole of stage 3 with the one stop, slowing the picture and the National Geographic style). The audio with real FFmpeg on synthetic signals: the part that is not replaced is identical to the original, the audio is not longer than the original, the measurement of loudness and peak for the National Geographic style, and the deletion of the old `test_dub.mp3` on success without touching anything else. Also: `node --check` for all the files, a `tsc` check for unused variables and imports (an unused import was removed), the release guard (`npm run check`), and a search for secrets in the files (nothing). **None of this on Windows.**
+
+### What is needed
+- `npm install`, then try **a short clip** first.
+- In the first run of stage 3 you will find the one stop: answer all its questions and then leave the tool.
+- **Do not paste an API key in any public place**; if it is exposed, revoke it.
+
+### The next update (not yet implemented)
+1. That it works on **Linux and Hugging Face**. 2. That it is ready to be exported as **a package independent of any runner**. 3. That it is ready **to upload to GitHub**. The plan is in DEVELOPMENT.md → Roadmap.
+
+## [0.15.0] — 2026-12-01 — Logical silence between sentences · step 4 "Video editing" (the complete Captions tool, with lip-sync inside it) · languages with error ≤ 10% · fixing the Seed-VC install on Windows
+
+### Why
+- Speech that runs together with no silence sounds bad, and sometimes the Urdu ended and the verse started immediately.
+- The Captions tool was a separate tool with a different user experience; it was merged with all its rules into step 4 with the main tool's experience and in English, and lip-sync was moved into it.
+- The error rate of the languages must not exceed 10%.
+- In the PowerShell log of a real run the Seed-VC install stopped at `webrtcvad` with the error `Cannot open include file: 'io.h'`.
+
+### What changed
+- **Logical silence between sentences** — four settings instead of `minGapSec`: **0.3 s** between two Urdu sentences · **0.45 s** before the remaining speech (the verse) with a minimum of **0.15 s** · **0.3 s** after it. The tool aims at the required silence **by speeding up the Urdu within the allowed limit** and not by cutting it; if the speed-up is not enough the silence shrinks down to the minimum (the status `tight`), and the passage is cut only if it exceeds the minimum. The settings version became 4 (an old file is migrated automatically).
+- **Step 4 became "Video editing"** = the Awasil Captions tool (0.4.1) **with all its rules**: the locked default fonts and the look settings attached to the font, the 20% safe area, RTL marks, verse marking, AI caption translation (Claude · DeepSeek · Ollama), manual review, short clips. With the main tool's experience: menus with arrows, `say` lines, the loading icon, **English only**. The main tool shares: the Whisper engine and its model, ffmpeg, the **API keys** (the shared keys file, and they are not written in settings.json), and the settings (`settings.json` → `captionsTool`). The outputs are in `Captions/` (and the internal in `Captions/operations/`). And the video choice shows the finished dubs from `Jobs/`.
+- **Lip-sync** moved to **part 4 (Export)** of Video editing and works on the dubbed video chosen in it without the question "which video". Because it produces a new video (`dub_fit_lipsync.mp4`) the safest order is: **lip-sync first and then the caption last**.
+- **Languages ≤ 10%**: the dubbing-language list became **18 languages** (Whisper error ≤ 10%). **Arabic is a deliberate exception in the ignore list only** (19 languages): ignored speech is not translated at all, and Arabic is the main case. Languages are chosen from a list and are not typed by code. The transcription-language list in Video editing is **unrestricted** (it shows each language's measured error) because Arabic is its main use.
+- **Seed-VC fix on Windows**: the install now skips the `resemblyzer` package (used by `eval.py` for evaluation only, and it pulls in `webrtcvad`, which has no ready build on Windows and needs the Windows SDK to build). The tool runs `pip install` on a filtered copy of the project's requirements (`requirements-awasil.txt`) without touching its original file.
+- **Merging the report files**: README, USER_GUIDE, SCHEMA, DEVELOPMENT and this log now cover the Captions tool, and the release guard (`npm run check`) checks that every module in `src/captions/` has a test.
+- **The hint of step 3** now points to "Video editing" for lip matching.
+
+### What was removed
+- `minGapSec` (replaced by the four silence settings).
+- The dubbing languages whose error is over 10% from the list (26 languages); and typing the language code by hand.
+- From the separate Captions tool: the Arabic/English interface (it became English only), its own settings and keys file (they became shared), and running it as a separate command.
+
+### Limits
+- Seed-VC without an NVIDIA card is very slow.
+- The Video editing tool does not yet build the caption from an Urdu text produced by the main tool; it transcribes the video's audio with Whisper, and its error on Urdu is about **22.6%**, so check part 2 (Review) well.
+- The language error measurements come from FLEURS figures for the large-v2 model; large-v3 (the tool's default) was not measured here.
+
+### Not tried
+- **The real Seed-VC** on Windows: the `webrtcvad` fix was tested with fake programs only, and another package may fail to build.
+- The real Whisper and AI models inside Video editing, exporting a long video, and Windows/Mac.
+- Manual interaction in a real terminal (the tests use scripted input).
+
+### Verification done
+More than 300 passing automatic tests (`npm test`, among them 53 for the Video editing tool by `node --test`, including a real pixel check of the safe area with ffmpeg) and 9 smoke tests (`npm run smoke`: the main menu → 4 → the parts, lip-sync from inside it, the Seed-VC install with fake programs), a type check (`tsc`) with no unused variables, a leaked-keys check, and the release guard (`npm run check`).
 
-### ما يلزمك
-- `npm install` أولاً (قبل `npm start` تظهر رسالة «chalk not found»).
-- أعد الخطوة 3 واختر **Install** لـ Seed-VC.
-- جرّب مقطعاً قصيراً أولاً.
-- إن انكشف مفتاح API فألغِه وأنشئ بدله.
-
-## [0.14.0] — 2026-12-01 — الأداة تحل مشكلة بايثون في تثبيت Seed-VC تلقائياً + حد التسريع 1.5
-
-### لماذا
-في تشغيل حقيقي نزل كود Seed-VC لكن `pip install` فشل بـ`ResolutionImpossible`: ملف متطلباته يثبّت `torch==2.4.0` وهذه النسخة لا توجد لـPython 3.13 المستعمل (توجد حتى 3.12). المشكلة في نسخة بايثون لا في الإنترنت ولا في الكرت.
-
-### ما تغيّر
-- **تثبيت Seed-VC في بيئة بايثون خاصة به** (`models/seed-vc-env`) تُبنى من Python **3.10** ثم 3.11 ثم 3.12 (أيّها وجدته الأداة على جهازك). لا تثبّت الأداة شيئاً في بايثونك العام بعد اليوم (فلا يتأثر PyTorch الذي يستعمله نموذج الصوت الأردي المحلي).
-- إن لم يوجد Python 3.10–3.12: تسألك الأداة، وبموافقتك تثبّت **Python 3.10** عبر `winget` (أداة ويندوز الرسمية) دون المساس ببايثونك الحالي، ثم تكمل. إن لم يتوفر winget تعرض رابط التنزيل. إن قال إنه ثُبّت ولم يجده أغلق PowerShell وافتحه من جديد.
-- «Show me the commands» يعرض الآن خطوات البيئة (وخطوة winget إن لزمت).
-- فحص Seed-VC يجرّب بيئته أولاً. إعادة المحاولة بعد فشل شبكة لا تعيد بناء البيئة.
-- **حد التسريع الافتراضي 1.5** بدل 1.35. إن كان ملف إعداداتك يحمل 1.35 تماماً (القيمة القديمة) يُستبدل مرة واحدة بـ1.5؛ أي قيمة أخرى اخترتها تبقى. ما زال يمكنك تغييره من الإعدادات (حتى 2).
-
-### ملاحظة عن جملتك L013
-تحتاج ×1.71، فالحد 1.5 **لا يكفيها وحده** وستُقطع بدرجة أقل (نحو 0.27 ث بدل 0.4). الحل الأضمن: قصّر ترجمتها ثم أعد الخطوة 3 (أو اجعل الحد 1.8 لكن الصوت يصير سريعاً).
-
-### حدود
-- فرع تثبيت Python بـwinget اختُبر بمحاكاة (برامج وهمية) لا على ويندوز حقيقي؛ وأسماء حزم winget (`Python.Python.3.10`) جرى التحقق من وجودها بالبحث لا بالتشغيل.
-- Seed-VC على معالج بلا كرت NVIDIA ما زال بطيئاً جداً، وهذا الإصدار لا يغيّر ذلك.
-- لم يُجرَّب Seed-VC الحقيقي بعد التثبيت (تنزيل PyTorch عدة غيغابايت).
-
-## [0.13.0] — 2026-11-30 — لغات المصدر قابلة للاختيار (دبلجة/تجاهل أو off) + أصوات Seed-VC محفوظة
+### What is needed
+- `npm install` first (before `npm start` the message "chalk not found" appears).
+- Run step 3 again and choose **Install** for Seed-VC.
+- Try a short clip first.
+- If an API key is exposed, revoke it and create another.
+
+## [0.14.0] — 2026-12-01 — The tool solves the Python problem in the Seed-VC install automatically + a speed-up limit of 1.5
+
+### Why
+In a real run the Seed-VC code was downloaded but `pip install` failed with `ResolutionImpossible`: its requirements file pins `torch==2.4.0`, and that version does not exist for Python 3.13, which was in use (it exists up to 3.12). The problem was the Python version, not the internet or the graphics card.
+
+### What changed
+- **Seed-VC is installed in a Python environment of its own** (`models/seed-vc-env`) built from Python **3.10**, then 3.11, then 3.12 (whichever the tool finds on the computer). From now on the tool installs nothing in the global Python (so the PyTorch used by the local Urdu voice model is not affected).
+- If there is no Python 3.10–3.12: the tool asks, and with approval installs **Python 3.10** through `winget` (the official Windows tool) without touching the current Python, and then continues. If winget is not available it shows the download link. If it says it was installed and cannot find it, close PowerShell and open it again.
+- "Show me the commands" now shows the environment steps (and the winget step if needed).
+- The Seed-VC check tries its environment first. Retrying after a network failure does not rebuild the environment.
+- **The default speed-up limit is 1.5** instead of 1.35. If a settings file holds exactly 1.35 (the old value) it is replaced once by 1.5; any other value that was chosen stays. It can still be changed in the settings (up to 2).
+
+### A note about sentence L013
+It needs ×1.71, so the limit 1.5 **does not suffice alone** and it will be cut by a smaller amount (about 0.27 s instead of 0.4). The surest fix: shorten its translation and run step 3 again (or set the limit to 1.8, but the voice becomes fast).
+
+### Limits
+- The branch that installs Python with winget was tested by simulation (fake programs), not on a real Windows; and the winget package names (`Python.Python.3.10`) were verified to exist by searching, not by running.
+- Seed-VC on a processor without an NVIDIA card is still very slow, and this version does not change that.
+- The real Seed-VC was not tried after the install (a PyTorch download of several gigabytes).
+
+## [0.13.0] — 2026-11-30 — Selectable source languages (dub / ignore or off) + saved Seed-VC voices
 
-### ما تغيّر
-- **إعدادان جديدان.** «اللغة التي تُترجم وتُدبلج» (`dubLang`، الافتراضي English) و«اللغة التي تُتجاهل» (`ignoreLang`، الافتراضي Arabic، أو **off** فتُدبلج كل التسجيل بلا كشف لغات). القائمة 44 لغة من جدول Whisper نفسه (خطأ ≤ 30%: الإنجليزية والإسبانية والعربية والأردية والروسية والتركية والهندية والصينية واليابانية …). الفارسية والهوسا وأشباههما فوق الحد فلا تُعرض. **فهمي لطلبك:** الإعدادان للغة **المصدر**، واللغة **الهدف تبقى الأردية**؛ فإن قصدتَ غير ذلك قل لي.
-- تغيّرت علامات ملف المراجعة تبعاً للغتين (ES وAR مثلاً) ورأس الملف يشرحها؛ وتعليمات الذكاء الصناعي تسمّي اللغة المصدر ولغة التسجيل المتروك (ويُحذف مقطعها كله مع off). مع الإنجليزية+العربية **النص حرفياً كما كان**.
-- كل مهمة تحفظ زوج اللغات الذي بدأت به (`job.langs`) فتغيير الإعدادات لاحقاً لا يربك مهمة قديمة.
-- **أصوات Seed-VC المحفوظة.** لا يُحفظ الصوت كنص؛ Seed-VC يأخذ مرجعاً صوتياً في كل مرة، فحفظ الصوت هو حفظ التسجيل المرجعي (15–25 ث) في `voices/<الاسم>/` على جهازك. بعد قبول جملة التجربة تعرض الأداة حفظ العينة؛ وفي الإعدادات تضيف من ملف وتحذف وتختار الافتراضي؛ والمرحلة 3 تسأل لمن الصوت إن وُجدت أصوات محفوظة. لا يُستبدل صوت محفوظ بلا تأكيد، والأسماء تُنظَّف من محارف المسارات، ولا يُحذف إلا ما صنعته الأداة.
+### What changed
+- **Two new settings.** "The language to translate and dub" (`dubLang`, default English) and "the language to ignore" (`ignoreLang`, default Arabic, or **off** to dub the whole recording with no language detection). The list is 44 languages from Whisper's own table (error ≤ 30%: English, Spanish, Arabic, Urdu, Russian, Turkish, Hindi, Chinese, Japanese …). Persian, Hausa and the like are above the limit and are not shown. **The understanding of the requirement:** the two settings are for the **source** language, and the **target language stays Urdu**.
+- The review file's marks changed according to the two languages (ES and AR, for example) and the file header explains them; and the AI instructions name the source language and the language of the recording that is left alone (and its whole passage is dropped with off). With English + Arabic **the text is literally as it was**.
+- Every job keeps the pair of languages it started with (`job.langs`), so changing the settings later does not confuse an old job.
+- **Saved Seed-VC voices.** A voice is not saved as text; Seed-VC takes a reference recording every time, so saving the voice is saving the reference recording (15–25 s) in `voices/<name>/` on the computer. After the test sentence is accepted the tool offers to save the sample; and in the settings you add from a file, delete and choose the default; and stage 3 asks whose voice it is if saved voices exist. A saved voice is not replaced without confirmation, names are cleaned of path characters, and only what the tool made is deleted.
 
-### أُزيل
-الإعداد القديم `languages` (مصفوفة). ملف إعدادات قديم يحمله لا يتعطل؛ يُتجاهل الحقل.
+### Removed
+The old setting `languages` (an array). An old settings file that holds it does not break; the field is ignored.
 
-### حدود
-- اللغة الهدف أردية فقط.
-- فصل السطر المختلط تلقائياً (وعبارة السلام) لا يعمل إلا للغة لاتينية الحروف مع العربية؛ لغيرها تُنبَّه وتفصل يدوياً في المرحلة 2. ومع `off` لا يُحفظ السلام بخصوصه.
-- أرقام الدقة من large-v2 على كلام مقروء نظيف؛ large-v3 (الافتراضي) لم يُقَس هنا، ودقة كلام الدروس الحقيقية أقل.
-- بعض رسائل المرحلة 3 وما بعدها ما زالت تقول «English/Arabic».
-- Seed-VC على المعالج بطيء جداً.
+### Limits
+- The target language is Urdu only.
+- Automatic splitting of a mixed line (and the greeting phrase) works only for a language written in Latin letters together with Arabic; for others a warning is given and you split by hand in stage 2. And with `off` the greeting is not specially kept.
+- The accuracy figures are from large-v2 on clean read speech; large-v3 (the default) was not measured here, and the accuracy of real lesson speech is lower.
+- Some messages in stage 3 and after still say "English/Arabic".
+- Seed-VC on the processor is very slow.
 
-### لم يُجرَّب
-Whisper الحقيقي بلغات غير الإنجليزية/العربية · Seed-VC الحقيقي (فشل تنزيله في تشغيل حقيقي بسبب الشبكة/DNS لا البطاقة، وبلا NVIDIA سيكون بطيئاً) · HeyGen وSync Labs الحقيقيان · ترتيب مجلد مهمة قديمة على Windows.
+### Not tried
+The real Whisper in languages other than English/Arabic · the real Seed-VC (its download failed in a real run because of the network/DNS, not the card, and without NVIDIA it will be slow) · the real HeyGen and Sync Labs · arranging an old job folder on Windows.
 
-## [0.12.0] — 2026-11-29 — البرومت أدق (ردّ الذكاء الصناعي المعطوب) + مجلد `operations` لكل ما لا يلمسه المستخدم
+## [0.12.0] — 2026-11-29 — A more exact prompt (a damaged AI reply) + an `operations` folder for everything the user does not touch
 
-### ما تغيّر
-- **ردّ ذكاء صناعي ظهرت به مشكلة.** جاء من نموذج: سطر واحد طويل، والأقواس مكتوبة `\[L002]` (هروب markdown)، وقوس `[L001]` الأول ضاع، والترجمة كلها **مكررة** (النسخة الأولى بلا أي مسافة بين الكلمات، ثم نسخة صحيحة). **السبب** أن البرومت كان يقول «سطر لكل جملة» ولا يمنع التكرار ولا الهروب ولا التصاق الكلمات، وأن القارئ كان يفترض سطراً لكل وسم (فكان سيقرأ كل شيء على أنه L001 ويطلب الباقي مفقوداً). المعالجة:
-- **البرومت (`promptBuilder.js`):** قسم «OUTPUT FORMAT» صارم: الرد مرة واحدة بلا نسخة ثانية «منقّحة»؛ كل وسم في أول سطر جديد بقوسين مربعين بلا شرطة معكوسة؛ نص عادي بلا markdown ولا كتلة كود ولا ترقيم؛ **مسافة عادية بين كل كلمتين**؛ لا مقدمة ولا خاتمة؛ توقف بعد آخر سطر. ويضيف لكل جزء: «هذا الجزء فيه N سطراً بالضبط، من [L001] إلى [L013]، وآخرها يبدأ بـ[L013] ولا شيء بعده».
-- **القارئ (`parseTranslation`):** يزيل الهروب `\[ \]`، ويبدأ سطراً جديداً عند كل وسم حتى لو وسط سطر طويل أو ضاع قوسه الأول، وإن تكرر الوسم يأخذ النسخة **ذات المسافات العادية** ويخبرك أن الرد جاء مكرراً، وإن كانت الكلمات ملتصقة (نص من 30 حرفاً فأكثر بنسبة مسافات أقل من 0.06) **يرفضه** برسالة تقول ما تطلبه من الذكاء الصناعي. الأشكال القديمة المتسامح معها (`**[L001]**` و`(L002)` و`L003:` وكتلة الكود وسطر `past here`) باقية.
+### What changed
+- **An AI reply that showed a problem.** It came from a model: one long line, the brackets written `\[L002]` (markdown escaping), the first `[L001]` bracket lost, and the whole translation **duplicated** (the first copy with no space between words, then a correct copy). **The cause** is that the prompt said "a line for every sentence" and did not forbid duplication or escaping or words stuck together, and that the reader assumed a line per tag (so it would have read everything as L001 and asked for the rest as missing). The handling:
+- **The prompt (`promptBuilder.js`):** a strict "OUTPUT FORMAT" section: the reply once with no second "polished" copy; every tag at the start of a new line in square brackets with no backslash; plain text with no markdown or code block or numbering; **an ordinary space between every two words**; no introduction or conclusion; stop after the last line. And it adds for every part: "This part has exactly N lines, from [L001] to [L013], and the last starts with [L013] and nothing after it".
+- **The reader (`parseTranslation`):** removes the escape `\[ \]`, starts a new line at every tag even in the middle of a long line or if its first bracket was lost, and if the tag repeats takes the copy **with ordinary spaces** and tells you the reply came duplicated, and if the words are stuck together (a text of 30 characters or more with a space ratio below 0.06) it **rejects it** with a message saying what to ask the AI. The old tolerated forms (`**[L001]**`, `(L002)`, `L003:`, the code block and the `past here` line) remain.
 
-- **مجلد `operations`.** داخل `Jobs/<id>/` يبقى في الأعلى ما تقرؤه أو تعدّله أو تأخذه فقط: `review.txt` · `translation_request.txt` · `translation_ur.txt` · `output/`، ومعها `tts/` و`lipsync/` لأن الطريق **اليدوي** في المرحلتين 3 و4 يحتاج أن تصل إليهما. كل ما عدا ذلك صار في `operations/`: `job.json` · `original_audio.wav` · `units.raw.json` · `units.json` · `lines.json` · `timeline.json` · `plan_fit.json` · `work/`. كل المسارات تمر بدالة واحدة (`jobPath`)، فلم يتغير شيء في بقية الكود. **المجلدات القديمة تُرتَّب تلقائياً** عند أول اختيار فيديو (تُنقل الملفات، لا تُنسخ ولا تُحذف ولا يُستبدل ملف موجود، وإن تعذّر نقل ملف بقي يُقرأ من مكانه القديم) وتظهر رسالة واحدة بذلك.
+- **The `operations` folder.** Inside `Jobs/<id>/` only what you read, edit or take stays at the top: `review.txt` · `translation_request.txt` · `translation_ur.txt` · `output/`, together with `tts/` and `lipsync/` because the **manual** path in stages 3 and 4 needs you to reach them. Everything else became part of `operations/`: `job.json` · `original_audio.wav` · `units.raw.json` · `units.json` · `lines.json` · `timeline.json` · `plan_fit.json` · `work/`. All the paths pass through one function (`jobPath`), so nothing changed in the rest of the code. **Old folders are arranged automatically** the first time a video is chosen (files are moved, not copied nor deleted and no existing file is replaced, and if a file cannot be moved it is still read from its old place) and one message says so.
 
-### لماذا
-جاء هذا التحسين لتجنّب تكرار الخطأ: برومت أدق، وأن لا يحتار المستخدم أمام ملفات كثيرة، وأن لا يُعبث فيما يفسد العملية.
+### Why
+This improvement came to avoid repeating the mistake: a more exact prompt, that the user is not puzzled by many files, and that nothing is tampered with that spoils the operation.
 
-### ما أُزيل
-لا شيء. (مسارات الاختبارات القديمة لـ`job.json` و`work` وغيرها صُحّحت إلى `operations/`.)
+### What was removed
+Nothing. (The old test paths for `job.json`, `work` and others were corrected to `operations/`.)
 
-### حدود معروفة
-- البرومت **لا يضمن** أن النموذج يلتزم؛ لذلك القارئ يتسامح ويرفض ويُبلغ. لم يُجرَّب على نموذج حقيقي.
-- `tts/` و`lipsync/` بقيا في الأعلى لحاجة الطريق اليدوي، وفيهما ملفات داخلية (`_manifest.json`، `_vc/`، `_jobs.json`…) أسماؤها تبدأ بشرطة سفلية أو تُعرف بالاسم. إن أردتَ إخفاءهما أيضاً فيلزم تغيير مسارات اليدوي (قرارك).
-- البرامج الخارجية التي كنتَ تشير إليها بمسار `...\work\...` أو `...\job.json` يدوياً تحتاج المسار الجديد.
-- عتبة «الكلمات الملتصقة» تقديرية (30 حرفاً و0.06)؛ سطر طويل جداً من كلمة واحدة سيُرفض خطأً (لم يُلاحَظ هذا في الأردية العادية).
+### Known limits
+- The prompt **does not guarantee** that the model complies; so the reader tolerates, rejects and reports. Not tried on a real model.
+- `tts/` and `lipsync/` stayed at the top for the need of the manual path, and they hold internal files (`_manifest.json`, `_vc/`, `_jobs.json` …) whose names start with an underscore or are known by name. Hiding them too requires changing the manual paths (a decision to be made).
+- External programs that were pointed by hand at `...\work\...` or `...\job.json` need the new path.
+- The threshold of "stuck words" is an estimate (30 characters and 0.06); a very long line of a single word would be rejected by mistake (this was not seen in ordinary Urdu).
 
-### الاختبارات
-`tests/v0_12.test.js` (10): رد ذكاء صناعي معطوب حقيقي يُقرأ ستة أسطر سليمة مع تحذير التكرار، النسخة بلا مسافات وحدها ترفض، سطر قصير من كلمتين لا يُرفض، الأشكال القديمة باقية، نص البرومت وعدّاد كل جزء، توجيه المسارات، ترتيب مجلد قديم دون استبدال ولا فقد، وملف لم يُنقل ما زال يُقرأ من مكانه. واختبار المسار الكامل يتأكد أن أعلى مجلد العملية لا يحوي إلا الملفات المسموحة.
+### The tests
+`tests/v0_12.test.js` (10): a real damaged AI reply is read as six sound lines with a duplication warning, the copy without spaces alone is rejected, a short line of two words is not rejected, the old forms remain, the prompt text and the counter of each part, path routing, arranging an old folder without replacement or loss, and a file that was not moved is still read from its place. And the full-path test makes sure the top of the operation folder holds only the permitted files.
 
-### لم يُجرَّب
-- البرومت الجديد على نموذج ذكاء صناعي حقيقي (هل يتوقف عن التكرار؟).
-- ترتيب مجلد قديم على **ويندوز** مع ملفات مفتوحة في برنامج آخر (الاختبار على لينكس).
-- مجلداتك الحقيقية القديمة (اختُبر على مجلد اصطناعي يحاكي بنيتها).
+### Not tried
+- The new prompt on a real AI model (does it stop duplicating?).
+- Arranging an old folder on **Windows** with files open in another program (the test is on Linux).
+- Real old folders (tested on a synthetic folder that imitates their structure).
 
-## [0.11.0] — 2026-11-29 — مزامنة الشفاه تلقائياً عبر API (HeyGen وSync Labs، وطريق ElevenLabs اليدوي)، للمقاطع الأردية فقط
+## [0.11.0] — 2026-11-29 — Automatic lip-sync through an API (HeyGen and Sync Labs, and a manual ElevenLabs path), for the Urdu clips only
 
-> **لم يُشغَّل شيء منها على خدمة حقيقية.** كل ما فيها «مختبَر بخدمة وهمية» تتبع ما في وثائق الخدمات. يُنصح بتجربة مقطع قصير واحد أولاً (الأداة نفسها تفعل ذلك وتسأل).
+> **None of it was run on a real service.** Everything in it is "tested with a fake service" that follows what is in the services' documents. Trying one short clip first is advised (the tool itself does that and asks).
 
-### ما تغيّر
-**المرحلة 4 صارت فيها ثلاثة خيارات:** إرسال المقاطع **تلقائياً** إلى خدمة (API) · تصديرها لترسلها **يدوياً** (كما كان) · إرجاع المقاطع المزامَنة إلى الفيديو. العربي والوقفات لا يُرسلان أبداً، فالسعر أقل والشفاه الحقيقية تبقى.
+### What changed
+**Stage 4 got three options:** sending the clips **automatically** to a service (API) · exporting them to send **by hand** (as before) · putting the synchronised clips back into the video. The Arabic and the pauses are never sent, so the price is lower and the real lips remain.
 
-**الخدمات (`src/api/lipsyncProviders.js`)** — واجهة واحدة لكل خدمة: قائمة النماذج · تقدير السعر · إرسال · استعلام · تنزيل:
-- **HeyGen** (الافتراضي): يرفع الفيديو والصوت كـ«أصول» (رفع عادي حتى 32 MB، وما فوقه رفع مباشر ثم إكمال)، ثم `POST /v3/lipsyncs` بنمط `speed` أو `precision`. **ليس عنده نقطة لقائمة النماذج ولا للسعر**، فالنمطان من وثائقه والسعر حساب تقريبي من سعره المنشور في صفحة المطوّرين ($0.0333/ث للـspeed و$0.0667/ث للـprecision) **وتنبّهك الأداة إلى أن صفحاته تتضارب** ($0.84 أو $2.00 للدقيقة للـspeed): تحقق من سعر حسابك.
-- **Sync Labs** (`api.sync.so`): **تسأل الخدمة نفسها** أي نماذج موجودة (`GET /v2/models`) وتطلب تقدير سعر (`POST /v2/generations/estimate`) وتخبرك إن كانت خطتك لا تسمح بطول أطول مقطع. حدّ الملف 20 MB: تتوقف قبل الإرسال برسالة تقول ما تغيّره (`lipsyncMaxSegSec`).
-- **ElevenLabs**: **لا يوجد لهم طريق API لمزامنة فيديو موجود** (بحسب وثائقهم)، وهو يحتاج خطة Pro، فتطبع الأداة الخطوات اليدوية فقط ولا تتظاهر بغير ذلك.
+**The services (`src/api/lipsyncProviders.js`)** — one interface per service: a list of models · a price estimate · send · query · download:
+- **HeyGen** (the default): uploads the video and the audio as "assets" (an ordinary upload up to 32 MB, and above it a direct upload and then completion), then `POST /v3/lipsyncs` with the mode `speed` or `precision`. **It has no endpoint for a model list or for the price**, so the two modes are from its documents and the price is an approximate calculation from its price published on the developers page ($0.0333/s for speed and $0.0667/s for precision) **and the tool warns you that its pages disagree** ($0.84 or $2.00 per minute for speed): check your account's price.
+- **Sync Labs** (`api.sync.so`): **the service itself is asked** which models exist (`GET /v2/models`) and a price estimate is requested (`POST /v2/generations/estimate`) and it tells you if your plan does not allow the length of the longest clip. The file limit is 20 MB: it stops before sending with a message saying what to change (`lipsyncMaxSegSec`).
+- **ElevenLabs**: **they have no API route for lip-syncing an existing video** (according to their documents), and it needs a Pro plan, so the tool prints the manual steps only and does not pretend otherwise.
 
-**التشغيل (`src/api/lipsyncRun.js`)** يمشي دائماً بهذا الترتيب: الخدمة ← المفتاح ← النماذج (تُسأل الخدمة إن أمكن) ← تقدير السعر ← **تنبيه بأن الوجوه والصوت المدبلج ستخرج من جهازك + موافقة صريحة (الافتراضي «لا»)** ← **مقطع واحد أولاً** ← تنظر النتيجة ← الباقي ← عرض التركيب. قبل الموافقة لا يخرج إلا المفتاح واسم النموذج والمدة (نقطتا النماذج والتقدير)، ولا شيء من الصورة. النتائج تُحفظ `lipsync/done/seg_NNN.mp4` فيعمل التركيب القديم كما هو.
-- **الاستئناف بلا إرسال مكرر:** `lipsync/_jobs.json` يحفظ رقم كل مهمة وحالتها (لا مفاتيح فيه)، ومفتاح `Idempotency-Key` مشتق من محتوى المقطع. ما انتهت مهلته (`lipsyncMaxWaitMin`، 30 د) يبقى معلَّقاً ويُستأنف انتظاره في التشغيل التالي.
-- **التوقف:** 401/403/402 يوقف كل شيء ويقول ما تفعله يدوياً؛ وثلاث رسائل رفض متطابقة بلا أي نجاح توقف التشغيل (مثل رصيد منتهٍ) بدل تجربة كل المقاطع؛ ومقطع عاد بطول يخالف الأصل بأكثر من 0.3 ث يظهر تحذير.
-- **حماية:** إعادة تقطيع المقاطع يمسح `done/` و`_jobs.json`، فتسأل الأداة قبلها (الافتراضي «لا»).
-- **`lipsyncMaxSegSec`**: أطول مقطع يُرسل (0 = بلا حد)؛ لا تُقطع جملة من منتصفها، فجملة أطول من الحد تبقى كاملة وتُعلَّم.
+**The run (`src/api/lipsyncRun.js`)** always goes in this order: the service → the key → the models (the service is asked if possible) → the price estimate → **a notice that the faces and the dubbed audio will leave the computer + explicit approval (the default is "no")** → **one clip first** → you look at the result → the rest → offering the assembly. Before approval only the key, the model name and the duration leave (the models and estimate endpoints), and nothing of the picture. The results are saved as `lipsync/done/seg_NNN.mp4`, so the old assembly works as it is.
+- **Resuming with no repeated sending:** `lipsync/_jobs.json` keeps the number of each job and its status (no keys in it), and an `Idempotency-Key` header is derived from the clip's content. A job whose wait timed out (`lipsyncMaxWaitMin`, 30 min) stays pending and its waiting resumes in the next run.
+- **Stopping:** 401/403/402 stops everything and says what to do by hand; and three identical refusal messages with no success at all stop the run (such as an exhausted balance) instead of trying all the clips; and a clip that came back with a length that differs from the original by more than 0.3 s shows a warning.
+- **Protection:** re-cutting the clips erases `done/` and `_jobs.json`, so the tool asks before it (the default is "no").
+- **`lipsyncMaxSegSec`**: the longest clip that is sent (0 = no limit); a sentence is not cut from its middle, so a sentence longer than the limit stays whole and is marked.
 
-**إعدادات جديدة:** `lipsyncProvider` (heygen) · `lipsyncModel` · `lipsyncBaseUrl` · `heygenBaseUrl` · `lipsyncMaxSegSec` · `lipsyncMaxWaitMin`. **مفاتيح:** `SYNC_API_KEY` و`HEYGEN_API_KEY` (أو `apiKeys` في `~/.awasil-cli-settings.json`). `src/api/http.js`: الأخطاء تحمل رمز الحالة (`status`).
+**New settings:** `lipsyncProvider` (heygen) · `lipsyncModel` · `lipsyncBaseUrl` · `heygenBaseUrl` · `lipsyncMaxSegSec` · `lipsyncMaxWaitMin`. **Keys:** `SYNC_API_KEY` and `HEYGEN_API_KEY` (or `apiKeys` in `~/.awasil-cli-settings.json`). `src/api/http.js`: errors carry the status code (`status`).
 
-### لماذا
-المطلوب مزامنة تلقائية مع وضع **كل الاحتمالات دون افتراض وجود خطة Pro**، وعرض الخدمات المتاحة إن أتاح الـAPI ذلك. فبُنيت الأداة على سجل مزوّدين: ما أتاح قائمة نماذج (Sync) سألناه، وما لم يُتح (HeyGen) كتبنا له نمطيه من وثائقه وقلنا ذلك صراحة.
+### Why
+The need was automatic lip-sync with **all the possibilities provided for, without assuming a Pro plan**, and showing the available services if the API allows it. So the tool was built on a provider registry: where a service offers a model list (Sync) we ask it, and where it does not (HeyGen) we wrote its two modes from its documents and said so explicitly.
 
-### ما أُزيل
-لا شيء. (اختبار الإدخال القديم لمزوّد واحد صار يتوقع مزوّدَي API.)
+### What was removed
+Nothing. (The old single-provider input test now expects two API providers.)
 
-### حدود معروفة
-- ElevenLabs: لا طريق تلقائي (يدوي فقط).
-- أسعار HeyGen تتضارب بين صفحاته؛ الأداة لا تدّعي سعراً، فقط تقديراً تقريبياً.
-- ملفات Sync أقل من 20 MB؛ استعمل `lipsyncMaxSegSec` لمقاطع أقصر.
-- **المزامنة تتأثر بالوجه:** مقاطع بلا وجه واضح قد تُرفض أو تعود بلا تغيير (`NO_OP` عند Sync) — تُعدّ فشلاً لذلك المقطع فقط.
-- في `planSegments` قد يظهر تداخل بمقدار أجزاء من الميلي ثانية (2 مللي ث على الأكثر) مع كلام محفوظ بسبب التقريب؛ هو أصغر من إطار واحد (40 مللي ث). وُجد في اختبار عشوائي (1 من 300 جولة) وهو سابق لهذه الدفعة، فاكتفيتُ بتسامح 2 مللي ث في الاختبار.
+### Known limits
+- ElevenLabs: no automatic route (manual only).
+- HeyGen's prices disagree between its pages; the tool does not claim a price, only an approximate estimate.
+- Sync files are under 20 MB; use `lipsyncMaxSegSec` for shorter clips.
+- **Lip-sync depends on the face:** clips without a clear face may be rejected or come back unchanged (`NO_OP` at Sync) — counted as a failure for that clip only.
+- In `planSegments` an overlap of fractions of a millisecond (2 ms at most) with kept speech may appear because of rounding; it is smaller than one frame (40 ms). It was found in a random test (1 of 300 rounds) and it predates this batch, so a 2 ms tolerance in the test was enough.
 
-### الاختبارات
-31 اختبار وحدة في `tests/v0_11.test.js` (خدمة Sync وهمية وخدمة HeyGen وهمية: نماذج، تقدير، أشكال الطلبات، رفع صغير ومباشر، استئناف بلا تكرار، 401، ثلاثة رفض متطابق، حد 20 MB، حد طول المقطع) + `tests/smoke-lipsync.test.js`: المسار الكامل عبر القوائم؛ **الجواب «لا» عند الموافقة لا يرسل شيئاً إلى HeyGen**، ثم «نعم» ← مقطع واحد ← الباقي ← `dub_fit_lipsync.mp4`، والمفتاح لا يظهر في أي مكان.
+### The tests
+31 unit tests in `tests/v0_11.test.js` (a fake Sync service and a fake HeyGen service: models, estimate, request shapes, small and direct upload, resuming without repetition, 401, three identical refusals, the 20 MB limit, the clip length limit) + `tests/smoke-lipsync.test.js`: the whole path through the menus; **the answer "no" at the approval sends nothing to HeyGen**, then "yes" → one clip → the rest → `dub_fit_lipsync.mp4`, and the key appears nowhere.
 
-### لم يُجرَّب
-- **أي خدمة حقيقية** من طرف إلى طرف (Sync وHeyGen).
-- أسماء حقول الرفع (multipart) عند Sync، وشكل ردّ الرفع المباشر عند HeyGen، وأن ردّ `GET` عندهم داخل `data`.
-- سلوك الخدمتين عند نفاد الرصيد (402 أو غيره).
-- **جودة المزامنة على وجوه ولغة أردية** وعلى فيديوهات حقيقية.
-- **الأسعار الحقيقية**؛ تحقق منها في حسابك قبل الموافقة.
+### Not tried
+- **Any real service** end to end (Sync and HeyGen).
+- The upload (multipart) field names at Sync, and the shape of the direct-upload reply at HeyGen, and that their `GET` reply is inside `data`.
+- The behaviour of the two services when the balance runs out (402 or otherwise).
+- **The quality of lip-sync on faces and Urdu speech** and on real videos.
+- **The real prices**; check them in your account before approving.
 
-## [0.10.0] — 2026-11-29 — الصوت الأردي بصوت المتحدث نفسه (Seed-VC، محلي واختياري)
+## [0.10.0] — 2026-11-29 — The Urdu audio in the speaker's own voice (Seed-VC, local and optional)
 
-> يُشغَّل أول مرة على فيديو حقيقي بعد تجربة 0.9.0. مزامنة الشفاه عبر ElevenLabs غير منجزة.
+> It runs for the first time on a real video after the trial of 0.9.0. Lip-sync through ElevenLabs is not done.
 
-### ما تغيّر
-**سؤال واحد، مرة واحدة، قبل التركيب.** بعد أن يوجد صوت أردي لكل المقاطع (بأي طريقة) وقبل التحضير والتركيب، تسأل المرحلة 3: «Make the Urdu sound like the speaker (Seed-VC)?» — **نعم / ليس الآن / أبداً**. الجواب يُحفظ في الإعداد `voiceConvert` (`ask` أو `on` أو `off`). بعد التحويل تستمر السلسلة كما هي: تحضير الأردي ← مطابقة الجهارة (LUFS) ← الجدولة ← التركيب. العربي والسلام عليكم والوقفات لم يتغير فيها شيء.
+### What changed
+**One question, once, before the assembly.** After an Urdu audio exists for all the passages (by any method) and before preparation and assembly, stage 3 asks: "Make the Urdu sound like the speaker (Seed-VC)?" — **yes / not now / never**. The answer is saved in the setting `voiceConvert` (`ask` or `on` or `off`). After the conversion the chain continues as it is: preparing the Urdu → matching loudness (LUFS) → scheduling → assembly. Nothing changed for the Arabic, "Assalamu alaikum" and the pauses.
 
-**العينة المرجعية `voiceRef.js`.** تُقتطع تلقائياً من أنقى كلام إنجليزي للمتحدث: أسطر لا تلامس العربي (هامش 0.15 ث)، يُحكم عليها بفرق علوّ الكلام عن وقفاته وعمّا حولها، تُختار 1–3 أسطر مجموعها **15–25 ث** (سطر أطول يُقصّ إلى 25) بينها 0.2 ث صمت، وتُكتب `work/voice_ref.wav` (أحادية 24 كيلوهرتز) ويُطبع مسارها. إن وُجد أقل من 15 ث تُطبع تحذيراً، وأقل من 5 ث لا تُقتطع عينة وتُطلب منك عينتك. الإعداد `voiceRefFile` يتيح لك ملفك الخاص.
+**The reference sample `voiceRef.js`.** It is cut automatically from the speaker's cleanest English speech: lines that do not touch the Arabic (a margin of 0.15 s), judged by the difference between the loudness of the speech and its pauses and what surrounds it, 1–3 lines are chosen whose total is **15–25 s** (a longer line is cut to 25) with 0.2 s of silence between them, and `work/voice_ref.wav` is written (mono 24 kHz) and its path is printed. If there is less than 15 s a warning is printed, and below 5 s no sample is cut and your own sample is requested. The setting `voiceRefFile` allows your own file.
 
-**التثبيت `seedVcSetup.js`.** لا شيء من Seed-VC داخل الأداة. إن لم يكن موجوداً تعرض الأداة: تثبيته الآن (`git clone` إلى `models/seed-vc` ثم `pip install -r requirements.txt` بالـPython الذي تختاره `pickPython`) أو طباعة الأوامر لتشغّلها أنت أو التخطي. تحذّر من الحجم وحاجة GPU. **تثبيت النسخة:** أول `git clone` يُحفظ رقم الـcommit في `seedVcCommit`، وأي تثبيت لاحق يعمل `checkout` له، وتحذير إن اختلفت النسخة. (لا يوجد رقم commit مكتوب مسبقاً لأنه لم يُتحقق منه.) `checkSeedVc` يفحص وجود `inference.py` وأن حزم Python تُستورد ويكشف الجهاز (cuda/mps/cpu).
+**The install `seedVcSetup.js`.** Nothing of Seed-VC is inside the tool. If it is not there the tool offers: installing it now (`git clone` into `models/seed-vc` and then `pip install -r requirements.txt` with the Python chosen by `pickPython`) or printing the commands for you to run or skipping. It warns about the size and the need for a GPU. **Pinning the version:** the first `git clone` saves the commit number in `seedVcCommit`, and any later install runs `checkout` for it, and a warning if the version differs. (No commit number is written in advance because it was not verified.) `checkSeedVc` checks that `inference.py` exists and that the Python packages import and detects the device (cuda/mps/cpu).
 
-**التحويل `voiceConvert.js`.** جملة جملة، محلياً: `tts/u0001.mp3` ← `tts/_vc/u0001.wav`، والأصل **لا يُمسّ أبداً** (لذلك «ليس الآن» و«أبداً» آمنان). `--length-adjust 1.0` ثابت. **أول خطوة دائماً جملة واحدة:** تُحوَّل وتُطبع مساراتها (المحوَّلة والأصل) وزمنها وتقدير الكل، ثم تسألك قبل البقية. بعدها شريط «Converting the voice 3/40 · ≈ 2 min left». **الاستئناف:** `tts/_vc/_manifest.json` فيه بصمة لكل جملة (محتوى الصوت المصدر + محتوى العينة + الخطوات)؛ ما تغيّر يُنقل إلى `tts/_vc/_stale/` ويُحوَّل من جديد. **الفشل:** جملة فاشلة ← تحذير وتبقى بصوتها الأصلي؛ ثلاثة إخفاقات متتالية بلا أي نجاح ← يتوقف التحويل (Seed-VC لا يعمل) ويُكمَل بالأصل. لا يُحوَّل أي ملف طويل: التحويل يتم بعد التقطيع إلى جمل دائماً.
+**The conversion `voiceConvert.js`.** Sentence by sentence, locally: `tts/u0001.mp3` → `tts/_vc/u0001.wav`, and the original is **never touched** (so "not now" and "never" are safe). `--length-adjust 1.0` is fixed. **The first step is always one sentence:** it is converted and its paths (the converted and the original), its time and the estimate for all are printed, and then it asks before the rest. After that a bar "Converting the voice 3/40 · ≈ 2 min left". **Resuming:** `tts/_vc/_manifest.json` holds a fingerprint for every sentence (the content of the source audio + the content of the sample + the steps); what changed is moved to `tts/_vc/_stale/` and converted again. **Failure:** a failed sentence → a warning and it keeps its original voice; three consecutive failures with no success → the conversion stops (Seed-VC does not work) and it continues with the original. No long file is converted: the conversion always happens after cutting into sentences.
 
-**إعدادات جديدة:** `voiceConvert` · `voiceRefFile` · `seedVcDir` · `seedVcCommit` · `vcSteps` (25). وبند «Seed-VC» في قائمة Settings.
+**New settings:** `voiceConvert` · `voiceRefFile` · `seedVcDir` · `seedVcCommit` · `vcSteps` (25). And a "Seed-VC" item in the Settings menu.
 
-### لماذا
-الهدف أن يقترب الصوت الأردي من نبرة المتحدث بدل صوت TTS عام، وأن تبقى الأداة محلية فلا يُرسل الصوت لأي خدمة. Seed-VC يعمل بلا تدريب من عينة 1–30 ثانية (بحسب README مشروعه).
+### Why
+The aim is for the Urdu voice to come close to the speaker's tone instead of a general TTS voice, and for the tool to stay local so the voice is not sent to any service. Seed-VC works without training from a sample of 1–30 seconds (according to its project's README).
 
-### ما أُزيل
-لا شيء. (اختبارات المسار الكامل القديمة صارت تجيب «ليس الآن» على السؤال الجديد.)
+### What was removed
+Nothing. (The old full-path tests now answer "not now" to the new question.)
 
-### حدود معروفة
-- **Seed-VC مشروع منفصل** مرخّص GPL-3.0 بحسب نسخة مرآة له، ومستودعه مؤرشف (للقراءة فقط بحسب الخطة؛ لم يُتحقق من الأرشفة). لذلك **لا يُحزَم ولا تُضمَّن أوزانه** في الـzip. أُضيف إلى README: «استعمل أصواتاً لك الحق في استعمالها».
-- على CPU قد يكون بطيئاً جداً (جملة التجربة تكشف ذلك قبل الباقي). و`pip install` على ويندوز قد يثبّت PyTorch بلا دعم GPU؛ تعرض الأداة مثال أمر CUDA مأخوذاً من نسخ ملف متطلبات المشروع (مثال لا مؤكَّد).
-- اختيار العينة يعتمد على علوّ الصوت ولا يكشف **موسيقى هادئة** بعلوّ الكلام ولا صوتاً ثانياً؛ لذلك تُطبع المسار وتُطلب منك الاستماع.
-- لا يوجد `scripts/seedvc_batch.py` (تحميل النموذج مرة واحدة): لم يُقَس زمن التحميل ولم يُقرأ `inference.py`، فكل جملة تُشغَّل بأمر مستقل (النموذج يُحمَّل في كل مرة). جملة التجربة تعطي زمناً تقريبياً للكل؛ إن كان بطيئاً بسبب التحميل فهذا ما يُحسَّن لاحقاً.
-- اسم ملف ناتج Seed-VC غير موثّق، فتأخذ الأداة أكبر ملف صوتي كتبه في مجلد مؤقت فارغ.
+### Known limits
+- **Seed-VC is a separate project** licensed GPL-3.0 according to a mirror of it, and its repository is archived (read-only according to the plan; the archiving was not verified). So it is **not bundled and its weights are not included** in the zip. Added to the README: "use voices you have the right to use".
+- On a CPU it can be very slow (the test sentence reveals that before the rest). And `pip install` on Windows may install PyTorch without GPU support; the tool shows an example CUDA command taken from a copy of the project's requirements file (an example, not confirmed).
+- The sample choice depends on loudness and does not detect **quiet music** at the level of speech or a second voice; so the path is printed and you are asked to listen.
+- There is no `scripts/seedvc_batch.py` (loading the model once): the loading time was not measured and `inference.py` was not read, so every sentence runs with a separate command (the model is loaded every time). The test sentence gives an approximate time for all; if it is slow because of the loading, this is what will be improved later.
+- The name of Seed-VC's output file is not documented, so the tool takes the largest audio file it wrote in an empty temporary folder.
 
-### الاختبارات
-20 اختبار وحدة جديداً في `tests/v0_10.test.js` (عينة مرجعية على إطارات اصطناعية، بناء الأمر بمسارات فيها مسافات وعربي، البصمة، الاستئناف، `_stale`، فشل جملة، ثلاثة إخفاقات، Python غير موجود، خروج صفري بلا ملف) + اختبار مسار كامل `tests/smoke-vc.test.js` عبر القوائم (سؤال ← عينة من الفيديو ← جملة تجربة ← الباقي ← التركيب بالصوت المحوَّل ← تشغيل ثانٍ لا يحوّل شيئاً). كلها بـ**Seed-VC وهمي** (`tests/fake-seedvc/`: يقلّد الواجهة ويكتب نسخة من المصدر).
-أثناء الاختبار وُجد وصُحِّح خطأ في الاختيار: وقفات الصمت الرقمي (‎-100 dB) كانت تُحذف فيضيع تقدير الضجيج ويُرفض كلام نظيف.
+### The tests
+20 new unit tests in `tests/v0_10.test.js` (a reference sample on synthetic frames, building the command with paths holding spaces and Arabic, the fingerprint, resuming, `_stale`, a failed sentence, three failures, Python missing, a zero exit with no file) + a full-path test `tests/smoke-vc.test.js` through the menus (a question → a sample from the video → a test sentence → the rest → assembly with the converted voice → a second run converts nothing). All with a **fake Seed-VC** (`tests/fake-seedvc/`: imitates the interface and writes a copy of the source).
+During the test a mistake in the selection was found and fixed: digital-silence pauses (-100 dB) were being dropped so the noise estimate was lost and clean speech was rejected.
 
-### لم يُجرَّب
-- **Seed-VC الحقيقي** كله: تثبيته، `requirements.txt` الفعلي وإصدار Python (المشروع يقترح 3.10)، تحميل الأوزان، وأن الوسيط `--fp16 False` على CPU مقبول.
-- **جودة الأردي بعد التحويل** (المشروع لم يُوثّق أداءه على الأردية).
-- **السرعة على الجهاز المستعمل** وزمن تحميل النموذج لكل جملة.
-- **الرخصة**: عرفتُ GPL-3.0 من صفحة مرآة، لا من المستودع الأصلي؛ تحقق منها قبل أي توزيع.
-- مسارات فيها حروف عربية مع Python الحقيقي على ويندوز (اختُبرت مع نسخة وهمية فقط).
-- اختيار العينة على تسجيل حقيقي (اختُبر على إطارات اصطناعية وعلى فيديو اصطناعي).
+### Not tried
+- **The real Seed-VC** entirely: its install, the actual `requirements.txt` and the Python version (the project suggests 3.10), downloading the weights, and that the argument `--fp16 False` on a CPU is accepted.
+- **The quality of the Urdu after conversion** (the project did not document its performance on Urdu).
+- **The speed on the computer in use** and the model loading time for each sentence.
+- **The licence**: GPL-3.0 was learned from a mirror page, not from the original repository; check it before any distribution.
+- Paths with Arabic letters with the real Python on Windows (tested with a fake copy only).
+- The sample choice on a real recording (tested on synthetic frames and a synthetic video).
 
-## [0.9.0] — 2026-11-29 — ملف الرد `past here` وبناء الطلب تلقائياً، large-v3 دائماً، وقت متبقٍّ وأيقونة تحميل، نسب مئوية، كتل 2999، إعادة ترقيم القائمة، وثبات صوت Fish
+## [0.9.0] — 2026-11-29 — The reply file `past here` and automatic building of the request, large-v3 always, remaining time and a loading icon, percentages, 2999 blocks, menu renumbering, and Fish voice consistency
 
-> دفعة واجهة وإعدادات بلا ميزات خارجية جديدة (Seed-VC وElevenLabs للمزامنة مؤجَّلتان إلى 0.10.0 و0.11.0 بحسب الخطة).
+> An interface and settings batch with no new external features (Seed-VC and ElevenLabs for lip-sync are postponed to 0.10.0 and 0.11.0 according to the plan).
 
-### ما تغيّر
-**المرحلة 2 تبني الطلب وحدها (A1 وA7).**
-- بعد التحقق من المراجعة يُبنى طلب الترجمة **بلا سؤال** ويُطبع مساره. لم يبقَ «Build the translation request now?».
-- يُنشأ `translation_ur.txt` وفيه سطر واحد `past here` (بهذه الصياغة حرفياً، وإن كانت الكلمة الإنجليزية الصحيحة paste). **لا يُكتب فوق ملف موجود أبداً**، لا فارغاً ولا ممتلئاً. وإن أُعيد البناء بعد تعديل المراجعة فتغيّر عدد الأسطر الإنجليزية أو نصها، طُبع تحذير أن الترجمة الموجودة قد لا تطابق.
-- سطر `past here` لا يُعدّ ترجمة **أينما تركته** (فوق الرد أو تحته أو بين أسطره)؛ فلصق الرد تحته دون حذفه يعمل. والمرحلة 3 على ملف لم يُملأ تعطي **رسالة واحدة** («The translation file is not filled in yet …») بدل قائمة بكل الأسطر الناقصة؛ وملف لا يحوي أي سطر بصيغة `[L001]` يعطي رسالة واحدة أيضاً.
-- برومت الذكاء الصناعي **لم يتغير** ولا يذكر الملف (اختبار الإصدار يحرسه، وزدتُ تأكيده في اختبار المسار الكامل).
-- الترجمة بالـAPI (`offerAutoTranslate`) كما هي، ولا تنسخ احتياطياً ملفاً فيه `past here` وحدها.
+### What changed
+**Stage 2 builds the request by itself (A1 and A7).**
+- After the review is checked the translation request is built **without a question** and its path is printed. "Build the translation request now?" no longer remains.
+- `translation_ur.txt` is created holding a single line `past here` (literally in this wording, even though the correct English word is paste). **It never writes over an existing file**, neither empty nor full. And if the request is rebuilt after the review was edited and the number or text of the English lines changed, a warning is printed that the translation that exists may not match.
+- The `past here` line is not counted as a translation **wherever you leave it** (above the reply or below it or between its lines); so pasting the reply below it without deleting it works. And stage 3 on a file that was not filled in gives **one message** ("The translation file is not filled in yet …") instead of a list of all the missing lines; and a file that has no line in the `[L001]` form also gives one message.
+- The AI prompt **did not change** and does not mention the file (the release test guards it, and I added a confirmation of it in the full-path test).
+- The translation by API (`offerAutoTranslate`) is as it was, and does not back up a file that holds `past here` alone.
 
-**large-v3 دائماً.** صار الافتراضي للنص ولكشف اللغة وللاستماع للكتل، من ثابت واحد `DEFAULT_WHISPER_MODEL`. **ترحيل مرة واحدة:** ملف `settings.json` القديم يحوي medium/small/medium كأنك اخترتَها، فلا تصل إليه الافتراضيات الجديدة؛ فأُضيف `settingsVersion`، وما يساوي الافتراضي القديم **تماماً** يتحول إلى large-v3، وأي قيمة غيرها تبقى. وأُضيف سطر واحد قبل أول تفريغ: «First use of large-v3 downloads the model (several GB) …» (يختفي بعد أول تشغيل ناجح يُقاس).
+**large-v3 always.** It became the default for the text, for language detection and for listening to the blocks, from one constant `DEFAULT_WHISPER_MODEL`. **A one-time migration:** an old `settings.json` holds medium/small/medium as if you had chosen them, so the new defaults do not reach it; so `settingsVersion` was added, and what equals the old default **exactly** becomes large-v3, and any other value stays. And one line was added before the first transcription: "First use of large-v3 downloads the model (several GB) …" (it disappears after the first successful measured run).
 
-**بلا «Start?» + وقت متبقٍّ.** يبدأ التفريغ فور اختيار الملف. التقدم = ثواني المقاطع التي أنهى المحرك كتابة JSON لها، موزونةً بمدتها، تُعدّ كل ثانية في مؤقت `unref` يُوقَف دائماً في `finally`. الصيغة: `pass 2/3 · 41% · ≈ 12 min left`. لا رقم قبل 3% أو 20 ثانية (يُكتب «estimating …»)، ويبدأ العدّ من أول تقدم فعلي لا من تحميل النموذج، وتُنعَّم **السرعة** (لا الزمن المتبقي، فهذا ينقص وحده فيتأخر تنعيمه) فلا يقفز الرقم، ويواصل النزول بين ملفين. المرورات القادمة تُقدَّر بسرعة النموذج نفسه المقاسة في هذا التشغيل، وإلا فبالمحفوظ في `speedHints`، وإلا يُكتب الرقم «≥» (حد أدنى). السرعة المقيسة تُحفظ للمرة التالية.
+**No "Start?" + remaining time.** The transcription starts as soon as the file is chosen. The progress = the seconds of the passages whose JSON the engine finished writing, weighted by their length, counted every second in a `unref` timer that is always stopped in `finally`. The form: `pass 2/3 · 41% · ≈ 12 min left`. No number before 3% or 20 seconds (it writes "estimating …"), and the count starts from the first actual progress, not from loading the model, and the **speed** is smoothed (not the remaining time, which decreases by itself so its smoothing lags) so the number does not jump, and it keeps descending between two files. The coming passes are estimated with the speed of the same model measured in this run, otherwise with what is saved in `speedHints`, otherwise the number is written "≥" (a minimum). The measured speed is saved for next time.
 
-**أيقونة برايل.** `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` تدور أمام نص الحالة كل 80 ملّي ثانية، وتتوقف عند `status(null)` وقبل أي سؤال، وكل رسالة عادية تمسح سطر الحالة قبل طباعتها. خارج الطرفية التفاعلية لا حركة. تظهر في بداية كل دفعة تفريغ («loading model large-v3 …»)، وبعد اختيار الصوت المحلي/الـAPI/الكتل في «How do you want to get the Urdu audio?». احتياط: `spinner: "ascii"` أو `DUB_SPINNER=ascii`. **النموذج المحلي** لم يعد يكتب مباشرة في الطرفية (`stdio: "inherit"`)؛ مخرجاته تمر عبر مقسِّم أسطر: السطر الحقيقي يُطبع، وإعادة رسم شريط التقدم (`\r`) تُعرض في سطر الحالة فقط.
+**The Braille icon.** `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` rotates in front of the status text every 80 milliseconds, and stops at `status(null)` and before any question, and every ordinary message clears the status line before it is printed. Outside an interactive terminal there is no animation. It appears at the start of every transcription batch ("loading model large-v3 …"), and after choosing the local/API/blocks audio in "How do you want to get the Urdu audio?". A fallback: `spinner: "ascii"` or `DUB_SPINNER=ascii`. **The local model** no longer writes directly to the terminal (`stdio: "inherit"`); its output passes through a line splitter: the real line is printed, and a progress-bar redraw (`\r`) is shown in the status line only.
 
-**نسبة مئوية.** `probability 1.000000` ← `probability 100%` (و0.9876 ← 99%، وما دون 1% ← `<1%`). للعرض فقط؛ السجل `logs/` يحتفظ بالسطر الخام.
+**Percentages.** `probability 1.000000` → `probability 100%` (and 0.9876 → 99%, and below 1% → `<1%`). For display only; the `logs/` log keeps the raw line.
 
-**كتل 2999.** `blockChars` من 2500 إلى 2999. `promptPartChars` بقي 4000 (لم يُطلب).
+**2999 blocks.** `blockChars` from 2500 to 2999. `promptPartChars` stayed 4000 (it was not requested).
 
-**ترقيم القائمة.** القائمة: 1 تفريغ · 2 مراجعة (وتبني الطلب) · 3 صوت أردي · 4 مزامنة الشفاه · S · Q. عُدّلت كل النصوص والوثائق. قيم `job.status` لم تتغير.
+**Menu numbering.** The menu: 1 transcription · 2 review (and it builds the request) · 3 Urdu audio · 4 lip-sync · S · Q. All the texts and documents were adjusted. The `job.status` values did not change.
 
-**ثبات صوت Fish وبقية المزوّدين.**
-- Fish السحابي **يلزمه `reference_id`**: إن كان فارغاً رُفض **قبل أي إرسال** برسالة تشرح السبب. تطلبه الأداة عند أول توليد وتحفظه. الخادم المحلي يبقى اختيارياً.
-- كل طلب في التشغيل يحمل **المعرّف نفسه وترويسة النموذج نفسها والبارامترات نفسها**؛ وصار Fish السحابي يرسل `temperature` و`top_p` و`latency` و`prosody` **صراحةً بقيمها الافتراضية الموثّقة** كي لا يغيّر تعديلُهم لافتراضاتهم صوتَك بين تشغيلين. لا يُرسَل حقل `references` أبداً (اختبار يحرس ذلك). ElevenLabs يرسل `seed` ثابتاً.
-- الإعدادات تُقرأ **لقطة واحدة** في بداية التشغيل (اختبار: تغيير الإعداد أثناء التشغيل لا يصل للجمل المتبقية).
-- قبل «Go?» سطر: `Voice: <المعرّف> · model: s2.1-pro-free`.
-- **`tts/_voice.json`:** بصمة الصوت (المزوّد، النموذج، المعرّف، العنوان، الصيغة، البارامترات، التاريخ) تُكتب عند أول توليد وتُقارَن عند كل تشغيل. إن اختلفت **ووُجد صوت من القديم** فيتوقف التشغيل بسؤال: «أعد توليد الكل (القديم إلى `_stale`)» أو «ارجع للإعداد القديم» (يعيد الإعدادات المسجّلة). لا سر في الملف.
-- **ما جرى التحقق منه في وثائق Fish (2026-11-27):** لا يوجد بارامتر `seed` في واجهة TTS السحابية، فلا يُرسَل شيء. ولا تذكر الوثائق صيغة محددة لـ`reference_id` (مثالهم 32 خانة سداسية)، فالأداة **تحذّر ولا ترفض** إن بدا المعرّف غير معتاد وتسأل «Use it anyway?». أما `seed` عند ElevenLabs فموثّق بوصفه «أفضل جهد» لا ضماناً.
+**Fish voice consistency and the other providers.**
+- Cloud Fish **needs a `reference_id`**: if it is empty it is rejected **before any sending** with a message explaining why. The tool asks for it at the first generation and saves it. The local server stays optional.
+- Every request in the run carries **the same id, the same model header and the same parameters**; and cloud Fish now sends `temperature`, `top_p`, `latency` and `prosody` **explicitly with their documented default values** so that a change by them to their defaults does not change your voice between two runs. The `references` field is never sent (a test guards that). ElevenLabs sends a fixed `seed`.
+- The settings are read as **one snapshot** at the start of the run (a test: changing the setting during the run does not reach the remaining sentences).
+- Before "Go?" a line: `Voice: <id> · model: s2.1-pro-free`.
+- **`tts/_voice.json`:** the voice fingerprint (the provider, the model, the id, the address, the format, the parameters, the date) is written at the first generation and compared at every run. If it differs **and audio from the old one exists** the run stops with a question: "regenerate everything (the old to `_stale`)" or "go back to the old setting" (restores the recorded settings). There is no secret in the file.
+- **What was verified in Fish's documents (2026-11-27):** there is no `seed` parameter in the cloud TTS interface, so nothing is sent. And the documents do not state a specific format for `reference_id` (their example is 32 hexadecimal characters), so the tool **warns and does not reject** if the id looks unusual and asks "Use it anyway?". As for `seed` at ElevenLabs, it is documented as "best effort", not a guarantee.
 
-### لماذا (الأسباب الجذرية)
-- **اختلاف الأصوات بين الجمل:** كان `reference_id` فارغاً افتراضياً فلا يُرسل أي صوت، ولا شيء يقارن بين تشغيل وآخر. هذا نقص في تصميمنا لا في Fish.
-- **خطأ منّا، وُجد بالاختبار العشوائي الجديد:** `buildBlocks` كانت تنقل بقية السطر غير المكتمل إلى الكتلة التالية ثم تضيف القطعة الجديدة **دون إعادة فحص الحد**، فتخرج كتلة أطول من الحد (3819 حرفاً مع حد 2500 في مخطط اصطناعي). كانت موجودة منذ كتل 1.0.x. أُصلحت (`while` بدل `if`) وصار الحد محروساً باختبار خاصية على 60 مخططاً عشوائياً.
-- **الترقية الصامتة:** الافتراضيات الجديدة لا تصل من عنده ملف إعدادات محفوظ، فاحتاج ترحيلاً.
-- **تقدير الوقت المتأخر:** تنعيم «الزمن المتبقي» نفسه (أول محاولة) يتأخر دائماً لأنه ينقص بمرور العمل؛ فصار التنعيم على السرعة.
+### Why (the root causes)
+- **Voices differing between sentences:** `reference_id` was empty by default so no voice was sent, and nothing compared one run with another. This is a gap in our design, not in Fish.
+- **A mistake of ours, found by the new random test:** `buildBlocks` moved the rest of the incomplete line to the next block and then added the new piece **without re-checking the limit**, so a block longer than the limit came out (3819 characters with a limit of 2500 in a synthetic plan). It existed since blocks 1.0.x. It was fixed (`while` instead of `if`) and the limit is now guarded by a property test on 60 random plans.
+- **The silent upgrade:** the new defaults do not reach whoever has a saved settings file, so it needed a migration.
+- **The late time estimate:** smoothing the "remaining time" itself (the first attempt) always lags because it decreases as the work passes; so the smoothing became on the speed.
 
-### ما أُزيل
-- سؤال «Start? (a long video can take a while)» وسؤال «Build the translation request now (step 3)?»، وخيار القائمة الرئيسية «3 Build the translation request».
-- لا شيء آخر؛ ولم يُحذف أي ملف مستخدم.
+### What was removed
+- The question "Start? (a long video can take a while)" and the question "Build the translation request now (step 3)?", and the main-menu option "3 Build the translation request".
+- Nothing else; and no user file was deleted.
 
-### حدود معروفة
-- **الاستثناء الوحيد من «ما اخترتَه يبقى»:** من اختار medium يدوياً في 0.8.0 لا يمكن تمييزه عمن تركه افتراضياً، فيتحول مرة واحدة إلى large-v3 (غيّره بعدها من Settings).
-- `large-v3` على CPU بطيء جداً، وكشف اللغة به يعمل على كل مقطع (اجعله small من Settings إن أردت).
-- ثابت `FISH_CLOUD_PARAMS` (0.7/0.7/balanced) هي الافتراضيات الموثّقة لا قيم «أحسن»؛ ولا يتغيّر طابع الصوت.
-- بصمة الصوت لا تمنع تغيير الصوت **من لوحة Fish نفسها** (نموذج يُعدَّل خلف المعرّف).
-- ملف المنهج `مهارة_تطوير_عن_خبرة_اواصل.md` لم يكن بين المرفقات، فاتبعتُ ملخصه في الخطة (§1 و§9). راجع التنسيق مقابله.
+### Known limits
+- **The only exception to "what you chose stays":** whoever chose medium by hand in 0.8.0 cannot be told apart from whoever left it as the default, so it changes once to large-v3 (change it afterwards from Settings).
+- `large-v3` on a CPU is very slow, and language detection with it runs on every passage (set it to small from Settings if you want).
+- The constant `FISH_CLOUD_PARAMS` (0.7/0.7/balanced) are the documented defaults, not "better" values; and the character of the voice does not change.
+- The voice fingerprint does not prevent changing the voice **from the Fish dashboard itself** (a model edited behind the id).
+- The curriculum file was not available when this was written, so the summary of it in the plan (§1 and §9) was followed. Check the formatting against the original.
 
-### الاختبارات
-171 اختبار وحدة (منها 20 جديداً في `tests/v0_09.test.js` و7 في `tests/api.test.js`) + اختبار `fallback` + 4 اختبارات مسار كامل (smoke، حُدّثت للقائمة الجديدة)، والحارس `npm run check`، وفحص `tsc` للأسماء غير المعرّفة والاستيرادات غير المستعملة (صفر).
+### The tests
+171 unit tests (20 of them new in `tests/v0_09.test.js` and 7 in `tests/api.test.js`) + a `fallback` test + 4 full-path tests (smoke, updated for the new menu), and the guard `npm run check`, and a `tsc` check for undefined names and unused imports (zero).
 
-### لم يُجرَّب
-- **Whisper الحقيقي:** يُفترض أنه يكتب ملف JSON لكل ملف صوت بعد إنهائه (هكذا يعمل المحرك الوهمي)؛ إن كتبها كلها في النهاية فلن ينزل الرقم تدريجياً داخل الدفعة (الدفعات تتقدم كل 60 ملفاً). **يلزم التحقق من ذلك على نسخة حقيقية.**
-- حجم تنزيل large-v3 بالضبط (المكتوب «عدة غيغابايت»).
-- حركة برايل على طرفية ويندوز القديمة (جرّب `spinner: "ascii"` إن ظهرت مربعات).
-- شريط تقدم النموذج المحلي (tqdm) الحقيقي عبر المقسِّم؛ اختُبر بنصوص محاكاة فقط.
-- صوت Fish المستنسخ الحقيقي (لا مفتاح)، وقبول ElevenLabs لـ`seed` مع نموذج v3، وقبول Fish للبارامترات الصريحة.
+### Not tried
+- **The real Whisper:** it is assumed to write a JSON file for each audio file after finishing it (this is how the fake engine works); if it writes them all at the end the number will not descend gradually inside the batch (the batches advance every 60 files). **This needs to be verified on a real copy.**
+- The exact download size of large-v3 (written as "several gigabytes").
+- The Braille animation on an old Windows terminal (try `spinner: "ascii"` if squares appear).
+- The real local-model progress bar (tqdm) through the splitter; tested with simulated text only.
+- A real cloned Fish voice (no key), ElevenLabs's acceptance of `seed` with the v3 model, and Fish's acceptance of the explicit parameters.
 
-## [0.8.0] — 2026-11-25 — الملف النهائي دائماً وسؤال أخير، جهارة الأردية تطابق العربي، السلام عليكم يبقى بصوته، كشف الكلمات الإنجليزية الفائتة، مزامنة الشفاه، وFish Audio المجاني والمحلي
+## [0.8.0] — 2026-11-25 — The final file always and a last question, the loudness of the Urdu matches the Arabic, "Assalamu alaikum" stays in its voice, detecting missed English words, lip-sync, and free local Fish Audio
 
-### المرحلة 4: النهاية بلا قوائم
-- **لا قائمة اختيار بعد اليوم.** يُبنى `test_dub.mp3` (للاستماع والمقارنة) ثم **دائماً `dub_fit.mp3`**: كل جملة تُسرَّع بقدر الحاجة فقط حتى `tempoCap`.
-- الجمل التي لا تتسع حتى بهذا تُطبع بأرقامها وأوقاتها والسرعة اللازمة، مع النصيحة: قصّر ترجمتها وأعد المرحلة 4 (تُطلب أصوات الجمل التي تغيّر نصها وحدها).
-- **سؤال أخير واحد:** «فيديو أم صوت فقط؟». الفيديو = `output/dub_fit.mp4`: الفيديو الأصلي **بصورته دون إعادة ترميز** (`-c:v copy`) مع الصوت المدبلج؛ فإن لم تسمح الحاوية أُعيد الترميز (x264، جودة عالية) وأُخبر بذلك. إن كان المصدر صوتاً فقط لا يُسأل.
-- يُحفظ المزيج غير المضغوط `work/dub_fit.wav` وخطة الجدولة `plan_fit.json` لاستعمال الخطوة 5.
+### Stage 4: the end with no menus
+- **No choice menu from now on.** `test_dub.mp3` is built (for listening and comparing) and then **always `dub_fit.mp3`**: every sentence is sped up only as much as needed, up to `tempoCap`.
+- Sentences that do not fit even so are printed with their numbers, times and the needed speed, with the advice: shorten their translation and run stage 4 again (the audio of only the sentences whose text changed is requested).
+- **One last question:** "video or audio only?". Video = `output/dub_fit.mp4`: the original video **with its picture and no re-encoding** (`-c:v copy`) with the dubbed audio; if the container does not allow it, it is re-encoded (x264, high quality) and you are told. If the source is audio only it is not asked.
+- The uncompressed mix `work/dub_fit.wav` and the scheduling plan `plan_fit.json` are saved for use by step 5.
 
-### جهارة الأردية
-- القياس صار **EBU R128 (LUFS)** بدل متوسط الديسيبل (يتأثر بالصمت داخل المقطع). المرجع: **العربي/الأردي المحفوظ**، وإلا الإنجليزي المستبدل، وإلا -20 LUFS. كل مقطع أردي يُرفع أو يُخفض (±15 ديسيبل) ليطابق، ثم محدّد قمم. الصوت المحفوظ لا يُمَس (ما زال مطابقاً بايتاً ببايت).
-- **لماذا:** كان المرجع متوسط جهارة الإنجليزي المستبدل لا العربي الذي يجاوره، فقد يقفز الصوت عند كل انتقال.
+### The loudness of the Urdu
+- The measurement became **EBU R128 (LUFS)** instead of the average decibel (which is affected by silence inside the passage). The reference: **the kept Arabic/Urdu**, otherwise the replaced English, otherwise -20 LUFS. Every Urdu passage is raised or lowered (±15 decibels) to match, then a peak limiter. The kept audio is not touched (still byte-for-byte identical).
+- **Why:** the reference was the average loudness of the replaced English and not the Arabic next to it, so the sound could jump at every transition.
 
-### السلام عليكم يبقى بصوته الأصلي
-- وحدة `keepPhrases.js` تعرف التحية بصيغها: Assalamu alaikum، As-salamu alaykum، Assalamualaikum، Salam alaikum، wa rahmatullahi wa barakatuh (متصلة أو منفصلة)، وعليكم السلام. وتتجاهل «salam» العادية («the word salam means peace»).
-- تُفصل من السطر الإنجليزي **كمقطع عربي محفوظ** (تقدير الموضع من النص والوقفات، كالأسطر المختلطة)، وسطر كله تحية يُعاد وسمه عربياً. وفي Settings حقل لعبارات إضافية تُحفظ بصوتها (مثل Subhanallah).
-- **لماذا:** يكتب Whisper التحية بحروف لاتينية، والأداة كانت تحدد اللغة بنوع الحروف فقط، فصُنِّفت إنجليزية وتُرجمت واستُبدلت. وهذا خطأ في الحكم على اللغة.
-- الفصل (للتحية وللأسطر المختلطة) صار **تلقائياً في المرحلة 1** بعد أن كان يُعرض في المرحلة 2؛ والمرحلة 2 ما زالت تعرضه للملفات الأقدم.
+### "Assalamu alaikum" stays in its original voice
+- The `keepPhrases.js` module recognises the greeting in its forms: Assalamu alaikum, As-salamu alaykum, Assalamualaikum, Salam alaikum, wa rahmatullahi wa barakatuh (joined or separate), wa alaikum assalam. And it ignores ordinary "salam" ("the word salam means peace").
+- It is separated from the English line **as a kept Arabic passage** (the position is estimated from the text and the pauses, like the mixed lines), and a line that is entirely a greeting is re-marked Arabic. And Settings has a field for extra phrases kept in their own voice (such as Subhanallah).
+- **Why:** Whisper writes the greeting in Latin letters, and the tool was deciding the language by the kind of letters only, so it was classed as English and translated and replaced. This was an error in judging the language.
+- The separation (for the greeting and for the mixed lines) became **automatic in stage 1** after it had been shown in stage 2; stage 2 still shows it for older files.
 
-### الكلمات الإنجليزية التي قد تفوت
-- لم يُحدَّد أيٌّ من الأسباب هو سبب الكلمتين الفائتتين (موضعهما غير معروف)، فعولجت الأسباب المحتملة الثلاثة:
-  1. **عتبة الصمت الثابتة (-35 dB)** كانت تعدّ الكلمة الخافتة صمتاً فتبقى إنجليزية. صارت **تلقائية**: تُقاس من ضجيج التسجيل ومستوى كلامه (إطارات 50 ملّي ثانية، `levels.js`)، وتُخزَّن في `job.json`. التثبيت اليدوي ما زال متاحاً من Settings.
-  2. **المقاطع الأقصر من 0.25 ث** كانت تُسقط كأنها نقرات؛ صارت 0.15 ث.
-  3. **شبكة أمان:** يُكشف كل **صوت لا يغطيه سطر** (ويُتجاهل ما هو أخفض كثيراً من الكلام المعتاد). يظهر في المرحلة 2 بأزمنته، ويمكن إضافته أسطراً `EN? | ???` تكتب فيها الكلمة أو تحذف السطر إن كان ضجيجاً. **ولا تقبل الأداة `???`** حين تنتهي.
+### English words that may be missed
+- None of the reasons was identified as the cause of the two missed words (their position is unknown), so the three possible reasons were handled:
+  1. **The fixed silence threshold (-35 dB)** counted a faint word as silence so it stayed English. It became **automatic**: measured from the recording's noise and the speech level (frames of 50 milliseconds, `levels.js`), and stored in `job.json`. Manual fixing is still available from Settings.
+  2. **Passages shorter than 0.25 s** were dropped as if they were clicks; it became 0.15 s.
+  3. **A safety net:** every **sound that no line covers** is detected (and what is much quieter than ordinary speech is ignored). It appears in stage 2 with its times, and can be added as `EN? | ???` lines in which you write the word or delete the line if it was noise. **And the tool does not accept `???`** when you finish.
 
-### الخطوة 5 (جديدة): مزامنة الشفاه — اختيارية
-- **تصدير** مقاطع للأردية فقط إلى `lipsync/` (`seg_001.mp4` بالصورة والصوت المدبلج، و`seg_001_audio.mp3`)، مع `segments.json` وتعليمات. العربي والسكتات لا تُرسل فتبقى بشفاهها الحقيقية وتنخفض الكلفة (الخدمات تحسب بالدقيقة). المقاطع المتقاربة (حتى 1.5 ث، بلا عربي بينها) تُدمج، وما قصر عن ثانية يُوسَّع، **ولا يتضمن أي مقطع إطارات كلام محفوظ** (اختبار عشوائي من 200 تخطيط).
-- **إعادة التركيب:** تضع المقاطع المُرجَعة في `lipsync/done/` بالاسم نفسه، فتُستبدل إطارات تلك الفترات وحدها في الفيديو الأصلي، والصوت دائماً صوتنا المدبلج. ما لم يُرجَع يبقى كما هو.
+### Step 5 (new): lip-sync — optional
+- **Export** of clips for the Urdu only to `lipsync/` (`seg_001.mp4` with the picture and the dubbed audio, and `seg_001_audio.mp3`), with `segments.json` and instructions. The Arabic and the silences are not sent so they keep their real lips and the cost goes down (the services charge by the minute). Nearby clips (up to 1.5 s, with no Arabic between them) are merged, and those shorter than a second are widened, **and no clip contains frames of kept speech** (a random test of 200 layouts).
+- **Re-assembly:** put the returned clips in `lipsync/done/` with the same name, and the frames of those periods alone are replaced in the original video, and the audio is always our dubbed audio. What was not returned stays as it is.
 
 ### Fish Audio
-- النموذج الافتراضي صار **`s2.1-pro-free`** (النموذج المجاني للمطورين، بحسب وثائق المزوّد وأمثاله).
-- **لماذا الحماية:** وثائق Fish تقول إن أي اسم نموذج غير معروف أو مفقود يُحوَّل **بصمت إلى `s2.1-pro` المدفوع**. فالأداة ترفض الاسم غير الموثّق قبل الإرسال، ويُختار من قائمة في Settings.
-- **عنوان الخادم قابل للتغيير** (`fishBaseUrl`): يمكن توجيه الأداة إلى خادم Fish محلي (مثل `http://127.0.0.1:8080`) **دون مفتاح**.
-- **النموذج المحلي:** Settings ← API ← «Fish Audio on THIS computer» تطبع الأوامر (تثبيت `huggingface_hub`، تنزيل `fishaudio/s2-pro`، مستودع المشروع) وتنزّل الأوزان بالنسخة الصحيحة من Python إن وافقتَ. **التشغيل نفسه** (خادم Fish Speech، يحتاج GPU) من مشروعهم لا تثبّته الأداة.
+- The default model became **`s2.1-pro-free`** (the free model for developers, according to the provider's documents and examples).
+- **Why the protection:** Fish's documents say that any unknown or missing model name is converted **silently to the paid `s2.1-pro`**. So the tool rejects an undocumented name before sending, and it is chosen from a list in Settings.
+- **The server address can be changed** (`fishBaseUrl`): the tool can be pointed to a local Fish server (such as `http://127.0.0.1:8080`) **without a key**.
+- **The local model:** Settings → API → "Fish Audio on THIS computer" prints the commands (installing `huggingface_hub`, downloading `fishaudio/s2-pro`, the project repository) and downloads the weights with the right Python version if you approve. **The running itself** (the Fish Speech server, which needs a GPU) is from their project and the tool does not install it.
 
-### الأمان
-- لا يُكتب أي مفتاح API في أي ملف من الأداة (الشيفرة والاختبارات والوثائق والملف المضغوط). المفاتيح تبقى في `~/.awasil-cli-settings.json` أو متغيرات البيئة. **إن انكشف مفتاح فألغِه وأنشئ غيره.**
+### Security
+- No API key is written in any file of the tool (the code, the tests, the documents and the zip file). The keys stay in `~/.awasil-cli-settings.json` or environment variables. **If a key is exposed, revoke it and create another.**
 
-### التوثيق والحارس (تطبيق قواعد المنهج)
-- `SCHEMA.md` جديد: عقود كل الملفات التي تكتبها الأداة (جدول الإعدادات مولَّد من الكود).
-- `scripts/check-release.mjs`: يفشل إن اختلف رقم `package.json` عن عنوان README أو عن أحدث مدخل هنا، أو كانت العناوين مشوّهة أو تواريخها غير تنازلية، أو نقصت وثيقة، أو بقيت وحدة منطق بلا اختبار. وهو أول ما يعمل في `npm test`.
-- اختبار جديد: برومت الذكاء الصناعي لا يحوي كلمات موجهة للبشر (الأداة، المستخدم، الخطوة، القائمة، ملف…).
-- فحص برمجي بـ`tsc` للاستيرادات والمتغيرات غير المستعملة والأسماء غير المعرّفة: وجد استيراداً ومتغيراً غير مستعملين (أُصلحا). تعليقات «لماذا» في الكود بعلامة `// Batch vX.Y.Z:`.
+### Documentation and the guard (applying the method's rules)
+- A new `SCHEMA.md`: the contracts of all the files the tool writes (the settings table is generated from the code).
+- `scripts/check-release.mjs`: it fails if the number in `package.json` differs from the README title or from the newest entry here, or the headings are malformed or their dates are not descending, or a document is missing, or a logic module remains without a test. And it is the first thing that runs in `npm test`.
+- A new test: the AI prompt holds no words addressed to humans (the tool, the user, the step, the menu, file…).
+- A programmatic check with `tsc` for unused imports and variables and undefined names: it found an unused import and variable (fixed). "Why" comments in the code are marked `// Batch vX.Y.Z:`.
 
-### ما أُزيل
-- قائمة اختيار الصيغة النهائية (ثلاثة خيارات والسرعة اليدوية والسرعة الواحدة) ومعها `dub_xN.NN.mp3`: لا ينتجها أحد بعد الآن.
-- دالة `speechTargetDb` وقياس `meanVolume` للمطابقة (حلّ محلهما LUFS). وسؤال «Split them now?» لم يعد يظهر إلا للملفات الأقدم.
+### What was removed
+- The choice menu of the final form (three options and the manual speed and the single speed) and with it `dub_xN.NN.mp3`: nobody produces them any more.
+- The function `speechTargetDb` and the `meanVolume` measurement for matching (replaced by LUFS). And the question "Split them now?" now appears only for older files.
 
-### حدود معروفة
-- فصل الأسطر المختلطة والسلام عليكم **تقدير** من النص والوقفات؛ لذلك تُوسَم الأسطر بـ`?` فاسمعها. السطر الطويل بلا وقفة قريبة قد يخطئ بثانية أو أكثر.
-- الصوت الخلفي **تحت** الكلام الإنجليزي (موسيقى) يُكتم معه.
-- تركيب الفيديو بإعادة الترميز (عند الحاجة، وفي الخطوة 5) بطيء على الفيديو الطويل.
-- كشف «الصوت غير المغطى» قد يعرض ضجيجاً (سعال، نقر) في تسجيل صاخب: تحذفه من الملف.
-- المرجع الوحيد لجهارة الأردية هو متوسط العربي المحفوظ؛ إن تفاوتت جهارة العربي في الفيديو كثيراً فلا يتكيف الأردي موضعياً.
+### Known limits
+- Separating mixed lines and "Assalamu alaikum" is an **estimate** from the text and the pauses; so the lines are marked `?`; listen to them. A long line with no nearby pause may be wrong by a second or more.
+- The background sound **under** the English speech (music) is muted with it.
+- Assembling the video by re-encoding (when needed, and in step 5) is slow on a long video.
+- Detecting "uncovered sound" may show noise (a cough, a click) in a noisy recording: you delete it from the file.
+- The only reference for the loudness of the Urdu is the average of the kept Arabic; if the Arabic loudness varies a lot in the video the Urdu does not adapt locally.
 
-### ملاحظات
-- **لم يُجرَّب:** Whisper الحقيقي (محاكاة)؛ تسجيل حقيقي لكشف الصوت غير المغطى وللعتبة التلقائية (جُرِّبت على صوت اصطناعي فيه كلمة خافتة ≈ -40 dB)؛ أي خدمة مزامنة شفاه (جُرِّب التقطيع والتركيب بإطارات اصطناعية ملوّنة فقط)؛ فيديو طويل (ساعة)؛ ويندوز؛ نموذج Fish المحلي وتنزيله (الاختبار بمحاكاة، ولم يُنزَّل شيء)؛ واجهة Fish الفعلية (الطلب مُختبَر بشبكة محاكاة)؛ موضع كلمتين إنجليزيتين فائتتين غير معروف.
-- ترخيص أوزان Fish (بحثي/غير تجاري، والتجاري يحتاج ترخيصاً) **معلومة غير موثّقة هنا ولم يُتحقق منها**؛ اقرأ الترخيص في صفحة النموذج قبل الاستعمال التجاري.
+### Notes
+- **Not tried:** the real Whisper (simulated); a real recording for detecting uncovered sound and for the automatic threshold (tried on a synthetic sound with a faint word ≈ -40 dB); any lip-sync service (the cutting and assembly were tried with coloured synthetic frames only); a long video (an hour); Windows; the local Fish model and its download (the test is by simulation, and nothing was downloaded); the actual Fish interface (the request is tested with a simulated network); the position of two missed English words is unknown.
+- The licence of Fish's weights (research/non-commercial, and commercial needs a licence) is **information not documented here and not verified**; read the licence on the model's page before commercial use.
 
-### الاختبارات
-- `npm test`: الحارس ثم 145 اختباراً في 14 ملفاً (الأعداد: pure 31، release 4، mixed 18، autofix 5، levels 10، python 4، fishlocal 3، mixed-step1 5، blocks 16، audio 15، lipsync 11، blocks-audio 5، api 18) بالإضافة إلى اختبار الاحتياط fallback.
-- `npm run smoke`: أربعة مسارات كاملة بالقوائم (يدوي، آلي بالـAPI مع فيديو حقيقي حتى `dub_fit.mp4`، كتل، إصلاح).
-- اختبارات الصوت الحقيقي (ffmpeg): الجزء غير المستبدل مطابق بايتاً ببايت؛ جهارة الأردية ضمن 1.5 LU من العربي رغم أن الأردية الخام أعلى بأكثر من 10؛ تركيب الفيديو بنسخ الصورة؛ استبدال إطارات المزامنة بألوان مفحوصة؛ كلمة خافتة تحت العتبة الثابتة تُكتشف.
+### The tests
+- `npm test`: the guard and then 145 tests in 14 files (the counts: pure 31, release 4, mixed 18, autofix 5, levels 10, python 4, fishlocal 3, mixed-step1 5, blocks 16, audio 15, lipsync 11, blocks-audio 5, api 18) in addition to the `fallback` test.
+- `npm run smoke`: four full paths through the menus (manual, automatic by API with a real video through to `dub_fit.mp4`, blocks, repair).
+- The real-audio tests (ffmpeg): the part that is not replaced is byte-for-byte identical; the loudness of the Urdu within 1.5 LU of the Arabic although the raw Urdu is more than 10 higher; assembling the video by copying the picture; replacing the lip-sync frames with checked colours; a faint word under the fixed threshold is detected.
 
-## [0.7.0] — 2026-11-22 — سؤال الصيغة النهائية يشرح نفسه
+## [0.7.0] — 2026-11-22 — The final-form question explains itself
 
-### المرحلة 4
-- كان آخر سؤال في المرحلة 4 («Listen to test_dub.mp3, then choose») كان غير مفهوم. صار يطبع قبله شرحاً بالكلمات: لماذا تُسرَّع الأردية (الصوت يحتفظ بتوقيته الأصلي)، وماذا يفعل كل خيار، ويعرض **الجمل التي ستُقطع** برقم السطر والزمن والسرعة اللازمة، مع نصيحة تقصير ترجمتها. أسماء الخيارات أوضح («Recommended — …»).
+### Stage 4
+- The last question in stage 4 ("Listen to test_dub.mp3, then choose") was not understandable. It now prints before it an explanation in words: why the Urdu is sped up (the sound keeps its original timing), and what each option does, and it shows **the sentences that will be cut** with the line number, the time and the needed speed, with the advice to shorten their translation. The option names are clearer ("Recommended — …").
 
-### لماذا
-- خطأ صياغة منا: كان السؤال يفترض أنك تعرف معنى «cap» و«fit» دون شرح.
+### Why
+- A wording mistake of ours: the question assumed you know the meaning of "cap" and "fit" without explanation.
 
-### ملاحظات
-- **لم يُجرَّب** على فيديو حقيقي. هذه القائمة أُلغيت في 0.8.0.
+### Notes
+- **Not tried** on a real video. This menu was cancelled in 0.8.0.
 
-## [0.6.0] — 2026-11-22 — إصلاح «No module named 'torch'» وقياس سرعة المتحدث على زمن الصوت
+## [0.6.0] — 2026-11-22 — Fixing "No module named 'torch'" and measuring the speaker's speed on the sound time
 
-### الصوت المحلي (Python)
-- كان الخطأ: يُثبَّت `torch` بـ`pip` فينجح، ثم فشل السكربت بـ«No module named 'torch'». **السبب:** على الجهاز عدة نسخ من Python؛ `pip` ثبّت في `Python313` بينما استدعت الأداة `python` فشغّل نسخة أخرى. وكانت الرسالة تقول «ثبّت المتطلبات» وهي مثبتة، ولا تذكر أي نسخة استُعملت. **وهذا خطأ في الأداة.**
-- الآن: `utils/python.js` يجرّب كل النسخ (`DUB_PYTHON` ثم `py -3` ثم `python` ثم `python3`) ويشغّل السكربت بأول نسخة فيها المكتبات فعلاً، ويطبع مسارها؛ وإن لم توجد يعرض كل نسخة وما ينقصها والأمر الصحيح `<تلك النسخة> -m pip install …`. ملفات `make_*.bat` تفضّل مشغّل `py`.
+### The local audio (Python)
+- The error was: `torch` is installed with `pip` and succeeds, and then the script failed with "No module named 'torch'". **The cause:** there are several copies of Python on the computer; `pip` installed into `Python313` while the tool called `python` which ran another copy. And the message said "install the requirements" while they were installed, and did not say which copy was used. **This was a mistake in the tool.**
+- Now: `utils/python.js` tries every copy (`DUB_PYTHON`, then `py -3`, then `python`, then `python3`) and runs the script with the first copy that really has the libraries, and prints its path; and if none exists it shows every copy and what it lacks and the right command `<that copy> -m pip install …`. The `make_*.bat` files prefer the `py` launcher.
 
-### إصلاح الأسطر المختلطة
-- قياس سرعة المتحدث صار بحروف الثانية الواحدة من **زمن الصوت** (دون الوقفات والأنفاس) لا من زمن السطر كله؛ لأن التلاوة البطيئة مليئة بالوقفات فبدا العربي أبطأ بأربعة أضعاف على ملفك الحقيقي (3.5 حرف/ث).
-- حروف العربي تُعدّ **أساسية فقط** (دون التشكيل): كان «وَقَالُوا» يُعدّ 9 حروف وهو 6، وأسطر العربي في الملف بلا تشكيل فكان القياس غير متجانس.
-- التقدير يُوزَّع على زمن الصوت لا الزمن الكلي، وهامش الأمان نحو الإنجليزي يكبر مع طول السطر، وتظهر درجة اليقين بجانب كل قص («عند وقفة» أو «تقدير ±N ث»).
+### Fixing the mixed lines
+- Measuring the speaker's speed became in letters per second of the **sound time** (without the pauses and breaths) and not of the whole line's time; because slow recitation is full of pauses, so the Arabic looked four times slower on a real file (3.5 letters/s).
+- The Arabic letters are counted as **base letters only** (without diacritics): "وَقَالُوا" was counted as 9 letters and it is 6, and the Arabic lines in the file have no diacritics so the measurement was inconsistent.
+- The estimate is distributed on the sound time and not the total time, and the safety margin toward the English grows with the length of the line, and the degree of certainty appears beside every cut ("at a pause" or "estimate ±N s").
 
-### ملاحظات
-- **لم يُجرَّب:** نموذج الصوت المحلي (MMS) نفسه؛ ودقة القص على صوت حقيقي غير معروفة. الاختبار بمحاكاة تعيد الحالة (نسخة بلا torch وأخرى فيها المكتبات).
-- أول مخرج كامل على فيديو حقيقي يُقدَّر أنه كان بهذا الإصدار (انظر «المحطات»).
+### Notes
+- **Not tried:** the local voice model (MMS) itself; and the accuracy of the cut on real sound is unknown. The test is by a simulation that reproduces the situation (a copy without torch and another with the libraries).
+- The first complete output on a real video is estimated to have been with this version (see "Milestones").
 
-## [0.5.0] — 2026-11-21 — الأسطر التي تخلط الإنجليزي بالعربي تُصلَح من النص، وإخفاء النص العربي، وتلميح المفردات
+## [0.5.0] — 2026-11-21 — Lines that mix English with Arabic are repaired from the text, hiding the Arabic text, and a vocabulary hint
 
-### ما وُجد على أول تسجيل حقيقي (10:29)
-- ثلاثة أسطر كانت ستفسد هدف «لا يُمَس العربي»: تلاوة داخل سطر موسوم إنجليزياً (06:40) فتُكتم وتُستبدل، وإنجليزي داخل سطر موسوم عربياً (06:57) فيبقى إنجليزياً، وجملة تنتهي بكلمة عربية (03:36) غير موسومة. **السبب:** كانت اللغة تُحدَّد للمقطع كله بصوت واحد.
-- **الحل:** يكتب Whisper العربي بحروف عربية والإنجليزي بحروف لاتينية، فالنص نفسه يدلّ. تُقسَّم الأسطر المختلطة **من نصّها ومن وقفات الصوت الأصلي دون أي استماع جديد**، وتُوسَم `?`. (مرّ هذا الحل بمحاولة أولى بتوقيت الكلمات داخل التفريغ نفسه، استُبدلت في اليوم نفسه بعد اعتراضك أن إعادة الاستماع مضيعة للوقت.)
+### What was found on the first real recording (10:29)
+- Three lines would have spoiled the aim "the Arabic is not touched": a recitation inside a line marked English (06:40) so it is muted and replaced, and English inside a line marked Arabic (06:57) so it stays English, and a sentence ending with an Arabic word (03:36) not marked. **The cause:** the language was decided for the whole passage by one voice.
+- **The solution:** Whisper writes Arabic in Arabic letters and English in Latin letters, so the text itself shows. The mixed lines are split **from their text and from the pauses of the original sound with no new listening**, and marked `?`. (This solution went through a first attempt with the timing of the words inside the transcription itself, replaced on the same day after it was noted that re-listening wastes time.)
 
-### أخرى
-- **ملف المراجعة لا يطبع نص العربي** (غير لازم للدبلجة، يلزم موضعه) إلا في الأسطر الموسومة `?` أو التي فيها حروف إنجليزية؛ وعلامات `?` تبقى بعد إعادة كتابة الملف.
-- أي حروف عربية داخل مقطع إنجليزي (ولو كلمة) أو إنجليزية داخل عربي توسم السطر `?` (كان بنسبة أكبر).
-- **تلميح مفردات** إسلامية يُعطى لـWhisper في تفريغ الإنجليزي فقط (ayah كانت تُسمع eye/air/A).
-- الخيارات الاختيارية للمحرك (`--initial_prompt`، `--condition_on_previous_text`) تُمرَّر فقط إن ذكرتها `--help`، وإلا تُتخطى بتحذير بدل أن تفشل المرحلة 1.
+### Other
+- **The review file does not print the Arabic text** (not needed for dubbing, its position is needed) except in the lines marked `?` or that contain English letters; and the `?` marks remain after the file is rewritten.
+- Any Arabic letters inside an English passage (even one word) or English inside an Arabic one mark the line `?` (it was at a higher ratio).
+- An Islamic **vocabulary hint** is given to Whisper in the English transcription only (ayah used to be heard as eye/air/A).
+- The engine's optional options (`--initial_prompt`, `--condition_on_previous_text`) are passed only if `--help` mentions them, otherwise they are skipped with a warning instead of stage 1 failing.
 
-### ملاحظات
-- **لم يُجرَّب** Whisper الحقيقي. وفي هذا الإصدار ظهر خطأ `torch` عند أول تشغيل حقيقي (أصلحه 0.6.0).
+### Notes
+- **Not tried** the real Whisper. And in this version the `torch` error appeared at the first real run (fixed by 0.6.0).
 
-## [0.4.0] — 2026-11-21 — الإصدار الأول: الصوت الأصلي هو الخط الزمني
+## [0.4.0] — 2026-11-21 — The first release: the original audio is the timeline
 
-> (ملاحظة تاريخية: في هذا الإصدار تقرر أن الأداة جديدة لا علاقة لها بسابقتها.)
+> (A historical note: in this version it was decided that the tool is new and has no relation to its predecessor.)
 
-### التركيب
-- **لا شيء يُوصَل بعد اليوم.** كان التركيب (2.x) يبني ملفاً جديداً بوصل المقاطع وفواصل ثابتة، فتتبعثر السكتات وتفقد التزامن مع الصورة. الآن الصوت الأصلي هو الخط الزمني: تُكتم مقاطع الإنجليزية وحدها ويوضع مكانها الأردي، وكل عينة أخرى (العربي، السكتات، أي صوت) تُنسخ كما هي (مطابقة بايتاً ببايت). طول الملف = طول الأصل.
-- المقطع الأردي يبدأ حيث بدأ الإنجليزي ويستعمل السكتة بعده؛ يُسرَّع بقدر الحاجة (حتى `tempoCap`)، وقد يستعير من المقطع الإنجليزي التالي، **ولا يدخل في كلام محفوظ أبداً** (يُقطع ويُذكر في التقرير). ملف اختبار بالسرعة العادية يُبنى أولاً مع تقرير توقيت.
+### The assembly
+- **Nothing is joined any more.** The assembly (2.x) used to build a new file by joining the passages with fixed gaps, so the silences were scattered and the sync with the picture was lost. Now the original audio is the timeline: the English passages alone are muted and the Urdu is put in their place, and every other sample (the Arabic, the silences, any sound) is copied as it is (identical byte-for-byte). The file's length = the original's length.
+- The Urdu passage starts where the English started and uses the silence after it; it is sped up as much as needed (up to `tempoCap`), and it may borrow from the following English passage, **and never enters kept speech** (it is cut and stated in the report). A normal-speed test file is built first with a timing report.
 
-### البرومت والتفريغ
-- سطر مرقّم لكل مقطع إنجليزي يقابل زمنه، والعربي علامة سياق `>>> ARABIC RECITATION` بين الأسطر (بلا رموز `[[ARn]]`). يطلب البرومت إيجاز الأردية لتناسب الزمن.
-- دمج المقاطع الإنجليزية المتجاورة قُلّل (0.6 ← 0.15 ث) لتبقى السكتات الحقيقية سكتات.
+### The prompt and the transcription
+- A numbered line for every English passage matching its time, and the Arabic is a context marker `>>> ARABIC RECITATION` between the lines (without `[[ARn]]` symbols). The prompt asks for brief Urdu to suit the time.
+- Merging adjacent English passages was reduced (0.6 → 0.15 s) so real silences remain silences.
 
-### ما أُزيل
-- ربط المقاطع بفواصل ثابتة (`gapWithinLineSec`، `gapBetweenLinesSec`)، ورموز `[[ARn]]` داخل الجمل، وخيار الكتل مع الـAPI (الـAPI جملة بجملة وتركيب تلقائي).
+### What was removed
+- Joining passages with fixed gaps (`gapWithinLineSec`, `gapBetweenLinesSec`), and the `[[ARn]]` symbols inside sentences, and the blocks option with the API (the API is sentence by sentence and automatic assembly).
 
-### ملاحظات
-- **لم يُجرَّب** على صوت حقيقي بالتفريغ الحقيقي.
+### Notes
+- **Not tried** on a real sound with the real transcription.
 
-## [0.3.0] — 2026-11-21 — وضع الكتل الكبيرة للصوت الأردي
+## [0.3.0] — 2026-11-21 — The big-blocks mode for the Urdu audio
 
-### الصوت الأردي
-- بدل صنع 70–120 ملف صوت، تُجمَّع المقاطع الأردية في **كتل** (كل مقطع في فقرة تنتهي بـ«۔»): تصنع ملف صوت واحداً لكل كتلة، فتستمع الأداة إليه (أردية مع توقيت الكلمات)، وتطابق ما سمعته مع **نص الترجمة المحفوظ** لتعرف أين ينتهي كل مقطع، وتقصّه. وإن غاب Whisper أو لم تتطابق الكلمات انتقلت إلى «الوقفات + طول النص» بتنبيه.
-- ملف قصّ قابل للتعديل `B01.cuts.txt` بحالة OK/CHECK لكل مقطع، وفحص سرعة الكلام، وإعادة القص من ملفك المعدَّل.
-- توليد الكتل بالـAPI (أُلغي لاحقاً في 0.4.0).
+### The Urdu audio
+- Instead of making 70–120 audio files, the Urdu passages are gathered into **blocks** (every passage in a paragraph ending with "۔"): you make one audio file for every block, and the tool listens to it (Urdu with word timing), and matches what it heard with **the saved translation text** to know where each passage ends, and cuts it. And if Whisper is absent or the words do not match it moves to "pauses + text length" with a notice.
+- An editable cut file `B01.cuts.txt` with a status OK/CHECK for every passage, and a speaking-speed check, and re-cutting from your edited file.
+- Generating the blocks by API (cancelled later in 0.4.0).
 
-### إصلاح
-- عدد ملفات صوت الكتل الموجودة كان يُحسب لحظة عرض القائمة، فإن وُضع الملف أثناء بقائها مفتوحة قالت «لا يوجد صوت». صار الفحص يُعاد عند الاختيار (خطأ في الأداة، كشفه اختبار المسار الكامل).
+### Fix
+- The number of existing block audio files was counted at the moment the menu was shown, so if the file was put in while it stayed open it said "no audio". The check is now repeated at the choice (a mistake in the tool, revealed by the full-path test).
 
-### ملاحظات
-- **لم يُجرَّب** Whisper الحقيقي على الأردية.
+### Notes
+- **Not tried** the real Whisper on Urdu.
 
-## [0.2.0] — 2026-11-21 — أتمتة بالـAPI (ترجمة وصوت)، وبديل لغياب حقل اللغة
+## [0.2.0] — 2026-11-21 — Automation by API (translation and audio), and an alternative for a missing language field
 
-### الأتمتة (اختيارية)
-- **الترجمة:** Claude وDeepSeek وKimi وOllama المحلي؛ تتحقق من كل رد وتعيد طلب **الأسطر الفاشلة فقط** (حتى ثلاث محاولات).
-- **الصوت الأردي:** ElevenLabs (`eleven_v3`: النموذج الوحيد عندهم الذي يدعم الأردية، بحسب وثائقهم) وFish Audio وAzure Speech؛ يعرض عدد الحروف قبل الإرسال ويقترح تجربة أول مقطع، ويستأنف، ويتوقف عند رفض المفتاح.
-- المفاتيح: متغيرات البيئة أولاً ثم `~/.awasil-cli-settings.json` (لا يُلمس فيه إلا `apiKeys`). **OpenAI/ChatGPT محظور عمداً** في كل المستويات (كان محظوراً في أداتك الأقدم).
+### Automation (optional)
+- **Translation:** Claude, DeepSeek, Kimi and local Ollama; it checks every reply and asks again for **the failed lines only** (up to three attempts).
+- **The Urdu audio:** ElevenLabs (`eleven_v3`: the only one of theirs that supports Urdu, according to their documents), Fish Audio and Azure Speech; it shows the number of characters before sending and suggests trying the first passage, and it resumes, and stops when the key is rejected.
+- The keys: environment variables first and then `~/.awasil-cli-settings.json` (only `apiKeys` is touched in it). **OpenAI/ChatGPT is forbidden on purpose** at every level (it was forbidden in the older tool).
 
-### التفريغ
-- إن لم يُرجع المحرك لغة المقطع تنتقل المرحلة 1 إلى بديل: يُفرَّغ كل مقطع مرة بكل لغة ويُختار الأفضل بالنتيجة ونوع الحروف، وتُوسَم الأسطر `?` مع تحذير.
+### The transcription
+- If the engine does not return the passage's language stage 1 moves to an alternative: every passage is transcribed once in each language and the best is chosen by the result and the kind of letters, and the lines are marked `?` with a warning.
 
-### إصلاحات
-- فشل كل أسطر الترجمة الآلية كان يكتب **ملف ترجمة فارغاً فوق ملف المستخدم**. صار لا يُكتب شيء إلا إن نجح سطر واحد على الأقل (خطأ في الأداة، كشفه اختبار).
-- مفتاح الـAPI يُحجب من رسائل الخطأ إن أعاده الخادم في رده (كان الاختبار يدّعي ذلك دون أن يفعله الكود).
-- الوثائق: `README.md` و`DEVELOPMENT.md`.
+### Fixes
+- The failure of all the automatic translation lines used to write **an empty translation file over the user's file**. Now nothing is written unless at least one line succeeds (a mistake in the tool, revealed by a test).
+- The API key is masked from error messages if the server returns it in its reply (the test claimed this without the code doing it).
+- The documents: `README.md` and `DEVELOPMENT.md`.
 
-### ملاحظات
-- **لم يُجرَّب** أي خادم حقيقي (شبكة محاكاة فقط). لا مفاتيح حقيقية استُعملت.
+### Notes
+- **Not tried** any real server (a simulated network only). No real keys were used.
 
-## [0.1.0] — 2026-11-21 — النسخة الأولى: تفريغ ثنائي اللغة، مراجعة، برومت، وتركيب
+## [0.1.0] — 2026-11-21 — The first version: bilingual transcription, review, a prompt, and assembly
 
-بُنيت على بنية `awasil-cli-factory 0.8.0` (محدد مسار whisper، `AppError`، قائمة المراحل) لوظيفة مختلفة تماماً.
+It was built on the structure of `awasil-cli-factory 0.8.0` (the whisper path selector, `AppError`, the stage menu) for an entirely different function.
 
-### المراحل الأربع
-- **1 تفريغ:** يقطع الصوت عند السكتات، يكتشف لغة كل مقطع بنموذج سريع، ثم يفرّغه بنموذج النص بلغته (إنجليزي/عربي، ويمكن الأردي). `review.txt` قابل للتعديل.
-- **2 مراجعة** و**3 برومت ترجمة** (العربي رموز `[[ARn]]` داخل الجملة) و**4 صوت أردي** يدوياً (نصوص `tts/uXXXX.txt` وسكربتات مساعدة edge-tts ونموذج محلي) ثم التركيب بوصل المقاطع (تصميم استُبدل في 0.4.0).
-- ملف اختبار بالسرعة العادية وتقرير نسب التسريع، ثم تصدير نهائي بسرعة تختارها.
+### The four stages
+- **1 Transcription:** cuts the audio at the silences, detects the language of every passage with a fast model, then transcribes it with the text model in its language (English/Arabic, and Urdu is possible). An editable `review.txt`.
+- **2 Review** and **3 translation prompt** (the Arabic as `[[ARn]]` symbols inside the sentence) and **4 Urdu audio** by hand (`tts/uXXXX.txt` texts and edge-tts helper scripts and a local model) and then the assembly by joining the passages (a design replaced in 0.4.0).
+- A normal-speed test file and a report of the speed-up ratios, then a final export at a speed you choose.
 
-### ما أُزيل من الأداة الأقدم
-- رفع السحابة ومنطق المجالس والسلاسل وأتمتة المزودين.
+### What was removed from the older tool
+- Cloud upload and the logic of councils and chains and provider automation.
 
-### ملاحظات
-- **لم يُجرَّب** Whisper الحقيقي (اختبارات بمحرك وهمي وصوت اصطناعي). أول مخرج كامل في الاختبارات هنا.
+### Notes
+- **Not tried** the real Whisper (tests with a fake engine and synthetic audio). The first complete output in the tests is here.
 
-## تاريخ أداة Awasil Captions قبل الدمج (للمرجع)
+## History of the Awasil Captions tool before the merge (for reference)
 
-> هذه سجلّات الأداة المنفصلة (0.2.0 → 0.4.1) كما كُتبت وقتها. **تغيّرت أشياء عند الدمج في 0.15.0:** الواجهة صارت إنجليزية فقط (لا عربي/إنجليزي)، والمفاتيح والإعدادات مشتركة مع الأداة الرئيسية (لا ملف إعدادات خاص)، وتعتمد الأداة الرئيسية على `chalk` و`inquirer`. أرقام الإصدارات هنا لأداة Captions وحدها وليست للأداة الرئيسية، وعناوينها بـ`###` فلا يقرؤها حارس الإصدار.
+> These are the records of the separate tool (0.2.0 → 0.4.1) as they were written at the time. **Things changed at the merge in 0.15.0:** the interface became English only (no Arabic/English), and the keys and settings are shared with the main tool (no settings file of its own), and the main tool depends on `chalk` and `inquirer`. The version numbers here belong to the Captions tool alone and not to the main tool, and their headings use `###` so the release guard does not read them.
 
-### [0.4.1] — 2026-12-01 — خطوط Amiri مرفقة، وإصلاح اتجاه علامات الترقيم العربية
+### [0.4.1] — 2026-12-01 — Amiri fonts included, and fixing the direction of Arabic punctuation marks
 
-**ما تغيّر**
-- **أُرفق خطا Amiri في `fonts/`**: `Amiri-Bold.ttf` و`AmiriQuran-Regular.ttf`، مع ترخيصيهما `OFL-Amiri.txt` و`OFL-AmiriQuran.txt` (SIL OFL 1.1 يشترط إبقاء الترخيص مع الخط). الأوزان الأخرى في الملفين المرفوعين (Regular وItalic وBoldItalic) لم تُضمَّن لأن المواصفات لا تستعملها، و`Amiri.zip` كان نسخة مكررة من محتوى الملف الأول. إدخال «Amiri» يعمل الآن مباشرة بلا أي تنبيه نقص.
-- **إصلاح عيب حقيقي في الاتجاه**: libass كان يحلّ الكلمة العربية المنفردة كأنها من اليسار لليمين، فتظهر علامة الترقيم الأخيرة («،» «.» «؟») عند الطرف الأيمن من الكلمة بدل الأيسر. تُحاط كل كلمة عربية الآن بعلامة اتجاه RTL غير مرئية (U+200F) في الرسم والقياس معاً. (لم يظهر العيب قبل ذلك لأن الاختبارات السابقة لم تتضمن علامات ترقيم داخل الكلمات ولا خط Amiri الحقيقي.)
-- **الحجم الافتراضي لإدخال Amiri 7%** (بدل 5.8%): حروفه أصغر بصرياً عند نفس المقاس. الإدخال مقفل كغيره، ولأي حجم آخر تضيف خطاً جديداً منه.
+**What changed**
+- **The Amiri fonts were included in `fonts/`**: `Amiri-Bold.ttf` and `AmiriQuran-Regular.ttf`, with their two licences `OFL-Amiri.txt` and `OFL-AmiriQuran.txt` (SIL OFL 1.1 requires keeping the licence with the font). The other weights in the two uploaded files (Regular, Italic and BoldItalic) were not included because the specifications do not use them, and `Amiri.zip` was a duplicate copy of the content of the first file. The "Amiri" entry now works directly with no missing-file notice.
+- **Fixing a real direction defect**: libass was resolving a single Arabic word as if it were left to right, so the final punctuation mark ("،" "." "؟") appeared at the right end of the word instead of the left. Every Arabic word is now wrapped with an invisible RTL direction mark (U+200F) in drawing and measuring together. (The defect did not appear before because the earlier tests did not include punctuation marks inside words or the real Amiri font.)
+- **The default size of the Amiri entry is 7%** (instead of 5.8%): its letters are visually smaller at the same size. The entry is locked like the others, and for any other size you add a new font from it.
 
-**حدود معروفة**
-- الحجم 7% لإدخال Amiri قرار تقديري مني من الرسم الفعلي لا من مواصفاتك (التي لم تحدد حجماً)؛ إن أردت رقماً آخر أخبرني.
-- الخطان يضيفان نحو 0.5 م.ب لحجم الحزمة.
-- خطوط Amiri الأخرى (Regular/Italic) غير مرفقة، كما ذُكر أعلاه.
+**Known limits**
+- The size 7% for the Amiri entry is an estimated decision made from the actual rendering and not from a specification (which did not state a size); another number can be chosen.
+- The two fonts add about 0.5 MB to the package size.
+- The other Amiri fonts (Regular/Italic) are not included, as stated above.
 
-**لم يُختبَر**
-- Whisper وAI الحقيقيان، وويندوز وماك، وقوائم التعديل بكتابة يدوية في طرفية تفاعلية (كما في 0.4.0).
-- فيديوهات طويلة (ساعة+) وسرعة قياس آلاف الكلمات بخط Amiri.
+**Not tested**
+- The real Whisper and AI, Windows and Mac, and the edit menus by manual typing in an interactive terminal (as in 0.4.0).
+- Long videos (an hour+) and the speed of measuring thousands of words with the Amiri font.
 
-**تحقّق أُجري**: 44 اختباراً آلياً ناجحاً (`npm test`)، منها: وجود الخطين والترخيصين وتعرّف الملف عليهما، وفحص بكسلات للمنطقة الآمنة بـ**خط Amiri الحقيقي** (كابشن وآيات مشكّلة، 5 أنماط، عمودي وأفقي)، واختبار إحاطة RLM. وفحص يدوي: سجل libass يثبت اختيار `Amiri-Bold` و`AmiriQuran-Regular` بلا بديل؛ و20 تركيبة قصوى على Amiri الحقيقي (حجم 15%، إطار 20، ظل 10، صندوق واسع، ارتفاع سطر 3) بلا بكسل واحد في الهوامش؛ ومعاينة بصرية لموضع الفاصلة قبل الإصلاح وبعده.
+**Verification done**: 44 automatic tests passing (`npm test`), among them: the presence of the two fonts and the two licences and the file recognising them, and a pixel check of the safe area with the **real Amiri font** (a caption and voweled verses, 5 styles, vertical and horizontal), and the test of wrapping with RLM. And a manual check: the libass log proves the selection of `Amiri-Bold` and `AmiriQuran-Regular` with no substitute; and 20 extreme combinations on the real Amiri (size 15%, frame 20, shadow 10, a wide box, line height 3) with not one pixel in the margins; and a visual preview of the position of the comma before and after the fix.
 
-### [0.4.0] — 2026-11-30 — إعدادات الشكل ملتصقة بالخط: خطوط افتراضية مقفلة وخطوط تضيفها بنفسك
+### [0.4.0] — 2026-11-30 — Look settings attached to the font: locked default fonts and fonts you add yourself
 
-**ما تغيّر**
-- **لا إعدادات شكل مباشرة بعد الآن.** الحجم والظل والألوان (النص/الكلمة المنطوقة/الإطار/الدائرة/نص الكبسولة) وسُمك الإطار والصندوق وارتفاع السطر والموضع وعدد الكلمات وخط الآيات، كلها صارت **داخل «ملف الخط»** المختار، ولكل خط إعداداته المستقلة.
-- **الخطوط الافتراضية مقفلة**: «خط النظام»، و«Amiri عريض + Amiri Quran»، وكل ملف خط في `fonts/`. لا يمكن تعديلها أو حذفها (يُفرض في الكود لا في الواجهة فقط، `PresetError: locked`)، ولا يظهر لها خيار التعديل في القائمة.
-- **لتخصيص أي شيء: «➕ إضافة خط جديد»** باسم جديد (فريد وبلا حساسية لحالة الأحرف) ← اختيار خط أساس (يُنسخ خطه وشكله) ← ألوان بداية (من ثيم أو من الأساس) ← تعديل ما تشاء. بعدها يمكن التعديل أو الحذف. تُحفظ كملف `fonts/<الاسم>.preset.json`.
-- **الثيمات** صارت «ألوان بداية» تُختار عند إضافة خط جديد فقط (لم تعد تُختار مباشرة).
-- القيم محكومة بنطاقات (الحجم 2–15% من الضلع الأقصر، الظل 0–10، الإطار 0–20، ...) وأي قيمة غير صالحة تُرفض برسالة ولا تُحفظ.
-- **المنطقة الآمنة 20% تبقى مضمونة مع أي إعدادات**: حشوة الصندوق تُقيَّد، والكلمة الأعرض تُصغَّر؛ واختُبرت القيم القصوى (حجم 15%، إطار 20، ظل 10، صندوق واسع) بالبكسل.
+**What changed**
+- **No direct look settings any more.** The size, shadow, colours (text/spoken word/frame/circle/capsule text), frame thickness, box, line height, position, number of words and the verse font are all now **inside the chosen "font file"**, and every font has its own independent settings.
+- **The default fonts are locked**: "the system font", and "Amiri Bold + Amiri Quran", and every font file in `fonts/`. They cannot be edited or deleted (enforced in the code and not in the interface only, `PresetError: locked`), and the edit option does not appear for them in the menu.
+- **To customise anything: "➕ Add a new font"** with a new name (unique and case-insensitive) → choosing a base font (its font and look are copied) → starting colours (from a theme or from the base) → editing what you want. After that it can be edited or deleted. It is saved as a file `fonts/<name>.preset.json`.
+- **Themes** became "starting colours" chosen only when adding a new font (they are no longer chosen directly).
+- Values are governed by ranges (size 2–15% of the shorter side, shadow 0–10, frame 0–20, ...) and any invalid value is rejected with a message and not saved.
+- **The 20% safe area remains guaranteed with any settings**: the box padding is restricted, and the widest word is shrunk; and the extreme values (size 15%, frame 20, shadow 10, a wide box) were tested by pixel.
 
-- **إصلاح في الإدخال**: كانت القراءة من الطرفية تُسقط الأسطر التي تصل دفعة واحدة (لصق عدة أسطر أو إدخال مُمرَّر)؛ صارت بطابور أسطر يحفظها بالترتيب. (عيب قديم منذ 0.2.0 اكتُشف بتجربة سطر الأوامر الحقيقي، ولم تكن اختبارات الإدخال المبرمج لتلتقطه.)
+- **A fix in the input**: reading from the terminal used to drop lines that arrive at once (pasting several lines or piped input); it now uses a line queue that keeps them in order. (An old defect since 0.2.0 discovered by trying the real command line, and the scripted-input tests would not have caught it.)
 
-**ما أُزيل**
-- من الخطوة 3 ومن ملف الإعدادات: اختيار الثيم والحجم والموضع وعدد الكلمات (`captions.theme/size/position/maxWordsPerLine`)؛ تُهمل تلقائياً عند قراءة ملف إعدادات قديم، وتعود القيم الافتراضية (الذهبي، حجم 5.8%، أسفل، 4 كلمات). `captions.font` القديم (`""` أو `@amiri` أو اسم ملف) ما زال يُفهم.
+**What was removed**
+- From step 3 and from the settings file: choosing the theme, size, position and number of words (`captions.theme/size/position/maxWordsPerLine`); they are ignored automatically when an old settings file is read, and the default values return (gold, size 5.8%, bottom, 4 words). The old `captions.font` (`""` or `@amiri` or a file name) is still understood.
 
-**ما بقي مباشراً (افتراض اتخذته)**: **النمط** (طريقة إظهار الكلمات: جملة/تمييز/Pop/دائرة/كبسولة) و**الإطار** (أصلي/عمودي)، لأنهما ليسا من خصائص الخط. وإن أردت ربط النمط بالخط أيضاً فهو تعديل صغير.
+**What remained direct (an assumption made)**: the **style** (the way the words appear: sentence/highlight/Pop/circle/capsule) and the **frame** (original/vertical), because they are not properties of the font. And if tying the style to the font as well is wanted, it is a small change.
 
-**حدود معروفة**
-- الخط الافتراضي المقفل يظهر دائماً بالشكل الافتراضي؛ لتغييره أضف خطاً جديداً منه.
-- لا إعادة تسمية لخط مضاف: احذفه وأضف آخر باسم جديد.
-- ملف `.preset.json` يمكن تعديله يدوياً لكن غير موصى به؛ التالف يُتجاهل مع تحذير.
-- ملفات Amiri لا تُشحن مع الأداة (تضعها أنت في `fonts/`).
+**Known limits**
+- The locked default font always appears in the default look; to change it add a new font from it.
+- No renaming of an added font: delete it and add another with a new name.
+- The `.preset.json` file can be edited by hand but it is not recommended; a damaged one is ignored with a warning.
+- The Amiri files are not shipped with the tool (placed in `fonts/` by the user).
 
-**لم يُختبَر**
-- قوائم التعديل في طرفية تفاعلية حقيقية بكتابة يدوية (جُرّب المسار الأساسي بإدخال مُمرَّر فقط)، وويندوز وماك.
-- **Amiri الفعلي**؛ الاختبارات بخطوط DejaVu وFreeSerif البديلة.
-- Whisper وAI الحقيقيان، كما في الإصدارات السابقة.
+**Not tested**
+- The edit menus in a real interactive terminal with manual typing (the basic path was tried with piped input only), and Windows and Mac.
+- **The actual Amiri**; the tests used the substitute DejaVu and FreeSerif fonts.
+- The real Whisper and AI, as in the previous versions.
 
-**تحقّق أُجري**: 41 اختباراً آلياً ناجحاً (`npm test`)، منها اختبار انحدار للإدخال، و اختبارات إدخالات الخطوط (قفل الافتراضي، التفرّد، الحفظ والتحميل، استقلال كل خط، ملفات تالفة، التوافق مع القيم القديمة) واختبار المعالج بإضافة خط وتعديل الظل واللون والحجم والصندوق وكلمات السطر ثم التصدير، مع التأكد أن قائمة الخطوة 3 لا تعرض أي إعداد شكل مباشر. ومقارنة حقيقية بـ ffmpeg بين خط افتراضي وخط جديد معدَّل (حجم، ظل، إطار، لون)، وفحص بكسلات للمنطقة الآمنة بالقيم القصوى، وتشغيل `node src/cli.js --dry-run` الحقيقي بإدخال مُمرَّر من القائمة الرئيسية حتى الملف الناتج.
+**Verification done**: 41 automatic tests passing (`npm test`), among them a regression test for the input, and tests of the font entries (locking the default, uniqueness, saving and loading, the independence of each font, damaged files, compatibility with old values) and a test of the wizard adding a font and editing the shadow, colour, size, box and words per line and then exporting, making sure that the step 3 menu shows no direct look setting. And a real ffmpeg comparison between a default font and a new edited font (size, shadow, frame, colour), and a pixel check of the safe area with the extreme values, and running the real `node src/cli.js --dry-run` with piped input from the main menu to the resulting file.
 
-### [0.3.0] — 2026-11-30 — خط Amiri/Amiri Quran، تعليم الآيات، منطقة آمنة 20%
+### [0.3.0] — 2026-11-30 — Amiri/Amiri Quran font, marking verses, a 20% safe area
 
-**ما تغيّر**
-- **إعادة تسمية الأداة إلى Awasil Captions**: اسم الحزمة `awasil-captions` (كان `ai-shorts-generator`)، والأمر `awasil-captions`، وملف الإعدادات `~/.awasil-captions-settings.json`، ومتغير البيئة الاختياري `AWASIL_CAPTIONS_SETTINGS`. إن وُجد ملف الإعدادات القديم `~/.ai-shorts-settings.json` فيُقرأ تلقائياً مرة واحدة (مفاتيحك تنتقل) ويُحفظ بالاسم الجديد عند أول حفظ.
-- **ملف تعريف خط `@amiri`**: الكابشن بـ Amiri Bold (700) وارتفاع سطر 1.2، والآيات بـ Amiri Quran Regular (400) وارتفاع سطر 1.8، واتجاه RTL. يُعثر على الخطين باسمهما الداخلي في `fonts/` وتظهر ✔ أو تنبيه بالملفات الناقصة. التمييز بكل أنماط الكلمة المنطوقة يعمل معه كما مع أي خط.
-- **تعليم الأسطر القرآنية** في الخطوة 2 (رقم أو مجال)، وتبقى العلامة بعد التعديل اليدوي، وتُعتبر ﴿ ﴾ في النص علامة آية تلقائياً. الآيات تُقاس وتُرسم بخطها الخاص.
-- **منطقة آمنة 20%** (يسار/يمين/أسفل، `captions.safeMargin`): لا يظهر نص ولا صندوق ولا كبسولة ولا ظل داخلها، عمودياً وأفقياً. عرض السطر وموضعه يُحسبان من الحبر المقيس فعلياً (عرضاً وارتفاعاً)، والكلمة الأعرض من المنطقة تُصغَّر تلقائياً.
-- ارتفاع السطر صار من مواصفات الخط (1.2 / 1.8) بدل ثابت واحد.
+**What changed**
+- **Renaming the tool to Awasil Captions**: the package name `awasil-captions` (it was `ai-shorts-generator`), the command `awasil-captions`, the settings file `~/.awasil-captions-settings.json`, and the optional environment variable `AWASIL_CAPTIONS_SETTINGS`. If the old settings file `~/.ai-shorts-settings.json` exists it is read automatically once (the keys move over) and saved under the new name at the first save.
+- **The font profile `@amiri`**: the caption in Amiri Bold (700) with a line height of 1.2, and the verses in Amiri Quran Regular (400) with a line height of 1.8, and RTL direction. The two fonts are found by their internal name in `fonts/` and a ✔ or a notice of the missing files appears. The highlight with all the spoken-word styles works with it as with any font.
+- **Marking the Quranic lines** in step 2 (a number or a range), and the mark remains after manual editing, and ﴿ ﴾ in the text counts automatically as a verse mark. Verses are measured and drawn with their own font.
+- **A 20% safe area** (left/right/bottom, `captions.safeMargin`): no text, box, capsule or shadow appears inside it, vertically and horizontally. The line width and position are calculated from the ink actually measured (width and height), and a word wider than the area is shrunk automatically.
+- The line height became part of the font's specification (1.2 / 1.8) instead of one constant.
 
-**لماذا**: طلب مواصفات خط الريلز ومنع النص من حواف الشاشة (مناطق واجهات المنصات). قياس الامتداد العمودي ضروري لأن Amiri والآيات المشكّلة أعلى من الخطوط العادية فلا يكفي حساب تقريبي.
+**Why**: a requested specification for a reels caption font and keeping text away from the screen edges (the platforms' interface zones). Measuring the vertical extent is necessary because Amiri and voweled verses are taller than ordinary fonts, so an approximate calculation is not enough.
 
-**حدود معروفة**
-- **ملفات Amiri لا تُشحن مع الأداة** (لا شبكة في بيئة التطوير): تضعها أنت في `fonts/`.
-- تغيير رمز التشكيل المتراكم لعبارة «يغرّك» في العناوين (ملاحظة الريلز) لا ينطبق هنا لأن الأداة لا تكتب عناوين على الفيديو.
-- ترتيب الآيات يعتمد على تعليمك أو على ﴿ ﴾؛ لا كشف تلقائي للآيات من الصوت.
+**Known limits**
+- **The Amiri files are not shipped with the tool** (no network in the development environment): the user places them in `fonts/`.
+- Changing the stacked-vowel mark of the phrase "يغرّك" in titles (a reels note) does not apply here because the tool does not write titles on the video.
+- The order of the verses depends on the user's marking or on ﴿ ﴾; there is no automatic detection of verses from the sound.
 
-**لم يُختبَر**
-- **خط Amiri الفعلي**: التخطيط والمنطقة الآمنة اختُبرا بخطين بديلين (DejaVu Sans Bold للكابشن وFreeSerif للآيات). مقاسات Amiri الحقيقية قد تغيّر الشكل قليلاً، لكن الحسابات تعتمد على القياس الفعلي لا على أرقام ثابتة.
-- ويندوز وماك، وWhisper وAI الحقيقيان، كما في 0.2.0.
+**Not tested**
+- **The actual Amiri font**: the layout and the safe area were tested with two substitute fonts (DejaVu Sans Bold for the caption and FreeSerif for the verses). The real Amiri measurements may change the look slightly, but the calculations rely on actual measuring and not on fixed numbers.
+- Windows and Mac, and the real Whisper and AI, as in 0.2.0.
 
-**تحقّق أُجري**: 31 اختباراً آلياً ناجحاً (`npm test`)، منها فحص هندسي وفحص بكسلات حقيقي للمنطقة الآمنة. وفحص يدوي أوسع: 120 تركيبة (5 أنماط × ثيمان × 3 مواضع × حجمان × عمودي/أفقي) على خلفية صلبة، فلم يظهر في هوامش الـ20% أي بكسل. كشف الفحص ثلاثة عيوب أُصلحت قبل الإصدار: تجاوز بكسل أو اثنين عند الحد السفلي (أُضيف هامش لحواف الحبر الباهتة)، وكلمة Pop المكبّرة تتجاوز حجزها أفقياً وعمودياً.
+**Verification done**: 31 automatic tests passing (`npm test`), among them a geometric check and a real pixel check of the safe area. And a wider manual check: 120 combinations (5 styles × two themes × 3 positions × two sizes × vertical/horizontal) on a solid background, with no pixel appearing in the 20% margins. The check revealed three defects that were fixed before the release: a pixel or two overflowing at the bottom limit (a margin for faint ink edges was added), and the enlarged Pop word exceeding its reservation horizontally and vertically.
 
-### [0.2.0] — 2026-11-29 — الكابشن بـ4 خطوات، الترجمة، المراجعة، أنماط وثيمات وخطوط
+### [0.2.0] — 2026-11-29 — Captions in 4 steps, translation, review, styles, themes and fonts
 
-**ما تغيّر (حسب المجال)**
-- **تدفّق جديد على 4 خطوات** (الفيديو والتفريغ ← الترجمة والمراجعة ← شكل الكابشن ← التصدير) مع «رجوع» في كل خطوة. وظيفته الأساسية الآن: فيديو كامل بكابشن؛ واستخراج المقاطع القصيرة صار خياراً في الخطوة 4.
-- **الإعدادات داخل الأداة** (`~/.ai-shorts-settings.json`) بدل `.env`: المفاتيح، المزوّد، Whisper، المجلدات، لغة الواجهة (عربي/إنجليزي).
-- **الترجمة بالذكاء الاصطناعي** (Anthropic / DeepSeek / Ollama) على دفعات مع حفظ التوقيت، وسياق اختياري للموضوع، واستيراد ترجمة SRT جاهزة.
-- **المراجعة اليدوية**: عرض، تعديل سطر، تعديل كل النص في ملف SRT، بحث واستبدال. تصحيح الإملاء يحافظ على توقيت الكلمات الدقيق.
-- **5 أنماط كابشن**: جملة كاملة تتبدّل، تمييز بلون، Pop، دائرة فوق الكلمة، كبسولة خلف الكلمة.
-- **5 ثيمات** كملفات JSON في `themes/` (تُضاف بلا كود)، و**مجلد خطوط** `fonts/` تفحصه الأداة وتعرض محتواه.
-- **معاينة صورة** بالنمط الحالي قبل التصدير؛ **ذاكرة مؤقتة** للتفريغ؛ حفظ SRT بجانب الفيديو.
-- اختيار المقاطع القصيرة صار يرسل للنموذج **النص بتوقيتاته** ثم يقرّب البداية/النهاية لحدود الأسطر.
+**What changed (by area)**
+- **A new flow of 4 steps** (video and transcription → translation and review → caption look → export) with "back" in every step. Its basic function now: a full video with a caption; and extracting short clips became an option in step 4.
+- **Settings inside the tool** (`~/.ai-shorts-settings.json`) instead of `.env`: the keys, the provider, Whisper, the folders, the interface language (Arabic/English).
+- **Translation by AI** (Anthropic / DeepSeek / Ollama) in batches with the timing preserved, an optional topic context, and importing a ready SRT translation.
+- **Manual review**: show, edit a line, edit all the text in an SRT file, search and replace. Spelling correction preserves the exact word timing.
+- **5 caption styles**: a full sentence that switches, a colour highlight, Pop, a circle above the word, a capsule behind the word.
+- **5 themes** as JSON files in `themes/` (added without code), and a **fonts folder** `fonts/` that the tool inspects and shows its content.
+- **An image preview** in the current style before export; a **cache** for the transcription; saving the SRT beside the video.
+- Choosing the short clips now sends the model **the text with its timings** and then rounds the start/end to line boundaries.
 
-**لماذا (الأسباب الجذرية)**
-- كان البرومبت يرسل نصاً بلا توقيتات فلا يستطيع النموذج تحديد أزمنة المقاطع فعلياً.
-- الأسطر كانت تُرتَّب داخل libass وتُبدَّل بحجم الكلمة النشطة فيهتزّ السطر. الآن لكل كلمة إحداثيات ثابتة، وعرضها يُقاس بـ libass نفسه (يشمل تشكيل العربية والخط المختار)، فتُوضع الدائرة والكبسولة بدقة.
-- أثناء الاختبار ظهر عيب في إعادة المحاولة: خطأ المفتاح الخاطئ (401) كان يُعاد 4 مرات؛ أُصلح (`noRetry`).
+**Why (the root causes)**
+- The prompt was sending text with no timings so the model could not actually determine the clips' times.
+- The lines were arranged inside libass and swapped by the size of the active word so the line jittered. Now every word has fixed coordinates, and its width is measured by libass itself (including the Arabic vowel marks and the chosen font), so the circle and the capsule are placed accurately.
+- During the test a defect in retrying appeared: the wrong-key error (401) was retried 4 times; it was fixed (`noRetry`).
 
-**ما أُزيل**
-- `.env` و`dotenv`، وكل الاعتماديات (`commander`, `execa`, `fs-extra`, `chalk`, `ora`, `p-retry`, `inquirer`, `@anthropic-ai/sdk`, `arabic-reshaper`, `bidi-js`): استُبدلت بوحدات Node المدمجة. لا حاجة لـ `npm install`.
-- ترتيب RTL وتشكيل الحروف اليدوي (كان الافتراضي): libass+HarfBuzz+FriBidi يتولاهما الآن. خيار `captions.manualArabicShaping` متاح لمن يملك ffmpeg قديماً (يتطلب `npm i arabic-reshaper`).
-- وسائط سطر الأوامر القديمة؛ الاستخدام الآن عبر المعالج.
+**What was removed**
+- `.env` and `dotenv`, and all the dependencies (`commander`, `execa`, `fs-extra`, `chalk`, `ora`, `p-retry`, `inquirer`, `@anthropic-ai/sdk`, `arabic-reshaper`, `bidi-js`): replaced by Node's built-in modules. No `npm install` needed.
+- Manual RTL ordering and letter shaping (it was the default): libass+HarfBuzz+FriBidi now handle them. The option `captions.manualArabicShaping` is available for whoever has an old ffmpeg (needs `npm i arabic-reshaper`).
+- The old command-line arguments; use is now through the wizard.
 
-**حدود معروفة**
-- توقيت كلمات الترجمة **موزّع بالتناسب** على الجملة (لا يوجد تطابق كلمة بكلمة مع الأصل).
-- يُقصّ الإطار العمودي من المنتصف فقط (بلا تتبّع وجوه).
-- الخطوط المتغيّرة (Variable) قد لا تُطابَق بالاسم الكامل.
-- معاينة الصورة تحتاج فتح الملف يدوياً (الطرفية لا تعرض صوراً).
-- النموذج الافتراضي `claude-sonnet-5-5` قابل للتغيير من الإعدادات.
+**Known limits**
+- The timing of the translation words is **distributed proportionally** over the sentence (there is no word-by-word match with the original).
+- The vertical frame is cropped from the middle only (no face tracking).
+- Variable fonts may not match by full name.
+- The image preview needs opening the file by hand (the terminal does not show images).
+- The default model `claude-sonnet-5-5` can be changed from the settings.
 
-**لم يُختبَر**
-- Whisper الحقيقي (`whisper-ctranslate2` غير مثبّت في بيئة التطوير؛ الاختبار بالتفريغ الوهمي وبقراءة ناتج JSON بصيغته المعروفة).
-- أي مزوّد ذكاء اصطناعي حقيقي (الاختبارات بـ fetch وهمي؛ لا شبكة ولا مفاتيح).
-- ويندوز (مسارات `C:\` وتهريبها في فلتر ffmpeg مُختبَرة كدالة فقط)، وماك.
-- خطوط عربية مخصّصة حقيقية (جُرّب DejaVu Sans Bold فقط)، وفيديوهات طويلة (ساعة+)، وسرعة قياس آلاف الكلمات.
-- نمط الصندوق مع أسطر متعددة على فيديو أفقي، وبقية الثيمات بصرياً (جُرّب gold وsunset وbox).
-- الطرفية الحقيقية التفاعلية (readline)؛ الاختبارات تستخدم إدخالاً مبرمجاً.
+**Not tested**
+- The real Whisper (`whisper-ctranslate2` is not installed in the development environment; the test is with fake transcription and by reading the JSON output in its known form).
+- Any real AI provider (the tests use a fake fetch; no network and no keys).
+- Windows (`C:\` paths and escaping them in the ffmpeg filter were tested as a function only), and Mac.
+- Real custom Arabic fonts (only DejaVu Sans Bold was tried), and long videos (an hour+), and the speed of measuring thousands of words.
+- The box style with several lines on a horizontal video, and the other themes visually (gold, sunset and box were tried).
+- The real interactive terminal (readline); the tests use scripted input.
 
-**تحقّق أُجري**: 25 اختباراً آلياً ناجحاً (`npm test`)، وتصدير فعلي بـ ffmpeg 6.1 (فيديو كامل عمودي + مقطع مُزاح) مع فحص بصري للأنماط الخمسة بالعربية والإنجليزية.
+**Verification done**: 25 automatic tests passing (`npm test`), and an actual export with ffmpeg 6.1 (a full vertical video + a shifted clip) with a visual check of the five styles in Arabic and English.
