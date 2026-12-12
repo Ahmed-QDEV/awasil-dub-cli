@@ -117,7 +117,11 @@ await test("run: one clip after another, results in done/, existing results skip
 
 console.log("gfpganSetup.js + wav2lip_io.py — optional face enhancement");
 await test("the setting is off by default; the helper's environment names the weights; the weights entry has its SHA-256 and size", () => {
-  assert.equal(defaults().wav2lipEnhance, "off"); assert.equal(G.enhanceOn({}), false); assert.equal(G.enhanceOn({ wav2lipEnhance: "on" }), true);
+  assert.equal(defaults().wav2lipEnhance, "high");
+  assert.equal(G.enhanceOn({}), true); assert.equal(G.enhanceOn({ wav2lipEnhance: "off" }), false); assert.equal(G.enhanceOn({ wav2lipEnhance: "on" }), true, "the old saved value 'on' still means enabled");
+  assert.deepEqual(["off", "standard", "high", "maximum"].map((k) => G.enhanceWeight({ wav2lipEnhance: k })), [null, 0.5, 0.7, 1]);
+  assert.equal(G.enhanceLevelOf({}), "high"); assert.equal(G.enhanceLevelOf({ wav2lipEnhance: "on" }), "high"); assert.equal(G.enhanceLevelOf({ wav2lipEnhance: "zzz" }), "high");
+  const w = Object.values(G.ENHANCE).map((e) => e.weight).filter((x) => x !== null).sort((a, b) => a - b); assert.equal(G.GFPGAN_WEIGHT, w[w.length - 2], "the default is the SECOND highest strength, not the highest");
   assert.equal(G.enhanceEnv("/w").AWASIL_GFPGAN, path.join("/w", "checkpoints", "GFPGANv1.4.pth")); assert.equal(G.enhanceEnv("/w", 0.7).AWASIL_GFPGAN_WEIGHT, "0.7");
   assert.match(G.GFPGAN_FILE.sha256, /^[0-9a-f]{64}$/); assert.equal(G.GFPGAN_FILE.size, 348632874); assert.match(G.GFPGAN_FILE.urls[0], /^https:\/\/github\.com\/TencentARC\/GFPGAN\/releases\//);
   assert.equal(defaults().latentSyncCommit, ""); assert.equal(defaults().latentSyncRepo, "");

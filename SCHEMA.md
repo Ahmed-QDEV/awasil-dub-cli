@@ -139,7 +139,7 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `wav2lipCommit` | string | `""` (empty = the pinned version; a value is checked out on a fresh download) |
 | `wav2lipRepo` | string | `""` (empty = the official repository; set to your own fork) |
 | `wav2lipQuality` | string | `"high"` (`standard` / `high` / `maximum`) |
-| `wav2lipEnhance` | string | `"off"` (`"on"` = GFPGAN face enhancement; needs its packages and weights, installed on first use) |
+| `wav2lipEnhance` | string | `"high"` (`off` / `standard` 0.5 / `high` 0.7 / `maximum` 1.0 = GFPGAN restoration weight; an old saved `"on"` means `high`; needs its packages and weights, installed on first use) |
 | `latentSyncDir` | string | `""` (empty = the per-user models folder) |
 | `latentSyncCommit` | string | `""` (empty = the pinned version) |
 | `latentSyncRepo` | string | `""` (empty = the official repository; set to your own fork) |

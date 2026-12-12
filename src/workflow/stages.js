@@ -45,7 +45,7 @@ import { probeVideo, muxDub, colorWarning } from "../pipeline/video.js";
 import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
 import { wav2lipDirOf, wav2lipEnvDirOf, checkWav2Lip, setupCommands as wav2lipCommands, fetchWeights, runWav2Lip, hasNvidia, hasGit, WAV2LIP_FILES, WAV2LIP_COMMIT } from "../pipeline/wav2lipSetup.js";
 import { qualityOf } from "../pipeline/wav2lipPatch.js";
-import { enhanceOn, enhanceEnv, checkGfpgan, setupCommands as gfpganCommands, patchBasicsr, GFPGAN_FILE } from "../pipeline/gfpganSetup.js";
+import { enhanceOn, enhanceWeight, enhanceLevelOf, enhanceEnv, checkGfpgan, setupCommands as gfpganCommands, patchBasicsr, GFPGAN_FILE } from "../pipeline/gfpganSetup.js";
 import { latentSyncVariant, localEngineChoices, latentSyncDirOf, latentSyncEnvDirOf, checkLatentSync, setupCommands as latentSyncCommands, runLatentSync, findLatentSyncPython, LATENTSYNC_COMMIT, LATENTSYNC_PYTHON_OK } from "../pipeline/latentSyncSetup.js";
 import { cachedGpu } from "../utils/hardware.js";
 import { LIPSYNC_PROVIDERS, SYNC_FALLBACK_MODELS, HEYGEN_RATES } from "../api/lipsyncProviders.js";
@@ -1136,8 +1136,8 @@ async function wav2lipFlow(ctx, s) {
     const g = checkGfpgan({ dir: wdir });
     const ready = g.ok || (await offerGfpganSetup(wdir, g));
     if (ready) {
-      extraEnv = enhanceEnv(wdir);
-      say.warn("Face enhancement (GFPGAN) is ON: the face is redrawn sharp on every frame. On a processor expect SECONDS per frame (a 10-second clip can take 10+ minutes); with an NVIDIA card it is fast. The first clip tells the real speed.");
+      extraEnv = enhanceEnv(wdir, enhanceWeight(s));
+      say.warn(`Face enhancement (GFPGAN, ${enhanceLevelOf(s)}) is ON: the face is redrawn sharp on every frame. On a processor expect SECONDS per frame (a 10-second clip can take 10+ minutes); with an NVIDIA card it is fast. The first clip tells the real speed. To switch it off: Settings → Wav2Lip face enhancement.`);
     } else say.info("Going on without the face enhancement.");
   }
   const nvidia = hasNvidia();

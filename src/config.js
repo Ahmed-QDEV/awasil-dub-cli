@@ -150,7 +150,7 @@ const config = {
     wav2lipCommit: "", // empty = the version the tool was made for (WAV2LIP_COMMIT); a value here pins another one
     wav2lipRepo: "", // empty = the original repository; put the address of your own copy (fork) here to depend on nothing upstream
     wav2lipQuality: "high", // standard | high | maximum — picture quality of the lip-synced clips (see wav2lipPatch.js)
-    wav2lipEnhance: "off", // off | on — GFPGAN face restoration on the lip-synced face (much sharper, much slower on a processor; see gfpganSetup.js)
+    wav2lipEnhance: "high", // off | standard | high | maximum — GFPGAN face restoration strength on the lip-synced face (default: second highest; sharper, much slower on a processor; see gfpganSetup.js)
     latentSyncDir: "", // where LatentSync is downloaded (empty = the per-user models folder). The option is only offered when an NVIDIA card with enough memory is found
     latentSyncCommit: "", // empty = the pinned version (LATENTSYNC_COMMIT)
     latentSyncRepo: "", // empty = the original repository; put the address of your own copy (fork) here

@@ -29,7 +29,7 @@ Step 1 starts with the one cleaning question (default **No**; the last answer be
 
 **Hardware at start:** after the start time the tool prints three lines, each in its own colour: processor, memory and graphics card.
 
-**Sharper lip-sync (optional):** Settings → *Wav2Lip face enhancement* (OFF by default) redraws each generated face with GFPGAN — much sharper, but seconds per frame on a processor. On a computer with an NVIDIA card of 8 GB or more, the lip-sync menu also lists **LatentSync** (256×256 or 512×512 mouth instead of 96×96); on any other computer that option is not shown.
+**Sharper lip-sync (optional):** Wav2Lip's face is redrawn with GFPGAN by default (Settings → *Wav2Lip face enhancement*: off · standard · **high** (default) · maximum) — much sharper, but seconds per frame on a processor; switch it off there if you need speed. The default is the second-highest strength because the highest throws the original face away completely, which is where GFPGAN can change the person's look and make the skin waxy. On a computer with an NVIDIA card of 8 GB or more, the lip-sync menu also lists **LatentSync** (256×256 or 512×512 mouth instead of 96×96); on any other computer that option is not shown.
 
 **Pinned upstream versions:** Wav2Lip, Seed-VC and LatentSync are downloaded at a pinned commit (settings `wav2lipCommit` / `seedVcCommit` / `latentSyncCommit`, empty = the pinned one). To depend on your own copy, fork them and set `wav2lipRepo` / `seedVcRepo` / `latentSyncRepo`.
 
