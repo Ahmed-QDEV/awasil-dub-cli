@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.2.1)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.2.2)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -56,6 +56,8 @@ One `line` per English unit (1:1 with its original span). In the AI request a li
 
 ## 5. Translation reply
 One `[L001] <Urdu>` per `line`. Accepted: markdown fences, bold, `L001:` / `[ L 2 ]` prefixes, wrapped lines; echoed `>>>`/`===`/`---` lines and stray `[AR1]`-style tokens are dropped.
+**Joined lines (v1.2.2):** with `joinGapSec` > 0, `buildScript` already folds English units that follow each other within that gap (no `keep` between, at most `joinMaxLines` units / `joinMaxSec` seconds) into ONE line: `start` of the first, `end` of the last, `text` joined with a space, plus `joined` (number of units) and `unitIds`. So 1:1 with the original span no longer holds for joined lines.
+
 **Merge mark (v1.0.0):** `[L004] =` means *this line is merged into the line before it* (the AI writes the whole merged Urdu sentence on the first line of the group). `checkMerges` accepts it only for neighbouring lines with nothing between them, at least one of the pair spoken in ≤ `shortLineSec` (1.5 s), with at most `mergeMaxGapSec` (1.0 s) of silence between them, in groups of at most 5; a first line cannot be `=`. Otherwise it is an error and nothing is written.
 Errors (nothing is written): a missing line, an empty text (a lone `=` is not an empty text). Warnings: Latin letters or digits left in the Urdu; ids that are not lines.
 
@@ -120,6 +122,11 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `guardSec` | number | `0.06` |
 | `shortLineSec` | number | `1.5` |
 | `mergeMaxGapSec` | number | `1` |
+| `joinGapSec` | number | `0.5` (0 = never join; stretches closer than this become one line) |
+| `joinMaxSec` | number | `12` |
+| `joinMaxLines` | number | `4` |
+| `squeezePauses` | boolean | `true` (shorten the voice's own pauses before speeding it up) |
+| `pauseFloorSec` | number | `0.18` |
 | `silenceBorrow` | boolean | `true` |
 | `videoSlow` | boolean | `true` |
 | `videoSlowMin` | number | `0.85` |

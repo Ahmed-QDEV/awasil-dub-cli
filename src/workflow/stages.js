@@ -255,7 +255,7 @@ export function buildRequest(job) {
   const L = jobLangs(job);
   let before = null;
   try { before = readJson(job, "lines.json").items; } catch { /* first build */ }
-  const items = buildScript(readJson(job, "units.json"));
+  const items = buildScript(readJson(job, "units.json"), { joinGapSec: getSettings().joinGapSec, joinMaxSec: getSettings().joinMaxSec, joinMaxLines: getSettings().joinMaxLines });
   writeJson(job, "lines.json", { items });
   for (const f of fs.readdirSync(jobPath(job, ""))) if (/^translation_request.*\.txt$/.test(f)) fs.unlinkSync(jobPath(job, f));
   const parts = splitParts(items, s.promptPartChars);
@@ -272,6 +272,7 @@ export function buildRequest(job) {
   saveJob(job);
 
   say.ok(`Translation request built: ${linesOf(items).length} ${L.dubName} lines to translate; ${items.filter((i) => i.kind === "keep").length} ${L.off ? "" : `${L.ignoreName}/Urdu `}recordings stay untouched (shown to the AI as context).`);
+  { const joined = linesOf(items).filter((l) => (l.joined || 1) > 1); if (joined.length) say.info(`${joined.length} line(s) were made of stretches that follow each other with at most ${getSettings().joinGapSec} s between them (one translation and one voice take each, so the dub does not sound chopped). Settings → Fitting → Join.`); }
   for (const n of names) say.plain(`  ${say.path(jobPath(job, n))}`);
   say.info(parts.length > 1 ? "Send each part to your AI in a separate message, and paste ALL the replies, one after another, into this ONE file:" : "Send it to your AI, then paste its reply into this file:");
   say.plain(`  ${say.path(replyFile)}`);
@@ -447,7 +448,7 @@ export async function step3(preset) {
 
   // 3c — test audio + timing report (the video's own audio is the timeline; only the English is replaced)
   status("Preparing Urdu audio …");
-  const prepared = await T("Preparing the Urdu audio", () => prepareUrdu({ ttsFiles: found, rawDir: jobPath(job, "work", "ur_raw"), onProgress: (d, t) => status(`Preparing Urdu audio ${d}/${t}`) }));
+  const prepared = await T("Preparing the Urdu audio", () => prepareUrdu({ ttsFiles: found, rawDir: jobPath(job, "work", "ur_raw"), pauses: s.squeezePauses !== false, pauseFloor: s.pauseFloorSec, onProgress: (d, t) => status(`Preparing Urdu audio ${d}/${t}`) }));
   status(null);
   // Batch v0.8.0: the Urdu is matched to the loudness of the Arabic that stays in the video (LUFS), not to a raw average level
   const target = await getTarget();
@@ -457,6 +458,7 @@ export async function step3(preset) {
   // v1.0.0: after the voice copy the level of every sentence is measured AGAIN (above: prepareUrdu measures the files that are really used) and brought to that target — automatically, no question
   if (job.voiceCopy) say.info(`Loudness after the voice copy: the ${job.voiceCopy.converted} copied sentence(s) were measured again and set to the same level as the rest (automatic).`);
   const urDur = new Map([...prepared].map(([id, v]) => [id, v.duration]));
+  if (s.squeezePauses !== false) sched.elastic = new Map([...prepared].map(([id, v]) => [id, v.elastic || 0])); // v1.2.2: the voice's own pauses may be shortened before any speed-up
   const urText = new Map(events.filter((e) => e.type === "ur").map((e) => [e.ttsId, e.text]));
   // v1.1.0: tone matching (equalisation only) — measured once, applied to every dubbed clip in the renders below
   let toneEq = "";
@@ -489,7 +491,7 @@ export async function step3(preset) {
     status(`Building ${name} …`);
     const sp = givenPlan || planSchedule(ev, urDur, { ...sched, mode, audioDuration: dur });
     const r = await T(`Building ${name}`, () => renderDub({
-      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix, toneEq, room,
+      plan: sp, events: ev, prepared, originalAudio: orig, workDir: jobPath(job, "work", "build"), outPath: path.join(out, name), target: target.lufs, keepMix, mix, toneEq, room, pauseFloor: s.pauseFloorSec,
       onProgress: (d, t) => status(`Building ${name} ${d}/${t}`),
     }));
     status(null);
@@ -549,6 +551,7 @@ export async function step3(preset) {
   job.status = "dubbed";
   saveJob(job);
   const cutRows = fit.plan.filter((c) => c.status === "cut");
+  { const sq = fit.plan.filter((c) => c.squeezeSec > 0.005); if (sq.length) say.info(`Pauses: ${sq.length} sentence(s) were made to fit by shortening the voice's own pauses (${sq.reduce((a, c) => a + c.squeezeSec, 0).toFixed(1)} s in all) instead of speeding the voice up.`); }
   const borrowed = fit.plan.filter((c) => c.status === "borrowed").length;
   if (borrowed) say.info(`${borrowed} sentence(s) took part of the silence around them (at most half of it) because even the speed-up${slowed ? " and the slowed picture" : ""} were not enough.`);
   if (cutRows.length) {

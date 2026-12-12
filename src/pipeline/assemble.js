@@ -7,6 +7,7 @@ import path from "node:path";
 import { ffmpeg, probeDuration, measureLufs, mapLimit } from "../utils/ffmpeg.js";
 import { AppError } from "../utils/AppError.js";
 import { mixTimeline } from "./mixer.js";
+import { measurePauses, elasticOf, squeezeGraph, PAUSE_FLOOR_SEC } from "./pauses.js";
 import { duckSpans, buildDucks, broadcastNormalize, NATGEO_DEFAULTS } from "./natgeo.js";
 import config from "../config.js";
 
@@ -14,7 +15,7 @@ const FMT = `aformat=sample_fmts=s16:sample_rates=${config.audio.mixRate}:channe
 const TRIM = "silenceremove=start_periods=1:start_duration=0:start_threshold=-50dB";
 
 /** Normalises every Urdu audio file (trim, 48 kHz stereo) and measures it. */
-export async function prepareUrdu({ ttsFiles, rawDir, onProgress = () => {} }) {
+export async function prepareUrdu({ ttsFiles, rawDir, onProgress = () => {}, pauses = false, pauseFloor = PAUSE_FLOOR_SEC }) {
   await fs.mkdir(rawDir, { recursive: true });
   const ids = [...ttsFiles.keys()];
   let done = 0;
@@ -24,7 +25,9 @@ export async function prepareUrdu({ ttsFiles, rawDir, onProgress = () => {} }) {
     await ffmpeg(["-i", ttsFiles.get(id), "-af", `${TRIM},areverse,${TRIM},areverse,${FMT}`, "-c:a", "pcm_s16le", rawPath]);
     const duration = await probeDuration(rawPath).catch(() => 0); // an all-silent file trims to nothing
     if (duration < 0.05) throw new AppError(`The audio for ${id} is silent or empty.`, "TTS_SILENT");
-    out.set(id, { rawPath, duration, lufs: await measureLufs(rawPath) }); // null for a clip too short to measure
+    // v1.2.2 (`pauses`): the voice's own inner pauses, measured once — the schedule may shorten them instead of speeding the voice up
+    const inner = pauses ? await measurePauses(rawPath, duration).catch(() => []) : [];
+    out.set(id, { rawPath, duration, lufs: await measureLufs(rawPath), pauses: inner, elastic: elasticOf(inner, pauseFloor) }); // lufs: null for a clip too short to measure
     onProgress(++done, ids.length);
   });
   return out;
@@ -67,7 +70,7 @@ const atempo = (t) => (Math.abs(t - 1) < 0.005 ? null : `atempo=${t.toFixed(4)}`
  * @param mix      v1.0.0: null = the standard mix (the English is muted). {style:"natgeo", opts, audioDuration} = the National Geographic style (see natgeo.js):
  *                 the original stays under the Urdu, ducked; the whole mix is then set to broadcast loudness. Only the "fit" render should use it.
  */
-export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, toneEq = "", room = null, onProgress = () => {} }) {
+export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, toneEq = "", room = null, pauseFloor = PAUSE_FLOOR_SEC, onProgress = () => {} }) {
   await fs.rm(workDir, { recursive: true, force: true });
   await fs.mkdir(workDir, { recursive: true });
   let done = 0;
@@ -77,9 +80,15 @@ export async function renderDub({ plan, events, prepared, originalAudio, workDir
     const pre = [atempo(c.tempo), toneEq || null].filter(Boolean);
     const post = [`volume=${gain.toFixed(2)}dB`, "alimiter=limit=0.97", FMT];
     const dest = path.join(workDir, `${c.ttsId}.wav`);
+    let source = info.rawPath;
+    const sq = c.squeezeSec > 0.005 ? squeezeGraph(info.pauses || [], c.squeezeSec, info.duration, pauseFloor) : null;
+    if (sq) { // v1.2.2: the missing time is cut out of the middle of the longest pauses FIRST (the speed-up, if any is still needed, comes after)
+      source = path.join(workDir, `${c.ttsId}_sq.wav`);
+      await ffmpeg(["-i", info.rawPath, "-filter_complex", sq.graph, "-map", "[out]", "-c:a", "pcm_s16le", source]);
+    }
     if (room?.reverb) { // v1.1.0: the room's reverb on the dubbed voice (afir with a synthetic impulse response)
-      await ffmpeg(["-i", info.rawPath, "-i", room.reverb.irFile, "-filter_complex", reverbGraph({ pre, post, rt60: room.reverb.rt60, wet: room.reverb.wet }), "-c:a", "pcm_s16le", dest]);
-    } else await ffmpeg(["-i", info.rawPath, "-af", [...pre, ...post].join(","), "-c:a", "pcm_s16le", dest]);
+      await ffmpeg(["-i", source, "-i", room.reverb.irFile, "-filter_complex", reverbGraph({ pre, post, rt60: room.reverb.rt60, wet: room.reverb.wet }), "-c:a", "pcm_s16le", dest]);
+    } else await ffmpeg(["-i", source, "-af", [...pre, ...post].join(","), "-c:a", "pcm_s16le", dest]);
     onProgress(++done, plan.length);
   });
   let mixed = path.join(workDir, "mix.wav");

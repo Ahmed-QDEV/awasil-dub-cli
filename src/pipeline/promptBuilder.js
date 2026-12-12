@@ -16,13 +16,28 @@ export const SHORT_LINE_SEC = 1.5; // a line spoken in at most this many seconds
 export const MERGE_MAX_GAP_SEC = 1.0; // two lines may only be merged when the silence between them is at most this long
 export const MERGE_MAX_GROUP = 5;
 
-/** @returns {object[]} items in time order */
-export function buildScript(units) {
+/**
+ * v1.2.2: JOINING. English stretches that follow each other with at most `joinGapSec` of silence between them (nothing kept in between) become ONE line: they are one
+ * breath of the speaker, and dubbed as separate little clips they sound chopped (a new intonation and a dead gap at every cut). One line = one translation = one voice
+ * take, and the pauses the voice makes at the commas and full stops inside it are the natural ones. A line never grows past `joinMaxSec` seconds or `joinMaxLines` stretches.
+ * joinGapSec 0 = off (every stretch is its own line, as before).
+ * @returns {object[]} items in time order
+ */
+export function buildScript(units, { joinGapSec = 0, joinMaxSec = 12, joinMaxLines = 4 } = {}) {
   const items = [];
   let l = 0;
   let k = 0;
   for (const u of [...units].sort((a, b) => a.start - b.start)) {
     if (u.lang === "en") {
+      const last = /** @type {any} */ (items[items.length - 1]);
+      if (joinGapSec > 0 && last && last.kind === "line" && u.start - last.end <= joinGapSec + 1e-9 && u.end - last.start <= joinMaxSec + 1e-9 && (last.joined || 1) < joinMaxLines && last.text && u.text) {
+        last.text = `${last.text} ${u.text}`.replace(/\s+/g, " ").trim();
+        last.end = u.end;
+        last.enSec = last.end - last.start;
+        last.joined = (last.joined || 1) + 1;
+        (last.unitIds ||= [last.unitId]).push(u.id);
+        continue;
+      }
       items.push({ kind: "line", id: `L${pad(++l)}`, unitId: u.id, start: u.start, end: u.end, text: u.text, enSec: u.end - u.start });
     } else {
       items.push({ kind: "keep", id: `K${pad(++k)}`, lang: u.lang, start: u.start, end: u.end, text: u.text || "" });

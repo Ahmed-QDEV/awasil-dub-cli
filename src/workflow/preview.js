@@ -32,14 +32,14 @@ export async function runPreview(ctx) {
   const subset = new Map([...found].filter(([id]) => win.ttsIds.has(id)));
   const voice = await T("The voice copy (preview sentences)", () => voiceConvert(subset));
   status("Preparing the preview …");
-  const prepared = await prepareUrdu({ ttsFiles: voice.files, rawDir: path.join(dir, "ur_raw") });
+  const prepared = await prepareUrdu({ ttsFiles: voice.files, rawDir: path.join(dir, "ur_raw"), pauses: s.squeezePauses !== false, pauseFloor: s.pauseFloorSec });
   const urDur = new Map([...prepared].map(([id, v]) => [id, v.duration]));
   const L = win.length;
   const origCut = path.join(dir, "orig.wav");
   await ffmpeg(["-ss", String(win.a), "-t", String(L), "-i", jobPath(job, "original_audio.wav"), "-c:a", "pcm_s16le", origCut]);
   const target = await getTarget();
   const wantVideo = plan.want === "video" && vid.hasVideo;
-  const bal = planBalanced({ events: win.events, durations: urDur, sched, audioDuration: L, minFactor: s.videoSlowMin, allowSlow: wantVideo && plan.slow });
+  const bal = planBalanced({ events: win.events, durations: urDur, sched: s.squeezePauses === false ? sched : { ...sched, elastic: new Map([...prepared].map(([id, v]) => [id, v.elastic || 0])) }, audioDuration: L, minFactor: s.videoSlowMin, allowSlow: wantVideo && plan.slow });
 
   let orig = origCut;
   let dur = L;
@@ -68,7 +68,7 @@ export async function runPreview(ctx) {
     try { room = await matchRoom({ originalAudio: orig, events: bal.events, duration: dur, workDir: path.join(dir, "room"), wantReverb: s.roomMatch !== false, wantTone: s.noiseMatch !== false }); if (!room.tone && !room.reverb) room = null; } catch { room = null; }
   }
   status("Building preview.mp3 …");
-  await T("Building preview.mp3", () => renderDub({ plan: bal.plan, events: bal.events, prepared, originalAudio: orig, workDir: path.join(dir, "build"), outPath: path.join(out, "preview.mp3"), target: target.lufs, keepMix: mixWav, mix, toneEq, room }));
+  await T("Building preview.mp3", () => renderDub({ plan: bal.plan, events: bal.events, prepared, originalAudio: orig, workDir: path.join(dir, "build"), outPath: path.join(out, "preview.mp3"), target: target.lufs, keepMix: mixWav, mix, toneEq, room, pauseFloor: s.pauseFloorSec }));
   status(null);
   say.ok(`preview.mp3  →  ${say.path(path.join(out, "preview.mp3"))}`);
   if (videoFor) {

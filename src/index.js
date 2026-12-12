@@ -266,6 +266,8 @@ async function fittingMenu() {
       { name: `National Geographic numbers: original ${s.natgeoBackgroundLu} LU below the Urdu · final loudness ${s.natgeoTargetLufs} LUFS · true peak ≤ ${s.natgeoTruePeakDb} dBTP`, value: "natgeo" },
       { name: `Slow the picture where the Urdu does not fit at the cap: ${s.videoSlow === false ? "NO" : `YES, never below ×${s.videoSlowMin}`}`, value: "slow" },
       { name: `Borrow silence as the last resort (up to half of the shorter silence, then half of the other): ${s.silenceBorrow === false ? "NO" : "YES"}`, value: "borrow" },
+      { name: `Join stretches closer than ${s.joinGapSec}s into one line (one translation, one voice take; 0 = off; at most ${s.joinMaxLines} stretches / ${s.joinMaxSec}s)`, value: "join" },
+      { name: `Shorten the voice's own pauses (commas, full stops) before speeding it up: ${s.squeezePauses === false ? "NO" : `YES (never below ${s.pauseFloorSec}s)`}`, value: "squeeze" },
       { name: `Short lines the AI may merge with a neighbour: spoken in ≤ ${s.shortLineSec}s, silence between ≤ ${s.mergeMaxGapSec}s`, value: "short" },
       { name: "← Back", value: "back" },
     ]);
@@ -284,6 +286,15 @@ async function fittingMenu() {
       saveSettings({ videoSlow: on, ...(on ? { videoSlowMin: await askNumber("Slowest speed of the picture (0.85 = 15% slower)", s.videoSlowMin, { min: 0.5, max: 0.99 }) } : {}) });
     }
     if (c === "borrow") saveSettings({ silenceBorrow: await askMenu("Borrow silence as the last resort?", [{ name: "Yes", value: true }, { name: "No", value: false }], s.silenceBorrow !== false) });
+    if (c === "join") saveSettings({
+      joinGapSec: await askNumber("Join English stretches when the silence between them is at most (seconds; 0 = never join)", s.joinGapSec, { min: 0, max: 1.5 }),
+      joinMaxLines: await askNumber("A joined line has at most this many stretches", s.joinMaxLines, { min: 2, max: 8 }),
+      joinMaxSec: await askNumber("…and is at most this long (seconds)", s.joinMaxSec, { min: 4, max: 30 }),
+    });
+    if (c === "squeeze") {
+      const on = await askMenu("Shorten the pauses the voice makes at commas and full stops when a sentence is too long, before speeding the voice up?", [{ name: "Yes (recommended)", value: true }, { name: "No — only speed the voice up", value: false }], s.squeezePauses !== false);
+      saveSettings({ squeezePauses: on, ...(on ? { pauseFloorSec: await askNumber("A pause is never shortened below (seconds)", s.pauseFloorSec, { min: 0.08, max: 0.6 }) } : {}) });
+    }
     if (c === "short") saveSettings({
       shortLineSec: await askNumber("A line spoken in at most this many seconds is marked SHORT for the AI", s.shortLineSec, { min: 0.3, max: 4 }),
       mergeMaxGapSec: await askNumber("Two lines may be merged only if the silence between them is at most (seconds)", s.mergeMaxGapSec, { min: 0, max: 3 }),

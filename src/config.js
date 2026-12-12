@@ -95,6 +95,11 @@ const config = {
     mergeGapSec: 0.15, // same-language chunks closer than this are joined (kept small so real pauses stay pauses)
     maxChunkSec: 28, // Whisper works best on windows below 30 s
     shortLineSec: 1.5, // v1.0.0: a line spoken in at most this long is marked SHORT in the AI request, and the AI may merge it with its neighbour
+    joinGapSec: 0.5, // v1.2.2: English stretches closer than this (nothing kept between them) become ONE line — one translation, one voice take (0 = off)
+    joinMaxSec: 12, // …but a joined line never grows past this many seconds
+    joinMaxLines: 4, // …or past this many stretches
+    squeezePauses: true, // v1.2.2: when an Urdu clip is too long, shorten the voice's own pauses (commas, full stops) before speeding the voice up
+    pauseFloorSec: 0.18, // …never below this
     mergeMaxGapSec: 1.0, // …only when the silence between the two is at most this long
     silenceBorrow: true, // v1.0.0: last resort before a sentence is cut off: take up to half of the shorter silence next to it, then half of the other
     videoSlowMin: 0.85, // v1.0.0: the picture may be slowed down to this speed where the Urdu still does not fit at the cap (video results only)

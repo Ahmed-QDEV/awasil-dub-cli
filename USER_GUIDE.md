@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.2.1)
+# Awasil Dub CLI — User Guide (v1.2.2)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -65,6 +65,10 @@ If an English word remains in the output, the reason is usually that it **fell i
 
 ## The AI's reply (stage 2 → 3)
 A line for every English passage in the form `[L001] the Urdu text`. The Arabic passages appear in the request between the lines like this `>>> ARABIC RECITATION`, so the translator knows what is heard between two lines and their translation comes out connected, without translating or writing the Arabic.
+
+**Joining close lines (new in 1.2.2).** When the speaker goes on after a breath, the English was cut into several little pieces and each was dubbed on its own, which sounds chopped (a new intonation and a dead gap at every cut). Now, when the request is built, pieces that follow each other with **at most 0.5 s** of silence between them (and no Arabic in between) become **one line**: the AI translates them together and the voice reads them in one take, making its own pauses at the commas and full stops. A line has at most 4 pieces / 12 seconds. Change or switch it off in Settings → Fitting → "Join stretches closer than …". It applies when the request is built (step 2); a video prepared earlier keeps its lines until you run step 2 again. The tool tells you how many lines were joined.
+
+**Pauses before speed (new in 1.2.2).** When an Urdu sentence is longer than the time it has, the tool first shortens the pauses the voice made inside it (at commas and full stops), never below 0.18 s, and only then speeds the voice up for what is still missing. A shorter pause is not noticed; a faster voice is. The step-3 report says how many sentences were fitted this way. Settings → Fitting → "Shorten the voice's own pauses …".
 
 **Merging the short lines (1.0.0):** a phrase like "Well" sometimes comes on a line of its own, 0.4 s long, which cannot hold a whole Urdu sentence (it needed a speed-up of ×4 or ×5). So the request marks every line **1.5 s or shorter** with `(SHORT 0.4 s)` and lets the AI merge it with its neighbour **if the silence between them is ≤ 1 s**: it writes the whole Urdu sentence on the **first line** of the group, and only `=` on every merged line after it:
 ```
