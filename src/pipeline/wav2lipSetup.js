@@ -10,9 +10,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { PROJECT_ROOT, resolveModelDir } from "../config.js";
 import { downloadFile } from "./meanVcSetup.js";
 import { envPythonOf, findCompatiblePython, gitHead } from "./seedVcSetup.js";
+import { applyPatch, qualityEnv, qualityOf } from "./wav2lipPatch.js";
 import { pickPython } from "../utils/python.js";
 
 export const WAV2LIP_REPO = "https://github.com/Rudrabha/Wav2Lip";
+/** The version the tool was made for (fresh downloads only) (the picture-quality patch looks for exact lines in its inference.py). Settings `wav2lipCommit` / `wav2lipRepo` override both. */
+export const WAV2LIP_COMMIT = "bac9a81e63ecc153202353372e5724b83d9e6322";
 // A modern set that Wav2Lip's own code runs with: its requirements.txt pins 2020 versions that do not install on a current Python.
 // librosa 0.9.2 keeps the positional filters.mel(...) call the project's audio.py uses (librosa 0.10 removed it); torch < 2.6 keeps torch.load's old default;
 // numpy < 2 for librosa 0.9. (The same combination is used by OpenVINO's own Wav2Lip notebook.)
@@ -56,10 +59,11 @@ export function hasGit(run = spawnSync) {
 }
 
 /** The commands that install it, in order. Pure. `base` = the Python the venv is made from. */
-export function setupCommands({ dir, base, envExists = false, haveRepo = false, commit = "", nvidia = false, platform = process.platform }) {
+export function setupCommands({ dir, base, envExists = false, haveRepo = false, commit = "", pin = "", repo = WAV2LIP_REPO, nvidia = false, platform = process.platform }) {
   const cmds = [];
-  if (!haveRepo) cmds.push({ label: "download the Wav2Lip code", cmd: "git", args: ["clone", WAV2LIP_REPO, dir], cwd: PROJECT_ROOT });
-  if (commit) cmds.push({ label: `use the same version as before (${commit.slice(0, 10)})`, cmd: "git", args: ["checkout", commit], cwd: dir });
+  if (!haveRepo) cmds.push({ label: "download the Wav2Lip code", cmd: "git", args: ["clone", repo || WAV2LIP_REPO, dir], cwd: PROJECT_ROOT });
+  const want = commit || (haveRepo ? "" : pin); // a fresh download goes to the pinned version; an existing folder is left alone unless a version is set
+  if (want) cmds.push({ label: `use the pinned version (${want.slice(0, 10)})`, cmd: "git", args: ["checkout", want], cwd: dir });
   const env = wav2lipEnvDirOf(dir);
   if (!envExists) cmds.push({ label: "make a separate Python environment for Wav2Lip", cmd: base.cmd, args: [...base.args, "-m", "venv", env], cwd: PROJECT_ROOT });
   cmds.push({
@@ -120,19 +124,20 @@ export async function fetchWeights({ dir, files = WAV2LIP_FILES, fetchFn = fetch
 }
 
 /** The inference.py command for one clip. Pure. */
-export function inferenceArgs({ dir, clip, audio, out, resize = 1, cpu = true }) {
-  return ["inference.py", "--checkpoint_path", path.join("checkpoints", "wav2lip_gan.pth"), "--face", clip, "--audio", audio, "--outfile", out, "--resize_factor", String(resize), ...(cpu ? ["--face_det_batch_size", "4"] : [])];
+export function inferenceArgs({ dir, clip, audio, out, resize = 1, cpu = true, pads = null }) {
+  return ["inference.py", "--checkpoint_path", path.join("checkpoints", "wav2lip_gan.pth"), "--face", clip, "--audio", audio, "--outfile", out, "--resize_factor", String(resize), ...(cpu ? ["--face_det_batch_size", "4"] : []), ...(pads ? ["--pads", ...pads.map(String)] : [])];
 }
 
 /**
  * Runs Wav2Lip over the clips, one after another (output saved as done/<same name>). A clip that already has a result is skipped.
- * `clips` = [{n, file, audio}] relative to `clipsDir`. `spawnFn` is injectable. @returns {Promise<{done:number[], skipped:number[], failed:{n,error}[]}>}
+ * `clips` = [{n, file, audio}] relative to `clipsDir`. `spawnFn` is injectable. @returns {Promise<{done:number[], skipped:number[], failed:{n,error}[], patched:boolean, patchReason?:string}>}
  */
-export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu = true, onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false }) {
+export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu = true, quality = qualityOf(), onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false }) {
   const done = [], skipped = [], failed = [];
   fs.mkdirSync(path.join(dir, "temp"), { recursive: true }); // inference.py writes temp/result.avi and does not always create the folder
   fs.mkdirSync(path.join(clipsDir, "done"), { recursive: true });
-  const env = { ...process.env, ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
+  const patch = applyPatch(dir); // better picture: see wav2lipPatch.js; if it cannot be applied Wav2Lip runs as it is and the result says so
+  const env = { ...process.env, ...(patch.ok ? qualityEnv(quality) : {}), ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
   let i = 0;
   for (const c of clips) {
     if (shouldStop()) break;
@@ -140,7 +145,7 @@ export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu
     const out = path.join(clipsDir, "done", c.file);
     if (fs.existsSync(out)) { skipped.push(c.n); continue; }
     onProgress({ i, total: clips.length, n: c.n });
-    const args = inferenceArgs({ dir, clip: path.join(clipsDir, c.file), audio: path.join(clipsDir, c.audio), out, resize, cpu });
+    const args = inferenceArgs({ dir, clip: path.join(clipsDir, c.file), audio: path.join(clipsDir, c.audio), out, resize, cpu, pads: quality.pads });
     const r = await new Promise((ok) => {
       let tail = "";
       const p = spawnFn(python.cmd, [...python.args, ...args], { cwd: dir, env });
@@ -157,7 +162,7 @@ export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu
       failed.push({ n: c.n, error: why });
     }
   }
-  return { done, skipped, failed };
+  return { done, skipped, failed, patched: patch.ok, ...(patch.ok ? {} : { patchReason: patch.reason }) };
 }
 
 export { findCompatiblePython, gitHead, envPythonOf };

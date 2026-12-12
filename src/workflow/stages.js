@@ -32,7 +32,7 @@ import { buildTimeline } from "../pipeline/timeline.js";
 import { exportTtsTexts, findTtsAudio, writeReadme, writeHelperScripts } from "../pipeline/ttsExport.js";
 import { prepareUrdu, speechTargetLufs, renderDub, removeDraftFiles } from "../pipeline/assemble.js";
 import { pickReference, buildReference } from "../pipeline/voiceRef.js";
-import { seedVcDirOf, checkSeedVc, applyPrepare, planSetup, hasWinget, pythonInstallCommand, commandText, gitHead, CUDA_TORCH_EXAMPLE, SEEDVC_PYTHON_HINT, SEEDVC_PYTHON_OK, SEEDVC_PYTHON_AUTO, findCompatiblePython, envPythonOf } from "../pipeline/seedVcSetup.js";
+import { SEEDVC_COMMIT, seedVcDirOf, checkSeedVc, applyPrepare, planSetup, hasWinget, pythonInstallCommand, commandText, gitHead, CUDA_TORCH_EXAMPLE, SEEDVC_PYTHON_HINT, SEEDVC_PYTHON_OK, SEEDVC_PYTHON_AUTO, findCompatiblePython, envPythonOf } from "../pipeline/seedVcSetup.js";
 import { VC_PARAMS, ENGINES, engineOf, vcDirOf, referencePath, applyConverted, staleOutdated, convertAll, discardConverted } from "../pipeline/voiceConvert.js";
 import { checkMeanVc, planDownloads, installMeanVc, manualRoute } from "../pipeline/meanVcSetup.js";
 import { fmtSize, sizeText, listComponents } from "../pipeline/downloads.js";
@@ -41,9 +41,10 @@ import { ffmpeg } from "../utils/ffmpeg.js";
 import { matchTone, toneSummary } from "../pipeline/toneMatch.js";
 import { matchRoom, roomSummary } from "../pipeline/roomMatch.js";
 import { listVoices, saveVoice } from "../pipeline/voiceLibrary.js";
-import { probeVideo, muxDub } from "../pipeline/video.js";
+import { probeVideo, muxDub, colorWarning } from "../pipeline/video.js";
 import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
-import { wav2lipDirOf, wav2lipEnvDirOf, checkWav2Lip, setupCommands as wav2lipCommands, fetchWeights, runWav2Lip, hasNvidia, hasGit, WAV2LIP_FILES } from "../pipeline/wav2lipSetup.js";
+import { wav2lipDirOf, wav2lipEnvDirOf, checkWav2Lip, setupCommands as wav2lipCommands, fetchWeights, runWav2Lip, hasNvidia, hasGit, WAV2LIP_FILES, WAV2LIP_COMMIT } from "../pipeline/wav2lipSetup.js";
+import { qualityOf } from "../pipeline/wav2lipPatch.js";
 import { LIPSYNC_PROVIDERS, SYNC_FALLBACK_MODELS, HEYGEN_RATES } from "../api/lipsyncProviders.js";
 import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api/lipsyncRun.js";
 import { planSchedule } from "../pipeline/schedule.js";
@@ -654,7 +655,7 @@ export async function offerSeedVcSetup(dir, chk, s) {
   say.warn(`Installing it downloads ${sizeText("seedvc")}. An NVIDIA graphics card is strongly recommended; on the CPU it can be very slow.`);
   say.info("Use only voices you have the right to use. Seed-VC is a separate project (GPL-3.0 as listed by a mirror; its repository is archived) — the tool does not include it.");
   // v0.14.0: Seed-VC pins PyTorch 2.4.0, which exists only for Python 3.10–3.12 (3.13 fails). So it gets its OWN environment, made from a suitable Python that the tool finds — or installs.
-  let plan = planSetup({ dir, commit: s.seedVcCommit });
+  let plan = planSetup({ dir, commit: s.seedVcCommit, pin: SEEDVC_COMMIT, repo: s.seedVcRepo });
   say.info(plan.envExists
     ? "Seed-VC's own Python environment already exists; the tool will use it."
     : plan.base
@@ -684,7 +685,7 @@ export async function offerSeedVcSetup(dir, chk, s) {
     const r = await T("Installing Python", async () => spawnSync(inst.cmd, inst.args, { stdio: "inherit" }));
     if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
     saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } }); // so Settings → Downloads can show how to remove it
-    plan = planSetup({ dir, commit: s.seedVcCommit });
+    plan = planSetup({ dir, commit: s.seedVcCommit, pin: SEEDVC_COMMIT, repo: s.seedVcRepo });
     if (plan.needPython) { say.err("Python was installed, but this window cannot see it yet. Close PowerShell, open it again, and run step 3 again — nothing is lost."); return null; }
   }
   for (const c of plan.cmds) {
@@ -941,6 +942,7 @@ export async function lipSync({ jobId } = {}) {
   const vid = fs.existsSync(timelineVideoOf(job)) ? await probeVideo(timelineVideoOf(job)).catch(() => ({ hasVideo: false })) : { hasVideo: false };
   if (!vid.hasVideo) return say.err("The source file has no picture (or it was moved), so there is nothing to lip-sync.");
   const dir = jobPath(job, "lipsync");
+  if (colorWarning(vid)) say.warn(colorWarning(vid));
   const c = await askMenu("What do you want to do?", [
     { name: "Lip-sync on THIS computer, free (Wav2Lip — the tool installs and runs it; nothing is uploaded)", value: "local" },
     { name: "Send the clips to a lip-sync service AUTOMATICALLY (API: asks which models exist, shows the price, you approve)", value: "api" },
@@ -1138,8 +1140,9 @@ async function wav2lipFlow(ctx, s) {
   const ffmpegDir = path.isAbsolute(exe) ? path.dirname(exe) : "";
   const go = async (only) => {
     const list = only ? todo.filter((g) => only.includes(g.n)) : todo;
-    const r = await T("Wav2Lip lip-sync", () => runWav2Lip({ dir: wdir, python: chk.python, clipsDir: dir, clips: list, resize, cpu: !nvidia, ffmpegDir, onProgress: ({ i, total, n }) => status(`Wav2Lip: clip ${n} (${i}/${total}) …`) }));
+    const r = await T("Wav2Lip lip-sync", () => runWav2Lip({ dir: wdir, python: chk.python, clipsDir: dir, clips: list, resize, cpu: !nvidia, quality: qualityOf(getSettings()), ffmpegDir, onProgress: ({ i, total, n }) => status(`Wav2Lip: clip ${n} (${i}/${total}) …`) }));
     status(null);
+    if (r.patched === false) say.warn(`The picture-quality improvement could not be applied (${r.patchReason}). Wav2Lip ran as it is, so the picture may be softer and its colours may differ a little.`);
     if (r.done.length) say.ok(`${r.done.length} clip(s) saved in ${say.path(path.join(dir, "done"))}`);
     r.failed.slice(0, 10).forEach((f) => say.warn(`clip ${f.n}: ${f.error} — it keeps the original picture${f.error.startsWith("no face") ? "" : ` (details: _error_wav2lip_${f.n}.log in the lipsync folder)`}`));
     if (r.failed.length > 10) say.warn(`… and ${r.failed.length - 10} more failed.`);
@@ -1193,7 +1196,7 @@ async function offerWav2LipSetup(wdir, chk) {
     if (!base) { say.err("Python was installed, but this window cannot see it yet. Close PowerShell, open it again and choose this option again — nothing is lost."); return null; }
   }
   const envExists = fs.existsSync(envPythonOf(wav2lipEnvDirOf(wdir)));
-  const cmds = wav2lipCommands({ dir: wdir, base: base || { cmd: "python", args: [] }, envExists, haveRepo: fs.existsSync(path.join(wdir, "inference.py")), commit: getSettings().wav2lipCommit || "", nvidia });
+  const cmds = wav2lipCommands({ dir: wdir, base: base || { cmd: "python", args: [] }, envExists, haveRepo: fs.existsSync(path.join(wdir, "inference.py")), commit: getSettings().wav2lipCommit, pin: WAV2LIP_COMMIT, repo: getSettings().wav2lipRepo || "", nvidia });
   for (const c of cmds) {
     say.info(`→ ${c.label}`);
     const r = await T(`Wav2Lip: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));

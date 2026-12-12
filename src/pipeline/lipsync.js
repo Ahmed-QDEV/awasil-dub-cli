@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ffmpeg, mapLimit } from "../utils/ffmpeg.js";
 import { AppError } from "../utils/AppError.js";
+import { colorArgs } from "./video.js";
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 
@@ -64,7 +65,7 @@ export async function exportSegments({ segments, sourceVideo, dubWav, outDir, vi
     await ffmpeg(["-ss", String(s.start), "-t", String(d), "-i", dubWav, "-c:a", "libmp3lame", "-q:a", "2", audio]);
     await ffmpeg([
       "-ss", String(s.start), "-t", String(d), "-i", sourceVideo, "-ss", String(s.start), "-t", String(d), "-i", dubWav,
-      "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest",
+      "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-crf", "17", "-preset", "veryfast", "-pix_fmt", "yuv420p", ...colorArgs(video), "-c:a", "aac", "-b:a", "192k", "-shortest",
       path.join(outDir, `${name(s.n)}.mp4`),
     ]);
     onProgress(++done, segments.length);
@@ -122,7 +123,7 @@ export async function composeLipsync({ sourceVideo, dubWav, clips, video, workDi
   await ffmpeg([
     "-i", sourceVideo, ...clips.flatMap((c) => ["-i", c.doneFile]), "-i", dubWav,
     "-filter_complex_script", script, "-map", last, "-map", `${clips.length + 1}:a:0`,
-    "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", outPath,
+    "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", ...colorArgs(video), "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", outPath,
   ]);
   await fs.rm(workDir, { recursive: true, force: true });
 }

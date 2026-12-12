@@ -16,6 +16,7 @@ import { listVoices, saveVoice, removeVoice } from "./pipeline/voiceLibrary.js";
 import { machineInfo, requirementsLines, compactLines, levelOf } from "./pipeline/requirements.js";
 import { ESTIMATES, fmtSize, sizeText, listComponents, rowLine, totals, totalsLines, totalsShort } from "./pipeline/downloads.js";
 import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
+import { QUALITY, qualityOf } from "./pipeline/wav2lipPatch.js";
 import { planUninstall, planLines, executeUninstall, CONFIRM_WORD } from "./pipeline/uninstall.js";
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
 import { askConfirm, cleanPath, useScriptedAnswers } from "./utils/ui.js";
@@ -334,6 +335,7 @@ async function settingsMenu() {
       { name: `edge-tts voice for the helper script: ${voiceFor(s.targetLang, s.ttsVoice)}`, value: "voice" },
       { name: "API automation: keys, translation & voice providers", value: "api" },
       { name: `Make the Urdu sound like the speaker: ${{ ask: "ask me once per run", on: "ON", off: "OFF" }[s.voiceConvert] || s.voiceConvert}${s.voiceRefFile ? " · own reference sample" : ""}`, value: "vc" },
+      { name: `Wav2Lip picture quality: ${qualityOf(s).label.split(" — ")[0]}`, value: "w2lq" },
       { name: `Voice-copy engine: ${s.voiceEngine === "meanvc2" ? "MeanVC2" : "Seed-VC"}`, value: "engine" },
       { name: `Saved voices for the voice copy: ${listVoices(config.voices.dir).length} saved${s.voiceProfile ? ` · used every time: ${s.voiceProfile}` : ""}`, value: "voices" },
       { name: `Downloads and disk space  ${gray(totalsShort(disk))}`, value: "disk" },
@@ -343,6 +345,7 @@ async function settingsMenu() {
     ]);
     if (c === "back") return;
     if (c === "destroy") { await destroyTool(); disk = null; }
+    if (c === "w2lq") saveSettings({ wav2lipQuality: await askMenu("Wav2Lip picture quality", Object.entries(QUALITY).map(([value, q]) => ({ name: q.label, value })), Object.keys(QUALITY).find((k) => QUALITY[k] === qualityOf(s))) });
     if (c === "engine") { await engineMenu(); disk = null; }
     if (c === "disk") { await diskMenu(); disk = null; }
     if (c === "specs") { say.title("Recommended computer"); requirementsLines(machineInfo()).forEach((l) => say.plain(l)); }

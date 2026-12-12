@@ -3,8 +3,8 @@
 // of the project; the repository is archived): it only runs `git clone` + `pip install` on the user's machine, after the user agrees.
 //   • setupCommands() — pure: the exact commands (also printed so the user can run them themselves).
 //   • checkSeedVc()   — is inference.py there, does Python have the modules, which device would run it (cuda / mps / cpu)?
-// Commit pinning: the local copy is whatever `git clone` fetched the FIRST time; its commit is saved (seedVcCommit) and later setups check out
-// exactly that commit. (The tool does not carry a commit number of its own: it could not be verified from here, and an invented one would be worse than none.)
+// Commit pinning: a FRESH download is checked out at SEEDVC_COMMIT (an existing folder is left at the version it has unless `seedVcCommit` names one) (the repository's last commit when this release was made — read from GitHub, not
+// tested here); a different one can be set in `seedVcCommit`. `seedVcRepo` can point to the user's own copy (fork), so nothing depends on the upstream staying.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -12,6 +12,7 @@ import { PROJECT_ROOT, resolveModelDir } from "../config.js";
 import { pickPython, pythonCandidates } from "../utils/python.js";
 
 export const SEEDVC_REPO = "https://github.com/Plachtaa/seed-vc";
+export const SEEDVC_COMMIT = "51383efd921027683c89e5348211d93ff12ac2a8";
 // the packages seen in the project's requirements (import names)
 export const SEEDVC_MODULES = ["torch", "torchaudio", "librosa", "scipy", "huggingface_hub", "munch", "einops"];
 // Python 3.10 is what the project suggests
@@ -63,11 +64,12 @@ export const envPythonOf = (envDir, platform = process.platform) => (platform ==
  * v0.15.0: pip installs from requirements-awasil.txt (the project's list without resemblyzer, see SEEDVC_SKIP_PACKAGES); the pip command carries `prepare`, which
  * says how to make that file (applyPrepare) — commandText() shows the same step as a command a person can paste.
  */
-export function setupCommands({ dir, python, commit = "", have = false, env = null, platform = process.platform }) {
+export function setupCommands({ dir, python, commit = "", pin = "", repo = SEEDVC_REPO, have = false, env = null, platform = process.platform }) {
   const py = python || { cmd: "python", args: [] };
   const cmds = [];
-  if (!have) cmds.push({ label: "download the Seed-VC code", cmd: "git", args: ["clone", SEEDVC_REPO, dir], cwd: PROJECT_ROOT });
-  if (commit) cmds.push({ label: `use the same version as before (${commit.slice(0, 10)})`, cmd: "git", args: ["checkout", commit], cwd: dir });
+  if (!have) cmds.push({ label: "download the Seed-VC code", cmd: "git", args: ["clone", repo || SEEDVC_REPO, dir], cwd: PROJECT_ROOT });
+  const want = commit || (have ? "" : pin);
+  if (want) cmds.push({ label: `use the pinned version (${want.slice(0, 10)})`, cmd: "git", args: ["checkout", want], cwd: dir });
   if (env) {
     const base = env.base || py;
     if (!env.exists) cmds.push({ label: "make a separate Python environment for Seed-VC", cmd: base.cmd, args: [...base.args, "-m", "venv", env.dir], cwd: PROJECT_ROOT });
@@ -123,12 +125,12 @@ export function pythonInstallCommand() {
  * @returns {{envDir:string, envExists:boolean, base:object|null, needPython:boolean, cmds:object[]}}
  *   needPython = there is no environment yet AND no Python 3.10–3.12 to make one from (the caller then offers to install Python 3.10).
  */
-export function planSetup({ dir, commit = "", run = spawnSync, candidates = versionedCandidates(), platform = process.platform } = {}) {
+export function planSetup({ dir, commit = "", pin = "", repo = "", run = spawnSync, candidates = versionedCandidates(), platform = process.platform } = {}) {
   const envDir = seedVcEnvDir(dir);
   const envExists = fs.existsSync(envPythonOf(envDir, platform));
   const base = envExists ? null : findCompatiblePython({ run, candidates });
   const shown = base || { cmd: platform === "win32" ? "py" : `python${SEEDVC_PYTHON_AUTO.version}`, args: platform === "win32" ? [`-${SEEDVC_PYTHON_AUTO.version}`] : [] };
-  const cmds = setupCommands({ dir, commit, have: fs.existsSync(entryScript(dir)), env: { dir: envDir, base: shown, exists: envExists }, platform });
+  const cmds = setupCommands({ dir, commit, pin, repo, have: fs.existsSync(entryScript(dir)), env: { dir: envDir, base: shown, exists: envExists }, platform });
   return { envDir, envExists, base, needPython: !envExists && !base, cmds };
 }
 

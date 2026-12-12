@@ -412,3 +412,101 @@ await test("executing erases the listed things, reports a failure and still star
   assert.equal(bad.failed[0].error, "locked");
   assert.equal(UN.selfRemoveCommand("C:\\t\\x", "win32").cmd, "cmd.exe"); assert.match(UN.selfRemoveCommand("C:\\t\\x", "win32").args.join(" "), /rmdir \/s \/q "C:\\t\\x"/);
 });
+
+// ---- Wav2Lip picture quality (wav2lipPatch.js, wav2lip_io.py) and colour labels (video.js)
+import * as WP from "../src/pipeline/wav2lipPatch.js";
+import { colorArgs, colorWarning } from "../src/pipeline/video.js";
+console.log("wav2lipPatch.js — picture quality");
+const FAKE_INFERENCE = [
+  "import numpy as np", "import torch, face_detection", "def main():", "\tvideo_stream = cv2.VideoCapture(args.face)", "\tfps = video_stream.get(cv2.CAP_PROP_FPS)",
+  "\t\t\tout = cv2.VideoWriter('temp/result.avi', ", "\t\t\t\t\t\t\t\t\tcv2.VideoWriter_fourcc(*'DIVX'), fps, (frame_w, frame_h))",
+  "\t\t\tf[y1:y2, x1:x2] = p", "\t\t\tout.write(f)", "\tout.release()", "", "\tcommand = 'ffmpeg -y -i {} -i {} -strict -2 -q:v 1 {}'.format(args.audio, 'temp/result.avi', args.outfile)",
+  "\tsubprocess.call(command, shell=platform.system() != 'Windows')", "",
+].join("\n");
+await test("the patch changes exactly the five places, is idempotent, and leaves an unknown file alone", () => {
+  const r = WP.patchSource(FAKE_INFERENCE);
+  assert.equal(r.ok, true); assert.ok(r.text.includes(WP.MARKER));
+  assert.ok(r.text.includes("awasil_io.Reader(args.face)") && r.text.includes("awasil_io.Writer(args.outfile, args.audio, args.face, fps, frame_w, frame_h)") && r.text.includes("awasil_io.blend(f[y1:y2, x1:x2], p)"));
+  assert.ok(!/DIVX|result\.avi|-q:v 1/.test(r.text)); assert.match(r.text, /\n\tpass  #/);
+  assert.equal(WP.patchSource(r.text).already, true);
+  const bad = WP.patchSource("print('another version')\n"); assert.equal(bad.ok, false); assert.equal(bad.missing.length, 5); assert.equal(bad.text, "print('another version')\n");
+});
+await test("applying: helper copied, original kept once, a different file untouched with a reason", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "w2lp-")); fs.writeFileSync(path.join(d, "inference.py"), FAKE_INFERENCE);
+  assert.deepEqual(WP.applyPatch(d), { ok: true, already: false });
+  assert.ok(fs.existsSync(path.join(d, "awasil_io.py"))); assert.equal(fs.readFileSync(path.join(d, "inference.orig.py"), "utf8"), FAKE_INFERENCE); assert.ok(fs.readFileSync(path.join(d, "inference.py"), "utf8").includes(WP.MARKER));
+  assert.deepEqual(WP.applyPatch(d), { ok: true, already: true });
+  const e = fs.mkdtempSync(path.join(os.tmpdir(), "w2lp-")); fs.writeFileSync(path.join(e, "inference.py"), "print(1)\n");
+  const r = WP.applyPatch(e); assert.equal(r.ok, false); assert.match(r.reason, /not the one/); assert.equal(fs.readFileSync(path.join(e, "inference.py"), "utf8"), "print(1)\n"); assert.ok(!fs.existsSync(path.join(e, "inference.orig.py")));
+  assert.equal(WP.applyPatch(fs.mkdtempSync(path.join(os.tmpdir(), "w2lp-"))).ok, false);
+});
+await test("quality levels: high is the default; settings pick one; the environment and --pads follow", () => {
+  assert.equal(WP.qualityOf({}), WP.QUALITY.high); assert.equal(WP.qualityOf({ wav2lipQuality: "maximum" }), WP.QUALITY.maximum); assert.equal(WP.qualityOf({ wav2lipQuality: "nonsense" }), WP.QUALITY.high);
+  assert.deepEqual(WP.qualityEnv(WP.QUALITY.standard), { AWASIL_CRF: "18", AWASIL_PRESET: "veryfast", AWASIL_FEATHER: "0" }); assert.equal(WP.qualityEnv(WP.QUALITY.high).AWASIL_FEATHER, "1");
+  assert.ok(Number(WP.QUALITY.maximum.crf) < Number(WP.QUALITY.high.crf) && Number(WP.QUALITY.high.crf) < Number(WP.QUALITY.standard.crf));
+  const a = W.inferenceArgs({ dir: "d", clip: "c", audio: "a", out: "o", pads: [0, 20, 0, 0] }); assert.deepEqual(a.slice(a.indexOf("--pads")), ["--pads", "0", "20", "0", "0"]);
+  assert.ok(!W.inferenceArgs({ dir: "d", clip: "c", audio: "a", out: "o" }).includes("--pads"));
+});
+await test("running Wav2Lip applies the patch and passes the quality to it; an unpatchable inference.py is reported, not hidden", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "w2lr-")); const dir = path.join(d, "w"); const clips = path.join(d, "l"); fs.mkdirSync(dir); fs.mkdirSync(path.join(clips, "done"), { recursive: true });
+  const envs = [];
+  const spawnFn = (cmd, args, o) => { envs.push({ ...o.env }); const p = new EE(); p.stdout = new EE(); p.stderr = new EE(); const out = args[args.indexOf("--outfile") + 1]; setImmediate(() => { fs.writeFileSync(out, "x"); p.emit("close", 0); }); return p; };
+  const one = [{ n: 1, file: "seg_001.mp4", audio: "seg_001_audio.mp3" }];
+  fs.writeFileSync(path.join(dir, "inference.py"), FAKE_INFERENCE);
+  let r = await W.runWav2Lip({ dir, python: { cmd: "py", args: [] }, clipsDir: clips, clips: one, spawnFn, quality: WP.QUALITY.maximum });
+  assert.equal(r.patched, true); assert.equal(envs[0].AWASIL_CRF, "8"); assert.equal(envs[0].AWASIL_FEATHER, "1");
+  fs.writeFileSync(path.join(dir, "inference.py"), "print(2)\n"); fs.rmSync(path.join(clips, "done", "seg_001.mp4"));
+  r = await W.runWav2Lip({ dir, python: { cmd: "py", args: [] }, clipsDir: clips, clips: one, spawnFn });
+  assert.equal(r.patched, false); assert.match(r.patchReason, /not the one/); assert.equal(envs[1].AWASIL_CRF, undefined);
+});
+await test("pinned version and own repository: the clone uses the setting, the checkout uses the tested commit", () => {
+  assert.match(W.WAV2LIP_COMMIT, /^[0-9a-f]{40}$/);
+  const c = W.setupCommands({ dir: "/m/wav2lip", base: { cmd: "py", args: [] }, pin: W.WAV2LIP_COMMIT, repo: "https://github.com/me/Wav2Lip" });
+  assert.deepEqual(c[0].args, ["clone", "https://github.com/me/Wav2Lip", "/m/wav2lip"]); assert.deepEqual(c[1].args, ["checkout", W.WAV2LIP_COMMIT]);
+  assert.equal(W.setupCommands({ dir: "/m/w", base: { cmd: "py", args: [] } })[0].args[1], W.WAV2LIP_REPO);
+  assert.ok(!W.setupCommands({ dir: "/m/w", base: { cmd: "py", args: [] }, haveRepo: true, pin: W.WAV2LIP_COMMIT }).some((x) => x.args[0] === "checkout"), "an existing folder is not moved to the pinned version");
+  assert.ok(W.setupCommands({ dir: "/m/w", base: { cmd: "py", args: [] }, haveRepo: true, commit: "abc", pin: W.WAV2LIP_COMMIT }).some((x) => x.args[1] === "abc"), "a version set in the settings is used");
+});
+await test("colour labels of the source are kept on re-encoded clips; only labels it really has; HDR / deep colour is warned about", () => {
+  assert.deepEqual(colorArgs({ colorSpace: "bt709", colorPrimaries: "bt709", colorTransfer: "bt709", colorRange: "tv" }), ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]);
+  assert.deepEqual(colorArgs({ colorSpace: "unknown", colorRange: "pc" }), ["-color_range", "pc"]); assert.deepEqual(colorArgs({}), []);
+  assert.equal(colorWarning({ colorTransfer: "smpte2084", pixFmt: "yuv420p10le" }).startsWith("This video is HDR"), true); assert.equal(colorWarning({ pixFmt: "yuv420p10le" }) !== "", true); assert.equal(colorWarning({ pixFmt: "yuv420p", colorTransfer: "bt709" }), "");
+});
+const havePy = (() => { const r = spawnSync("python3", ["-c", "import cv2, numpy"], { encoding: "utf8" }); const f = spawnSync("ffmpeg", ["-version"]); return !r.error && r.status === 0 && !f.error; })();
+if (!havePy) console.log("  - wav2lip_io.py test skipped (needs python3 with cv2 + numpy and ffmpeg)");
+else await test("wav2lip_io.py (real ffmpeg): frames round-trip with the clip's own colour labels and range, the sound is added, the soft edge blends", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "w2lio-"));
+  const mk = (name, extra) => spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=1", "-vf", "format=yuv420p", "-c:v", "libx264", ...extra, path.join(d, name)]);
+  mk("hd709.mp4", ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]); mk("sd601.mp4", ["-colorspace", "smpte170m", "-color_primaries", "smpte170m", "-color_trc", "smpte170m"]);
+  spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=1", path.join(d, "a.wav")]);
+  fs.copyFileSync(WP.HELPER_SOURCE, path.join(d, "wav2lip_io.py"));
+  const code = `
+import wav2lip_io as W, subprocess, sys, json, numpy as np
+d = sys.argv[1]
+for name in ("hd709.mp4", "sd601.mp4"):
+    r = W.Reader(d + "/" + name); fps = r.get(0); frames = []
+    while True:
+        ok, f = r.read()
+        if not ok: break
+        frames.append(f)
+    h, w = frames[0].shape[:2]
+    wr = W.Writer(d + "/out_" + name, d + "/a.wav", d + "/" + name, fps, w, h)
+    for f in frames: wr.write(f)
+    wr.release()
+    p = subprocess.run(["ffmpeg", "-v", "info", "-i", d + "/" + name, "-i", d + "/out_" + name, "-lavfi", "psnr", "-f", "null", "-"], capture_output=True, text=True).stderr
+    psnr = float([l for l in p.splitlines() if "PSNR" in l][-1].split("average:")[1].split()[0])
+    t = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,color_space,color_primaries,color_range", "-of", "json", d + "/out_" + name], capture_output=True, text=True).stdout)["streams"]
+    print(json.dumps({"n": len(frames), "psnr": psnr, "streams": t}))
+W.FEATHER = True
+a = np.zeros((20, 20, 3), np.uint8); b = np.full((20, 20, 3), 200, np.uint8); m = W.blend(a, b)
+print(json.dumps({"edge": int(m[0, 0, 0]), "middle": int(m[10, 10, 0])}))
+`;
+  const r = spawnSync("python3", ["-I", "-c", `import sys; sys.path.insert(0, ${JSON.stringify(d)})\n${code}`, d], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split("\n").map((l) => JSON.parse(l));
+  const [hd, sd, blend] = lines;
+  assert.equal(hd.n, 25); assert.ok(hd.psnr > 30, `709 psnr ${hd.psnr}`); assert.ok(sd.psnr > 30, `601 psnr ${sd.psnr}`);
+  const v = (x) => x.streams.find((s) => s.color_space); assert.equal(v(hd).color_space, "bt709"); assert.equal(v(sd).color_space, "smpte170m");
+  assert.ok(hd.streams.some((s) => s.codec_type === "audio"), "the sound is in the file");
+  assert.ok(blend.edge < 60 && blend.middle > 190, `soft edge ${JSON.stringify(blend)}`);
+});

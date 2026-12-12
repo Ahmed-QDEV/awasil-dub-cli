@@ -144,9 +144,12 @@ const config = {
     voiceRefFile: "", // your own reference recording (15–25 s of the speaker). Empty = the tool cuts one from the video
     voiceProfile: "", // v0.13.0: name of the saved voice to use every time (empty = ask when voices are saved, otherwise cut a sample from the video)
     seedVcDir: "", // where Seed-VC is downloaded (empty = the per-user models folder, see userDataDir; its Python environment is next to it)
-    seedVcCommit: "", // the version that was downloaded first; kept so a re-install gets exactly the same one
+    seedVcCommit: "", // empty = the pinned version (SEEDVC_COMMIT); a value here pins another one
+    seedVcRepo: "", // empty = the original repository; put the address of your own copy (fork) here to depend on nothing upstream
     wav2lipDir: "", // where Wav2Lip is downloaded (empty = the per-user models folder; its Python environment is next to it)
-    wav2lipCommit: "", // the version downloaded first; kept so a re-install gets exactly the same one
+    wav2lipCommit: "", // empty = the version the tool was made for (WAV2LIP_COMMIT); a value here pins another one
+    wav2lipRepo: "", // empty = the original repository; put the address of your own copy (fork) here to depend on nothing upstream
+    wav2lipQuality: "high", // standard | high | maximum — picture quality of the lip-synced clips (see wav2lipPatch.js)
     vcSteps: 25, // Seed-VC diffusion steps: 25 default · 30–50 best quality · 4–10 fastest
     // ---- v1.0.0: a second voice-copy engine, and a record of what the TOOL installed (so Settings can show how to remove it) ----
     voiceEngine: "seedvc", // "seedvc" (default, as before) | "meanvc2" (small; runs on the CPU through audio.cpp — see src/pipeline/meanVcSetup.js)
