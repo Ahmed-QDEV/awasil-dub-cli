@@ -13,6 +13,7 @@ import { videoEditing } from "./captions/index.js";
 import { log } from "./utils/logger.js";
 import { LANGUAGES, ignoreLanguagesFor, OFF, accuracyLabel, checkPair, langName, settingsLangs } from "./pipeline/languages.js";
 import { listVoices, saveVoice, removeVoice } from "./pipeline/voiceLibrary.js";
+import { hardwareLines } from "./utils/hardware.js";
 import { machineInfo, requirementsLines, compactLines, levelOf } from "./pipeline/requirements.js";
 import { ESTIMATES, fmtSize, sizeText, listComponents, rowLine, totals, totalsLines, totalsShort } from "./pipeline/downloads.js";
 import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
@@ -336,6 +337,7 @@ async function settingsMenu() {
       { name: "API automation: keys, translation & voice providers", value: "api" },
       { name: `Make the Urdu sound like the speaker: ${{ ask: "ask me once per run", on: "ON", off: "OFF" }[s.voiceConvert] || s.voiceConvert}${s.voiceRefFile ? " · own reference sample" : ""}`, value: "vc" },
       { name: `Wav2Lip picture quality: ${qualityOf(s).label.split(" — ")[0]}`, value: "w2lq" },
+      { name: `Wav2Lip face enhancement (GFPGAN, sharper but much slower): ${s.wav2lipEnhance === "on" ? "ON" : "OFF"}`, value: "w2le" },
       { name: `Voice-copy engine: ${s.voiceEngine === "meanvc2" ? "MeanVC2" : "Seed-VC"}`, value: "engine" },
       { name: `Saved voices for the voice copy: ${listVoices(config.voices.dir).length} saved${s.voiceProfile ? ` · used every time: ${s.voiceProfile}` : ""}`, value: "voices" },
       { name: `Downloads and disk space  ${gray(totalsShort(disk))}`, value: "disk" },
@@ -346,6 +348,7 @@ async function settingsMenu() {
     if (c === "back") return;
     if (c === "destroy") { await destroyTool(); disk = null; }
     if (c === "w2lq") saveSettings({ wav2lipQuality: await askMenu("Wav2Lip picture quality", Object.entries(QUALITY).map(([value, q]) => ({ name: q.label, value })), Object.keys(QUALITY).find((k) => QUALITY[k] === qualityOf(s))) });
+    if (c === "w2le") saveSettings({ wav2lipEnhance: await askMenu("Wav2Lip face enhancement (GFPGAN)", [{ name: "OFF — Wav2Lip's own face (default; fast)", value: "off" }, { name: "ON — the face is redrawn sharp by GFPGAN: seconds per frame on a processor, fast on an NVIDIA card; installed the first time you lip-sync with it", value: "on" }], s.wav2lipEnhance === "on" ? "on" : "off") });
     if (c === "engine") { await engineMenu(); disk = null; }
     if (c === "disk") { await diskMenu(); disk = null; }
     if (c === "specs") { say.title("Recommended computer"); requirementsLines(machineInfo()).forEach((l) => say.plain(l)); }
@@ -413,6 +416,7 @@ export async function main(options = {}) {
   }
   banner();
   say.clock(`The tool started at ${new Date().toLocaleDateString("en-CA")} ${clockText()}`);
+  hardwareLines().forEach((l) => say.hardware(l.kind, l.text)); // v1.2.1: processor, memory, graphics — one line each, each in its own colour
   for (;;) {
     const c = await askMenu("What do you want to do?", [
       { name: `1  Transcribe a video  (${menuLangs()}, each in its own language)`, value: "1" },

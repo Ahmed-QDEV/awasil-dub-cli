@@ -1,4 +1,4 @@
-# Awasil Dub CLI — v1.2.0
+# Awasil Dub CLI — v1.2.1
 
 Replaces the **speech of one language** in a video (or audio file) with **Urdu speech**. By default that language is English and the language left alone is Arabic, but both are settings: **18 languages** can be dubbed and many more can be left untouched (see *Which languages*). **Tested so far only with English, Arabic and Urdu**; the other languages are supported by design but are untested. Everything else in the original audio — the ignored language (e.g. Arabic recitation), the Salam greeting, pauses, music, any other sound —
 stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
@@ -27,7 +27,11 @@ Step 1 starts with the one cleaning question (default **No**; the last answer be
 
 **Wav2Lip picture quality:** Settings → *Wav2Lip picture quality* (standard / high (default) / maximum). The tool patches its own copy of Wav2Lip so the picture is not pushed through a lossy intermediate file, the source's colour labels are kept (same colours as the original), and the mouth is blended with a soft edge. The mouth model itself works at 96×96 pixels, so some softness is inherent. HDR / 10-bit videos get a warning before lip-sync.
 
-**Pinned upstream versions:** Wav2Lip and Seed-VC are downloaded at a pinned commit (settings `wav2lipCommit` / `seedVcCommit`, empty = the pinned one). To depend on your own copy, fork them and set `wav2lipRepo` / `seedVcRepo`.
+**Hardware at start:** after the start time the tool prints three lines, each in its own colour: processor, memory and graphics card.
+
+**Sharper lip-sync (optional):** Settings → *Wav2Lip face enhancement* (OFF by default) redraws each generated face with GFPGAN — much sharper, but seconds per frame on a processor. On a computer with an NVIDIA card of 8 GB or more, the lip-sync menu also lists **LatentSync** (256×256 or 512×512 mouth instead of 96×96); on any other computer that option is not shown.
+
+**Pinned upstream versions:** Wav2Lip, Seed-VC and LatentSync are downloaded at a pinned commit (settings `wav2lipCommit` / `seedVcCommit` / `latentSyncCommit`, empty = the pinned one). To depend on your own copy, fork them and set `wav2lipRepo` / `seedVcRepo` / `latentSyncRepo`.
 
 ## The job folder
 Everything lives in `Jobs/<date>_<name>/`; each step can be run on a different day.

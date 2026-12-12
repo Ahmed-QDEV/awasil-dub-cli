@@ -150,6 +150,10 @@ const config = {
     wav2lipCommit: "", // empty = the version the tool was made for (WAV2LIP_COMMIT); a value here pins another one
     wav2lipRepo: "", // empty = the original repository; put the address of your own copy (fork) here to depend on nothing upstream
     wav2lipQuality: "high", // standard | high | maximum — picture quality of the lip-synced clips (see wav2lipPatch.js)
+    wav2lipEnhance: "off", // off | on — GFPGAN face restoration on the lip-synced face (much sharper, much slower on a processor; see gfpganSetup.js)
+    latentSyncDir: "", // where LatentSync is downloaded (empty = the per-user models folder). The option is only offered when an NVIDIA card with enough memory is found
+    latentSyncCommit: "", // empty = the pinned version (LATENTSYNC_COMMIT)
+    latentSyncRepo: "", // empty = the original repository; put the address of your own copy (fork) here
     vcSteps: 25, // Seed-VC diffusion steps: 25 default · 30–50 best quality · 4–10 fastest
     // ---- v1.0.0: a second voice-copy engine, and a record of what the TOOL installed (so Settings can show how to remove it) ----
     voiceEngine: "seedvc", // "seedvc" (default, as before) | "meanvc2" (small; runs on the CPU through audio.cpp — see src/pipeline/meanVcSetup.js)

@@ -129,6 +129,7 @@ assert.match(said, /National Geographic style: the original sound sits about \d+
 assert.match(said, /Final mix: -2[345]\.\d LUFS \(target -24 ±1\)/);
 assert.match(said, /Picture slowed in 1 place|slowed in 1 place/i);
 assert.match(said, /The tool started at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d/);
+assert.match(said, /Processor:\s+.+ — \d+ logical cores\n/); assert.match(said, /Memory:\s+[\d.]+ GB\n/); assert.match(said, /Graphics:\s+.+\n/); // v1.2.1: three hardware lines at start
 assert.match(said, /🕐 Transcription — started \d\d:\d\d:\d\d · ended \d\d:\d\d:\d\d \(took /); assert.match(said, /🕐 Building [^\n]* — started \d\d:\d\d:\d\d · ended /);
 assert.doesNotMatch(said, /Step \d (started|finished) at/);
 const { statusLabel } = await import(pathToFileURL(path.join(proj, "src", "jobs.js")).href);

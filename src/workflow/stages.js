@@ -45,6 +45,9 @@ import { probeVideo, muxDub, colorWarning } from "../pipeline/video.js";
 import { planSegments, exportSegments, findDone, composeLipsync } from "../pipeline/lipsync.js";
 import { wav2lipDirOf, wav2lipEnvDirOf, checkWav2Lip, setupCommands as wav2lipCommands, fetchWeights, runWav2Lip, hasNvidia, hasGit, WAV2LIP_FILES, WAV2LIP_COMMIT } from "../pipeline/wav2lipSetup.js";
 import { qualityOf } from "../pipeline/wav2lipPatch.js";
+import { enhanceOn, enhanceEnv, checkGfpgan, setupCommands as gfpganCommands, patchBasicsr, GFPGAN_FILE } from "../pipeline/gfpganSetup.js";
+import { latentSyncVariant, localEngineChoices, latentSyncDirOf, latentSyncEnvDirOf, checkLatentSync, setupCommands as latentSyncCommands, runLatentSync, findLatentSyncPython, LATENTSYNC_COMMIT, LATENTSYNC_PYTHON_OK } from "../pipeline/latentSyncSetup.js";
+import { cachedGpu } from "../utils/hardware.js";
 import { LIPSYNC_PROVIDERS, SYNC_FALLBACK_MODELS, HEYGEN_RATES } from "../api/lipsyncProviders.js";
 import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api/lipsyncRun.js";
 import { planSchedule } from "../pipeline/schedule.js";
@@ -944,7 +947,7 @@ export async function lipSync({ jobId } = {}) {
   const dir = jobPath(job, "lipsync");
   if (colorWarning(vid)) say.warn(colorWarning(vid));
   const c = await askMenu("What do you want to do?", [
-    { name: "Lip-sync on THIS computer, free (Wav2Lip — the tool installs and runs it; nothing is uploaded)", value: "local" },
+    { name: "Lip-sync on THIS computer, free (the tool installs and runs it; nothing is uploaded)", value: "local" },
     { name: "Send the clips to a lip-sync service AUTOMATICALLY (API: asks which models exist, shows the price, you approve)", value: "api" },
     { name: "Export the clips to send to a lip-sync service BY HAND (only where Urdu replaced English)", value: "export" },
     { name: "Put the lip-synced clips back into the video", value: "compose" },
@@ -964,7 +967,7 @@ export async function lipSync({ jobId } = {}) {
         status("Cutting clips …");
         await cutClips(ctx, { confirm: false });
       }
-      await wav2lipFlow(ctx, s);
+      await localLipSyncFlow(ctx, s);
     } else if (c === "api") {
       await lipsyncApiFlow(ctx);
     } else {
@@ -1121,30 +1124,55 @@ async function lipsyncApiFlow(ctx) {
  * ready → run it clip by clip (first clip first), then offer to put the results back. Nothing is uploaded anywhere.
  */
 async function wav2lipFlow(ctx, s) {
-  const { job, dir } = ctx;
   const wdir = wav2lipDirOf(s);
   let chk = checkWav2Lip({ dir: wdir });
   if (!chk.ok) {
     chk = await offerWav2LipSetup(wdir, chk);
     if (!chk) return;
   }
+  // v1.2.1: optional GFPGAN face restoration (Settings → Wav2Lip face enhancement)
+  let extraEnv = {};
+  if (enhanceOn(s)) {
+    const g = checkGfpgan({ dir: wdir });
+    const ready = g.ok || (await offerGfpganSetup(wdir, g));
+    if (ready) {
+      extraEnv = enhanceEnv(wdir);
+      say.warn("Face enhancement (GFPGAN) is ON: the face is redrawn sharp on every frame. On a processor expect SECONDS per frame (a 10-second clip can take 10+ minutes); with an NVIDIA card it is fast. The first clip tells the real speed.");
+    } else say.info("Going on without the face enhancement.");
+  }
+  const nvidia = hasNvidia();
+  await runLocalClips(ctx, {
+    name: "Wav2Lip", key: "wav2lip",
+    note: `${nvidia ? "NVIDIA card found" : "no NVIDIA card: processor only — slow; the speed has not been measured, so the first clip is also the test"}`,
+    hint: "Wav2Lip redraws a small mouth region at low resolution, so the mouth can look soft on HD video. Its licence limits commercial use.",
+    run: async (list, onProgress) => {
+      const exe = config.audio.ffmpegBin;
+      const ffmpegDir = path.isAbsolute(exe) ? path.dirname(exe) : "";
+      const r = await runWav2Lip({ dir: wdir, python: chk.python, clipsDir: ctx.dir, clips: list, resize: 1, cpu: !nvidia, quality: qualityOf(getSettings()), extraEnv, ffmpegDir, onProgress });
+      if (r.patched === false) say.warn(`The picture-quality improvement could not be applied (${r.patchReason}). Wav2Lip ran as it is, so the picture may be softer and its colours may differ a little.`);
+      return r;
+    },
+  });
+}
+
+/**
+ * v1.2.1: the clip-by-clip part shared by every local engine: lists what is left, offers to try the FIRST clip first (result + speed), then runs the rest,
+ * then offers to put the results back. `run(list, onProgress)` returns {done, failed}.
+ */
+async function runLocalClips(ctx, { name, key, note, hint, run }) {
+  const { job, dir } = ctx;
   const manifest = readJson(job, "lipsync/segments.json");
   const todo = pendingSegments(manifest, dir);
   if (!todo.length) { say.ok("Every clip already has a result in lipsync/done/."); return composeBack(ctx); }
-  const nvidia = hasNvidia();
   const secs = todo.reduce((a, g) => a + g.duration, 0);
-  say.plain(`\n${todo.length} clip(s), ${formatDuration(secs)} of video to lip-sync on this computer (${nvidia ? "NVIDIA card found" : "no NVIDIA card: processor only — slow; the speed has not been measured, so the first clip is also the test"}). Nothing is uploaded.`);
-  say.info("Wav2Lip redraws a small mouth region at low resolution, so the mouth can look soft on HD video. Its licence limits commercial use.");
-  const resize = 1;
-  const exe = config.audio.ffmpegBin;
-  const ffmpegDir = path.isAbsolute(exe) ? path.dirname(exe) : "";
+  say.plain(`\n${todo.length} clip(s), ${formatDuration(secs)} of video to lip-sync on this computer (${note}). Nothing is uploaded.`);
+  if (hint) say.info(hint);
   const go = async (only) => {
     const list = only ? todo.filter((g) => only.includes(g.n)) : todo;
-    const r = await T("Wav2Lip lip-sync", () => runWav2Lip({ dir: wdir, python: chk.python, clipsDir: dir, clips: list, resize, cpu: !nvidia, quality: qualityOf(getSettings()), ffmpegDir, onProgress: ({ i, total, n }) => status(`Wav2Lip: clip ${n} (${i}/${total}) …`) }));
+    const r = await T(`${name} lip-sync`, () => run(list, ({ i, total, n }) => status(`${name}: clip ${n} (${i}/${total}) …`)));
     status(null);
-    if (r.patched === false) say.warn(`The picture-quality improvement could not be applied (${r.patchReason}). Wav2Lip ran as it is, so the picture may be softer and its colours may differ a little.`);
     if (r.done.length) say.ok(`${r.done.length} clip(s) saved in ${say.path(path.join(dir, "done"))}`);
-    r.failed.slice(0, 10).forEach((f) => say.warn(`clip ${f.n}: ${f.error} — it keeps the original picture${f.error.startsWith("no face") ? "" : ` (details: _error_wav2lip_${f.n}.log in the lipsync folder)`}`));
+    r.failed.slice(0, 10).forEach((f) => say.warn(`clip ${f.n}: ${f.error} — it keeps the original picture${f.error.startsWith("no face") ? "" : ` (details: _error_${key}_${f.n}.log in the lipsync folder)`}`));
     if (r.failed.length > 10) say.warn(`… and ${r.failed.length - 10} more failed.`);
     return r;
   };
@@ -1159,6 +1187,93 @@ async function wav2lipFlow(ctx, s) {
   }
   await go(null);
   if (findDone(manifest, dir, fs).found.length && (await askConfirm("Put the lip-synced clips back into the video now?", true))) await composeBack(ctx);
+}
+
+/** v1.2.1: which local engine? LatentSync is listed ONLY when an NVIDIA card with enough video memory was found; otherwise Wav2Lip is used directly. */
+async function localLipSyncFlow(ctx, s) {
+  const gpu = cachedGpu();
+  const choices = localEngineChoices(gpu);
+  if (!choices) return wav2lipFlow(ctx, s);
+  const e = await askMenu("Which lip-sync on this computer?", choices);
+  if (!e) return;
+  return e === "latentsync" ? latentSyncFlow(ctx, s, latentSyncVariant(gpu)) : wav2lipFlow(ctx, s);
+}
+
+/** LatentSync (NVIDIA card only): not ready → offer to install it; ready → the shared clip-by-clip flow. */
+async function latentSyncFlow(ctx, s, variant) {
+  const ldir = latentSyncDirOf(s);
+  let chk = checkLatentSync({ dir: ldir });
+  if (!chk.ok) {
+    chk = await offerLatentSyncSetup(ldir, chk, variant);
+    if (!chk) return;
+  }
+  await runLocalClips(ctx, {
+    name: "LatentSync", key: "latentsync",
+    note: `NVIDIA ${cachedGpu().name}; slow even so: expect roughly a minute or more per second of video — the first clip tells the real speed`,
+    hint: "LatentSync redraws the mouth area with a diffusion model (sharper than Wav2Lip). It works at 25 frames per second. Not tested on real Urdu speech or on this tool's clips.",
+    run: async (list, onProgress) => {
+      const exe = config.audio.ffmpegBin;
+      return runLatentSync({ dir: ldir, python: chk.python, variant, clipsDir: ctx.dir, clips: list, ffmpegDir: path.isAbsolute(exe) ? path.dirname(exe) : "", onProgress });
+    },
+  });
+}
+
+/** Installs LatentSync step by step (asks once). Returns a fresh check result when ready, otherwise null. */
+async function offerLatentSyncSetup(ldir, chk, variant) {
+  say.plain("\nLatentSync is not ready on this computer:");
+  chk.problems.forEach((p) => say.plain(`  • ${p}`));
+  say.warn("Installing it downloads about 10 GB (PyTorch with CUDA, the packages and about 5 GB of weights). On Windows some packages are built on your computer and need the Microsoft C++ Build Tools — if one fails, the message says so.");
+  say.info("LatentSync is a separate open-source project (Apache-2.0); the tool does not include it. It gets its own Python environment. The weights come from Hugging Face through its official library.");
+  const what = await askMenu("LatentSync", [{ name: "Install it now (everything is done by the tool; you can watch the output)", value: "install" }, { name: "Not now", value: "skip" }]);
+  if (what !== "install") return null;
+  if (!hasGit()) { say.err("Git is needed to download the code. Install it (https://git-scm.com/downloads), reopen the window and choose this option again."); return null; }
+  const base = findLatentSyncPython();
+  const envExists = fs.existsSync(envPythonOf(latentSyncEnvDirOf(ldir)));
+  if (!base && !envExists) { say.err(`No Python ${LATENTSYNC_PYTHON_OK.join(" / ")} was found (3.12 does not work with LatentSync). Install Python 3.10 (https://www.python.org/downloads/release/python-31011/) and choose this option again.`); return null; }
+  const cmds = latentSyncCommands({ dir: ldir, base: base || { cmd: "python", args: [] }, variant, envExists, haveRepo: fs.existsSync(path.join(ldir, "scripts", "inference.py")), commit: getSettings().latentSyncCommit, pin: LATENTSYNC_COMMIT, repo: getSettings().latentSyncRepo || "" });
+  for (const c of cmds) {
+    say.info(`→ ${c.label}`);
+    const r = await T(`LatentSync: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
+    if (r.status !== 0) {
+      say.err(`This step failed (${c.label}). You can run it yourself:`);
+      say.cmd(commandText(c));
+      say.info("Scroll up to the first line that says \"error\". Nothing already downloaded is lost — choosing this option again continues from here.");
+      return null;
+    }
+  }
+  const again = checkLatentSync({ dir: ldir });
+  if (!again.ok) { again.problems.forEach((p) => say.err(p)); return null; }
+  say.ok("LatentSync is ready.");
+  return again;
+}
+
+/** GFPGAN into Wav2Lip's environment (packages, a one-line fix in basicsr, the weights checked by SHA-256). true = ready. */
+async function offerGfpganSetup(wdir, chk) {
+  say.plain("\nFace enhancement (GFPGAN) is not ready:");
+  chk.problems.forEach((p) => say.plain(`  • ${p}`));
+  if (chk.problems.some((p) => /Wav2Lip Python environment/.test(p))) return false;
+  say.warn(`Installing it downloads about 1 GB (packages ≈ 0.5 GB and the weights ≈ ${Math.round(GFPGAN_FILE.approx / 1e6)} MB, accepted only when their SHA-256 matches). It goes into Wav2Lip's own environment.`);
+  const what = await askMenu("Face enhancement", [{ name: "Install it now", value: "install" }, { name: "Not now (lip-sync without it)", value: "skip" }]);
+  if (what !== "install") return false;
+  const nvidia = hasNvidia();
+  if (chk.problems.some((p) => /lacks packages/.test(p))) {
+    for (const c of gfpganCommands({ dir: wdir, nvidia })) {
+      say.info(`→ ${c.label}`);
+      const r = await T(`GFPGAN: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
+      if (r.status !== 0) { say.err(`This step failed (${c.label}). You can run it yourself:`); say.cmd(commandText(c)); return false; }
+    }
+    const fix = patchBasicsr(wav2lipEnvDirOf(wdir));
+    if (!fix.ok) say.warn(`${fix.reason} — GFPGAN may fail to start.`);
+  }
+  if (chk.problems.some((p) => /weights/.test(p))) {
+    const w = await T("Downloading the GFPGAN weights", () => fetchWeights({ dir: wdir, files: [GFPGAN_FILE], onProgress: ({ got, total }) => status(`GFPGAN weights: ${(got / 1e6).toFixed(0)}${total ? ` / ${(total / 1e6).toFixed(0)}` : ""} MB`) }));
+    status(null);
+    if (w.failed.length) { w.failed[0].errors.forEach((e) => say.plain(`    ${e}`)); say.info(`Put the file by hand at ${path.join(wdir, GFPGAN_FILE.rel)} and try again.`); return false; }
+  }
+  const again = checkGfpgan({ dir: wdir });
+  if (!again.ok) { again.problems.forEach((p) => say.err(p)); return false; }
+  say.ok("Face enhancement is ready.");
+  return true;
 }
 
 /** Installs Wav2Lip step by step (asks once). Returns a fresh check result when it is ready, otherwise null. */

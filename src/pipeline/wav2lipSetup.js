@@ -130,14 +130,14 @@ export function inferenceArgs({ dir, clip, audio, out, resize = 1, cpu = true, p
 
 /**
  * Runs Wav2Lip over the clips, one after another (output saved as done/<same name>). A clip that already has a result is skipped.
- * `clips` = [{n, file, audio}] relative to `clipsDir`. `spawnFn` is injectable. @returns {Promise<{done:number[], skipped:number[], failed:{n,error}[], patched:boolean, patchReason?:string}>}
+ * `clips` = [{n, file, audio}] relative to `clipsDir`. `extraEnv` (v1.2.1) = environment for the helper, e.g. the GFPGAN enhancement (only used when the picture patch is in). `spawnFn` is injectable. @returns {Promise<{done:number[], skipped:number[], failed:{n,error}[], patched:boolean, patchReason?:string}>}
  */
-export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu = true, quality = qualityOf(), onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false }) {
+export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu = true, quality = qualityOf(), extraEnv = {}, onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false }) {
   const done = [], skipped = [], failed = [];
   fs.mkdirSync(path.join(dir, "temp"), { recursive: true }); // inference.py writes temp/result.avi and does not always create the folder
   fs.mkdirSync(path.join(clipsDir, "done"), { recursive: true });
   const patch = applyPatch(dir); // better picture: see wav2lipPatch.js; if it cannot be applied Wav2Lip runs as it is and the result says so
-  const env = { ...process.env, ...(patch.ok ? qualityEnv(quality) : {}), ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
+  const env = { ...process.env, ...(patch.ok ? qualityEnv(quality) : {}), ...(patch.ok ? extraEnv : {}), ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
   let i = 0;
   for (const c of clips) {
     if (shouldStop()) break;

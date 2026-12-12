@@ -108,8 +108,59 @@ class Writer:
 _masks = {}
 
 
+_restorer = []
+
+
+def _load_restorer():
+    """GFPGAN face restoration (only when AWASIL_GFPGAN points at its weights). Any problem switches it off and the lip-sync goes on without it."""
+    path = os.environ.get("AWASIL_GFPGAN")
+    if not path:
+        return None
+    try:
+        import torch
+        from gfpgan.archs.gfpganv1_clean_arch import GFPGANv1Clean
+        from basicsr.utils import img2tensor, tensor2img
+        from torchvision.transforms.functional import normalize
+        dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        net = GFPGANv1Clean(out_size=512, num_style_feat=512, channel_multiplier=2, decoder_load_path=None, fix_decoder=False,
+                            num_mlp=8, input_is_latent=True, different_w=True, narrow=1, sft_half=True)
+        sd = torch.load(path, map_location="cpu")
+        net.load_state_dict(sd["params_ema"] if "params_ema" in sd else sd["params"], strict=True)
+        net = net.to(dev).eval()
+        weight = float(os.environ.get("AWASIL_GFPGAN_WEIGHT", "0.5"))
+    except Exception as e:  # noqa: BLE001 — never stop the lip-sync because of the optional enhancement
+        print("AWASIL: face enhancement is OFF (%s)" % e, flush=True)
+        return None
+
+    def run(img512):
+        t = img2tensor(img512 / 255.0, bgr2rgb=True, float32=True)
+        normalize(t, (0.5, 0.5, 0.5), (0.5, 0.5, 0.5), inplace=True)
+        with torch.no_grad():
+            out = net(t.unsqueeze(0).to(dev), return_rgb=False, weight=weight)[0]
+        return tensor2img(out.squeeze(0), rgb2bgr=True, min_max=(-1, 1)).astype("uint8")
+    print("AWASIL: face enhancement is ON (GFPGAN, weight %.2f)" % weight, flush=True)
+    return run
+
+
+def enhance(face):
+    """Sharper face from GFPGAN, same size as the input; the input itself when the enhancement is off or fails."""
+    if not _restorer:
+        _restorer.append(_load_restorer())
+    run = _restorer[0]
+    if run is None:
+        return face
+    h, w = face.shape[:2]
+    try:
+        big = cv2.resize(face, (512, 512), interpolation=cv2.INTER_CUBIC)
+        return cv2.resize(run(big), (w, h), interpolation=cv2.INTER_AREA)
+    except Exception as e:  # noqa: BLE001
+        print("AWASIL: one face could not be enhanced (%s)" % e, flush=True)
+        return face
+
+
 def blend(original, mouth):
     """The predicted face area over the original one, with a soft edge so no hard rectangle shows."""
+    mouth = enhance(mouth)
     if not FEATHER:
         return mouth
     h, w = mouth.shape[:2]

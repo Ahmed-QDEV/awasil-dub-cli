@@ -114,6 +114,8 @@ export const say = {
   path: (t) => chalk.underline(t),
   /** v1.0.0: a clock line ("🕐 14:05:09 …") — the tool start, a step start, the end of every operation that took more than a minute. */
   clock: (t) => out(chalk.gray("🕐 ") + chalk.gray(t)),
+  /** v1.2.1: one line of the computer's hardware at start; each kind has its own colour (processor cyan, memory magenta, graphics green). */
+  hardware: (kind, t) => out(kind === "cpu" ? chalk.cyan(`🖥  ${t}`) : kind === "ram" ? chalk.magenta(`🧠 ${t}`) : chalk.green(`🎮 ${t}`)),
 };
 /** v1.0.0: gray text for a menu line (the summary totals in Settings). */
 export const gray = (t) => chalk.gray(t);

@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.2.0)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.2.1)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -139,6 +139,10 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `wav2lipCommit` | string | `""` (empty = the pinned version; a value is checked out on a fresh download) |
 | `wav2lipRepo` | string | `""` (empty = the official repository; set to your own fork) |
 | `wav2lipQuality` | string | `"high"` (`standard` / `high` / `maximum`) |
+| `wav2lipEnhance` | string | `"off"` (`"on"` = GFPGAN face enhancement; needs its packages and weights, installed on first use) |
+| `latentSyncDir` | string | `""` (empty = the per-user models folder) |
+| `latentSyncCommit` | string | `""` (empty = the pinned version) |
+| `latentSyncRepo` | string | `""` (empty = the official repository; set to your own fork) |
 | `natgeoTargetLufs` | number | `-24` |
 | `natgeoTruePeakDb` | number | `-2` |
 | `pauseBetweenSec` | number | `0.3` |
