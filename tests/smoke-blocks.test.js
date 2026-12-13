@@ -65,13 +65,11 @@ globalThis.__ANSWERS = [
   { match: /Dubbing style/, value: "standard" },
   { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
-  { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: "" },
   { match: /What do you want to do/, value: () => {
       assert.equal(fs.readFileSync(J("translation_ur.txt"), "utf8"), "past here\n", "step 2 creates the reply file with the placeholder"); // Batch v0.9.0
       fs.writeFileSync(J("translation_ur.txt"), `[L001] ${URDU[0]}\n[L002] ${URDU[1]}\n`); return "3"; } },
-  { match: /Which video/, value: () => theJob() },
   { match: /audio come from/, value: "blocks" },
   { match: /Copy the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
   { match: /Block audio found: 0 of 1/, value: () => { // the block text must exist now; "make" its audio

@@ -107,6 +107,8 @@ export const say = {
   info: (t) => out(chalk.gray(t)),
   ok: (t) => out(chalk.green("✔ ") + t),
   warn: (t) => out(chalk.yellow("⚠ ") + t),
+  /** v1.2.3: the LAST line of an operation: {ok, text} from finalLine.js → ✔ (green) or ⚠ (yellow), always on its own line, nothing printed after it. */
+  final: (r) => out(r.ok ? chalk.green("✔ ") + chalk.bold(r.text) : chalk.yellow("⚠ ") + chalk.bold(r.text)),
   err: (t) => out(chalk.red("✖ ") + t),
   plain: (t = "") => out(t),
   /** v1.0.0: one command to type, indented, yellow. Several lines → each one. */

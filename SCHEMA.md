@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.2.2)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.2.3)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.

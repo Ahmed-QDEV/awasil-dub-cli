@@ -47,7 +47,6 @@ globalThis.__ANSWERS = [
   { match: /Preview first/, value: "no" },
   // ---- step 2: the "human" fixes a word in the review file
   { match: /What do you want to do/, value: "2" },
-  { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: () => {
       const f = J("review.txt");
@@ -63,7 +62,6 @@ globalThis.__ANSWERS = [
       assert.ok(!/past here|translation_ur/i.test(fs.readFileSync(J("translation_request.txt"), "utf8").split("=== SCRIPT ===")[0]), "the AI prompt does not mention the file");
       return "3";
   } },
-  { match: /Which video/, value: () => theJob() },
   // ---- step 3 for real
   { match: /What do you want to do/, value: () => {
       assert.match(captured.join("\n"), /translation file is not filled in yet/);
@@ -75,7 +73,6 @@ globalThis.__ANSWERS = [
       fs.writeFileSync(J("translation_ur.txt"), "past here\n```\n**[L001]** یہ پہلا جملہ ہے۔\n[L002]: اور یہ دوسرا جملہ ہے۔\n```\n");
       return "3";
   } },
-  { match: /Which video/, value: () => theJob() },
   { match: /audio come from/, value: () => {
       for (const id of ["u0001", "u0002"]) ff(["-f", "lavfi", "-i", "sine=f=200:d=2.5", "-af", "volume=0.3,adelay=300|300", "-c:a", "libmp3lame", J("tts", `${id}.mp3`)]);
       fs.mkdirSync(J("output"), { recursive: true });
@@ -98,6 +95,13 @@ const job = JSON.parse(fs.readFileSync(J("operations", "job.json"), "utf8"));
 assert.equal(job.status, "dubbed");
 assert.ok(fs.existsSync(dubOut("mp3")) && !fs.existsSync(J("output", "test_dub.mp3")), "dub_fit.mp3 made; the test_dub.mp3 left by an older version was removed at the end (v1.0.0)");
 assert.ok(fs.existsSync(dubOut("mp3")), "dub_fit.mp3");
+// v1.2.3: every operation ends with ONE summary line; the machine's lines are never repeated after an operation
+const shown = captured.join("\n");
+assert.match(shown, /Step 1 done: \d+ segments .* next: step 2/);
+assert.match(shown, /Step 3 done: dub_\S+\.mp3 \(.*\) is ready — nothing is cut off/);
+assert.doesNotMatch(shown, /This computer:|Recommended computer \(estimate\)/);
+const lines = captured.filter((l) => l.trim());
+assert.match(lines[lines.length - 2], /Step 3 done/, "step 3 ends with its summary line — nothing between it and the next menu / the farewell");
 assert.ok(fs.existsSync(dubOut("mp3")), "the final file is always made, no question asked");
 assert.ok(fs.existsSync(J("operations", "work", "dub_fit.wav")) && fs.existsSync(J("operations", "plan_fit.json")), "the lossless mix and the plan are kept for step 5");
 assert.ok(!fs.existsSync(dubOut("mp4")), "an audio-only source asks no video question");

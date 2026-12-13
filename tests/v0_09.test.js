@@ -331,7 +331,8 @@ console.log("A8 · menu numbering");
 await test("the main menu is 1 Transcribe · 2 Review · 3 Urdu audio · 4 Video editing (v0.15.0; was Lip-sync, now an option inside it) · S · Q — no old step 5, no separate 'build the request' item", () => {
   const idx = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
   const menu = [...idx.matchAll(/value: "([1-5sq])" \}/g)].map((m) => m[1]).filter((v) => "12345sq".includes(v));
-  assert.ok(idx.includes('{ name: "3  I have the Urdu translation') && idx.includes('{ name: "4  Video editing'));
+  // v1.2.3: the screen numbers the options itself ("1.", "2." …) — the names must NOT carry a number or a letter of their own
+  assert.ok(idx.includes('{ name: "I have the Urdu translation') && idx.includes('{ name: "Video editing') && !/name: [`"][0-9SQ]  /.test(idx));
   assert.ok(!idx.includes('value: "5"') && !/Build the translation request for your AI/.test(idx), menu.join());
   for (const f of ["src/workflow/stages.js", "src/index.js", "src/pipeline/lipsync.js"]) {
     const t = fs.readFileSync(path.join(root, f), "utf8");

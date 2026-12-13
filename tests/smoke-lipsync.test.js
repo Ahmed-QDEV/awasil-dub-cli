@@ -118,13 +118,12 @@ globalThis.__ANSWERS = [
   { match: /Dubbing style/, value: "standard" },
   { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
-  { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: "" },
   { match: /Translate automatically with an API/, value: "claude" },
   { match: /Continue to step 3/, value: true },
   { match: /audio come from/, value: "api" },
-  { match: /Copy the speaker/, value: "no" },
+  // v1.2.3: with ONE video there is no "Which video?" question, and an API voice chosen at the provider is not asked "Copy the speaker's voice?" again
   { match: /Voice provider/, value: "elevenlabs" },
   { match: /ElevenLabs voice: how to choose/, value: "keep" },
   { match: /Try only the FIRST piece first/, value: false },
@@ -132,7 +131,7 @@ globalThis.__ANSWERS = [
   { match: /Result: video or audio/, value: "video" },
   // ---- step 4, first visit: everything up to the consent, then "No"
   ...enterLipSync(),
-  { match: /What do you want to do/, value: "api" },
+  { match: /Lip-sync — which way/, value: "api" },
   { match: /Which lip-sync service/, value: "heygen" },
   { match: /Paste your .* API key/, value: HK },
   { match: /Modes \/ models/, value: "speed" },
@@ -145,11 +144,11 @@ globalThis.__ANSWERS = [
   }),
   // ---- Wav2Lip (v1.2.0): not installed → the tool says what is missing and offers the install; "Not now" changes nothing on the computer
   ...enterLipSync(),
-  { match: /What do you want to do/, value: "local" },
+  { match: /Lip-sync — which way/, value: "local" },
   { match: /^Wav2Lip$/, value: "skip" },
   ...leaveCaptions(() => { assert.ok(!fs.existsSync(path.join(proj, "models", "wav2lip")), "declining the Wav2Lip install must download nothing"); }),
   ...enterLipSync(),
-  { match: /What do you want to do/, value: "api" },
+  { match: /Lip-sync — which way/, value: "api" },
   { match: /Which lip-sync service/, value: "heygen" }, // the key is now saved: no key question
   { match: /Modes \/ models/, value: "speed" },
   { match: /Send them to .* now/, value: true },
@@ -185,5 +184,8 @@ const all = captured.join("\n") + JSON.stringify(JSON.parse(fs.readFileSync(path
 assert.ok(!all.includes(HK), "the key is shown nowhere and not in settings or the job list");
 assert.match(captured.join("\n"), /faces/);
 assert.match(captured.join("\n"), /Rough estimate/);
+// v1.2.3: every operation ends with ONE summary line (✔/⚠ + what happened + what next); the lip-synced video's line is the very last line of that operation
+assert.match(captured.join("\n"), /✔ .*lip-sync finished: all 2 clips done/);
+assert.match(captured.join("\n"), /✔ .*_lipsync\.mp4 is ready — all 2 clips lip-synced/);
 assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, "settings.json"), "utf8")).lipsyncProvider, "heygen");
 console.log("smoke-lipsync test passed — key → modes → estimate → consent No sends nothing → Yes → ONE clip first → the rest → dub_fit_lipsync.mp4");

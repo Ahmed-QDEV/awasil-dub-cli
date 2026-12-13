@@ -9,6 +9,7 @@
 import json
 import os
 import subprocess
+import tempfile
 
 import cv2
 import numpy as np
@@ -48,6 +49,21 @@ def probe(path):
     return {"w": int(s["width"]), "h": h, "fps": fps, "matrix": matrix, "range": "pc" if full else "tv", "tags": tags}
 
 
+def _ok(vf, src_args=None):
+    """True when this ffmpeg accepts the filter chain (one tiny synthetic frame). Different ffmpeg builds reject different colour options."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x64:d=0.1,format=yuv420p", "-vf", vf, "-frames:v", "1", "-f", "null", "-"],
+                       capture_output=True)
+    return r.returncode == 0
+
+
+def _first_working(candidates):
+    """The first filter chain this ffmpeg accepts; the last (plainest) one when none passes, so the real error is shown by the real run."""
+    for vf in candidates:
+        if _ok(vf):
+            return vf
+    return candidates[-1]
+
+
 class Reader:
     """Drop-in for the few cv2.VideoCapture calls inference.py makes: get(CAP_PROP_FPS), read(), release()."""
 
@@ -55,11 +71,18 @@ class Reader:
         self.info = probe(path)
         i = self.info
         self.size = i["w"] * i["h"] * 3
+        self.path = path
+        # from the most exact (the clip's own colour matrix and range) to the plainest (ffmpeg's own defaults)
+        vf = _first_working([
+            "scale=in_color_matrix=%s:in_range=%s,format=bgr24" % (i["matrix"], i["range"]),
+            "scale=in_range=%s,format=bgr24" % i["range"],
+            "format=bgr24",
+        ])
+        self.err = tempfile.TemporaryFile()
+        self.frames = 0
         self.proc = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-i", path, "-an",
-             "-vf", "scale=in_color_matrix=%s:in_range=%s:out_color_matrix=rgb,format=bgr24" % (i["matrix"], i["range"]),
-             "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
-            stdout=subprocess.PIPE)
+            ["ffmpeg", "-v", "error", "-i", path, "-an", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+            stdout=subprocess.PIPE, stderr=self.err)
 
     def get(self, prop):
         return self.info["fps"]
@@ -67,7 +90,13 @@ class Reader:
     def read(self):
         raw = self.proc.stdout.read(self.size)
         if len(raw) < self.size:
+            if self.frames == 0:  # nothing decoded at all: say why instead of letting Wav2Lip fail later with a division by zero
+                self.proc.wait()
+                self.err.seek(0)
+                why = self.err.read().decode("utf-8", "replace").strip()
+                raise RuntimeError("AWASIL: ffmpeg could not decode any picture from %s (exit %s): %s" % (self.path, self.proc.returncode, why or "no message"))
             return False, None
+        self.frames += 1
         return True, np.frombuffer(raw, np.uint8).reshape(self.info["h"], self.info["w"], 3).copy()
 
     def release(self):
@@ -84,10 +113,15 @@ class Writer:
     def __init__(self, outfile, audio, source, fps, w, h):
         i = probe(source) if os.path.isfile(source) else {"matrix": "bt709", "range": "tv", "tags": ["bt709", "bt709", "bt709"]}
         self.outfile = outfile
+        vf = _first_working([
+            "scale=in_range=full:out_color_matrix=%s:out_range=%s:flags=accurate_rnd+full_chroma_int,format=yuv420p" % (i["matrix"], i["range"]),
+            "scale=out_color_matrix=%s:out_range=%s,format=yuv420p" % (i["matrix"], i["range"]),
+            "format=yuv420p",
+        ])
         self.proc = subprocess.Popen(
             ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "%dx%d" % (w, h), "-r", repr(fps), "-i", "-", "-i", audio,
              "-map", "0:v:0", "-map", "1:a:0",
-             "-vf", "scale=in_range=full:out_color_matrix=%s:out_range=%s:flags=accurate_rnd+full_chroma_int,format=yuv420p" % (i["matrix"], i["range"]),
+             "-vf", vf,
              "-c:v", "libx264", "-crf", CRF, "-preset", PRESET, "-pix_fmt", "yuv420p",
              "-colorspace", i["tags"][0], "-color_primaries", i["tags"][1], "-color_trc", i["tags"][2], "-color_range", i["range"],
              "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", outfile],

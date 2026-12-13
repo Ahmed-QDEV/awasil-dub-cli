@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.2.2)
+# Awasil Dub CLI — User Guide (v1.2.3)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 

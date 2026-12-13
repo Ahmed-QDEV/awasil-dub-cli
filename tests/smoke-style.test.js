@@ -51,7 +51,6 @@ globalThis.__ANSWERS = [
   { match: /Preview first/, value: "no" },
   // ---- step 2: the "human" fixes a word in the review file
   { match: /What do you want to do/, value: "2" },
-  { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: () => {
       const f = J("review.txt");
@@ -67,7 +66,6 @@ globalThis.__ANSWERS = [
       assert.ok(!/past here|translation_ur/i.test(fs.readFileSync(J("translation_request.txt"), "utf8").split("=== SCRIPT ===")[0]), "the AI prompt does not mention the file");
       return "3";
   } },
-  { match: /Which video/, value: () => theJob() },
   // ---- step 3 for real
   { match: /What do you want to do/, value: () => {
       assert.match(captured.join("\n"), /translation file is not filled in yet/);
@@ -79,7 +77,6 @@ globalThis.__ANSWERS = [
       fs.writeFileSync(J("translation_ur.txt"), "past here\n```\n**[L001]** یہ پہلا جملہ ہے۔\n[L002]: اور یہ دوسرا جملہ ہے۔\n```\n");
       return "3";
   } },
-  { match: /Which video/, value: () => theJob() },
   { match: /audio come from/, value: () => {
       // the first sentence is far too long for its 3 s of English (6.5 s at ×1.5 = 4.3 s, but the Arabic recitation starts at 4 s): the picture has to slow down
       ff(["-f", "lavfi", "-i", "sine=f=200:d=6.5", "-af", "volume=0.3", "-c:a", "libmp3lame", J("tts", "u0001.mp3")]);

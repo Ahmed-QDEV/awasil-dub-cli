@@ -63,13 +63,11 @@ globalThis.__ANSWERS = [
   { match: /Dubbing style/, value: "standard" },
   { match: /Preview first/, value: "no" },
   { match: /What do you want to do/, value: "2" },
-  { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: "" },
   { match: /Translate automatically with an API/, value: "claude" },
   { match: /Continue to step 3/, value: true },
   { match: /audio come from/, value: "api" },
-  { match: /Copy the speaker/, value: "no" }, // v0.10.0: the optional Seed-VC question (answered "Not now" here; smoke-vc.test.js covers "Yes")
   { match: /Voice provider/, value: "elevenlabs" },
   { match: /ElevenLabs voice: how to choose/, value: "keep" },
   { match: /Try only the FIRST piece first/, value: false },

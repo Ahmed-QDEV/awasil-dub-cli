@@ -11,7 +11,7 @@ export function numberedSelect({ message, choices, def, pageSize = 12, stdin = p
     const items = choices.filter((c) => c !== undefined && c !== null);
     let cursor = startIndex(items, def), typed = "", typedAt = 0, drawn = 0;
     const draw = () => {
-      const lines = menuLines({ message, items, cursor, pageSize, style: STYLE });
+      const lines = menuLines({ message, items, cursor, pageSize, style: STYLE, columns: stdout.columns });
       if (drawn) stdout.write(`\x1b[${drawn}A\x1b[0J`);
       stdout.write(lines.join("\n") + "\n");
       drawn = rowsOf(lines, stdout.columns);

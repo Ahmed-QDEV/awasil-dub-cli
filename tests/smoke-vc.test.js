@@ -56,7 +56,6 @@ globalThis.__ANSWERS = [
   { match: /Preview first/, value: "no" },
   // ---- step 2: the "human" fixes a word in the review file
   { match: /What do you want to do/, value: "2" },
-  { match: /Which video/, value: () => theJob() },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: () => {
       const f = J("review.txt");
@@ -72,7 +71,6 @@ globalThis.__ANSWERS = [
       assert.ok(!/past here|translation_ur/i.test(fs.readFileSync(J("translation_request.txt"), "utf8").split("=== SCRIPT ===")[0]), "the AI prompt does not mention the file");
       return "3";
   } },
-  { match: /Which video/, value: () => theJob() },
   // ---- step 3 for real
   { match: /What do you want to do/, value: () => {
       assert.match(captured.join("\n"), /translation file is not filled in yet/);
@@ -84,7 +82,6 @@ globalThis.__ANSWERS = [
       fs.writeFileSync(J("translation_ur.txt"), "past here\n```\n**[L001]** یہ پہلا جملہ ہے۔\n[L002]: اور یہ دوسرا جملہ ہے۔\n```\n");
       return "3";
   } },
-  { match: /Which video/, value: () => theJob() },
   { match: /audio come from/, value: () => {
       for (const id of ["u0001", "u0002"]) ff(["-f", "lavfi", "-i", "sine=f=200:d=2.5", "-af", "volume=0.3,adelay=300|300", "-c:a", "libmp3lame", J("tts", `${id}.mp3`)]);
       return "check";
@@ -102,7 +99,6 @@ globalThis.__ANSWERS = [
   { match: /A name for this voice/, value: "  Test/Sheikh  " },
   // ---- step 3 AGAIN: the setting is now "on" and every result is valid → no question, no trial, Seed-VC is not called
   { match: /What do you want to do/, value: "3" },
-  { match: /Which video/, value: () => theJob() },
   // v0.13.0: a voice is saved now, so step 3 asks whose voice; the saved copy is byte-identical to the approved sample → the same fingerprint → nothing is converted again
   { match: /Whose voice to copy/, value: "TestSheikh" },
   { match: /What do you want to do/, value: "q" },

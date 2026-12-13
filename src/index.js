@@ -15,7 +15,7 @@ import { LANGUAGES, ignoreLanguagesFor, OFF, accuracyLabel, checkPair, langName,
 import { listVoices, saveVoice, removeVoice } from "./pipeline/voiceLibrary.js";
 import { hardwareLines } from "./utils/hardware.js";
 import { ENHANCE, enhanceLevelOf } from "./pipeline/gfpganSetup.js";
-import { machineInfo, requirementsLines, compactLines, levelOf } from "./pipeline/requirements.js";
+import { machineInfo, requirementsLines, levelOf } from "./pipeline/requirements.js";
 import { ESTIMATES, fmtSize, sizeText, listComponents, rowLine, totals, totalsLines, totalsShort } from "./pipeline/downloads.js";
 import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
 import { QUALITY, qualityOf } from "./pipeline/wav2lipPatch.js";
@@ -431,15 +431,14 @@ export async function main(options = {}) {
   hardwareLines().forEach((l) => say.hardware(l.kind, l.text)); // v1.2.1: processor, memory, graphics — one line each, each in its own colour
   for (;;) {
     const c = await askMenu("What do you want to do?", [
-      { name: `1  Transcribe a video  (${menuLangs()}, each in its own language)`, value: "1" },
-      { name: "2  Review / edit the transcript  (then the translation request is built)", value: "2" },
-      { name: "3  I have the Urdu translation → make the Urdu audio", value: "3" },
-      { name: "4  Video editing  (captions for the finished video, translated captions, short clips — lip-sync is in there too)", value: "4" },
-      { name: "S  Settings", value: "s" },
-      { name: "Q  Quit", value: "q" },
+      { name: `Transcribe a video  (${menuLangs()}, each in its own language)`, value: "1" },
+      { name: "Review / edit the transcript  (then the translation request is built)", value: "2" },
+      { name: "I have the Urdu translation → make the Urdu audio", value: "3" },
+      { name: "Video editing  (lip-sync, captions, translated captions, short clips)", value: "4" },
+      { name: "Settings", value: "s" },
+      { name: "Quit", value: "q" },
     ]);
     try {
-      if (c === "1") compactLines(machineInfo()).forEach((l) => say.info(l)); // v1.0.0: the recommended computer, in the interface (estimates)
       if (c === "1") await step1();
       else if (c === "2") await step2();
       else if (c === "3") await step3();

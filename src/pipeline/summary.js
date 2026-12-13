@@ -4,7 +4,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { formatDuration } from "../utils/time.js";
-import { compactLines } from "./requirements.js";
 
 export const sizeOf = (bytes) => (bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GB` : bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
@@ -22,16 +21,15 @@ export function fileLines(files, { lengths = {}, fsImpl = fs } = {}) {
 }
 
 /**
- * @param {{title:string, files:string[], lengths?:object, facts?:string[], tookSec?:number|null, machine?:object|null, fsImpl?:object}} o
+ * @param {{title:string, files:string[], lengths?:object, facts?:string[], tookSec?:number|null, fsImpl?:object}} o
  * @returns {string[]} the lines of the report
  */
-export function stepReport({ title, files, lengths, facts = [], tookSec = null, machine = null, fsImpl }) {
+export function stepReport({ title, files, lengths, facts = [], tookSec = null, fsImpl }) {
   const list = fileLines(files, { lengths, fsImpl });
   const L = [`REPORT — ${title}`];
   L.push(list.length ? "Made:" : "Nothing new was made.", ...list);
   if (facts.length) L.push("", ...facts.map((x) => `• ${x}`));
   if (tookSec != null) L.push("", `Time taken: ${formatDuration(tookSec)}`);
-  if (machine) L.push("", ...compactLines(machine));
   return L;
 }
 

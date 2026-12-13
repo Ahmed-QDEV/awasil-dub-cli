@@ -51,12 +51,19 @@ const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;]*m/g, "");
 /** How many terminal rows these lines take (long lines wrap). Pure. */
 export const rowsOf = (lines, columns) => lines.reduce((a, l) => a + Math.max(1, Math.ceil([...stripAnsi(l)].length / Math.max(20, columns || 80))), 0);
 
-/** The lines of the menu. `style` = { green, bold, gray, cyan } functions (identity by default, so tests need no colours). Pure. */
-export function menuLines({ message, items, cursor, pageSize = 12, style = {} }) {
+/** Cuts a plain text to `max` visible characters, ending with "…". Pure. */
+export const fit = (text, max) => { const a = [...String(text)]; return !Number.isFinite(max) || a.length <= max ? String(text) : `${a.slice(0, Math.max(1, max - 1)).join("")}…`; };
+
+/**
+ * The lines of the menu. `style` = { green, bold, gray, cyan } functions (identity by default, so tests need no colours). Pure.
+ * `columns` (the terminal width): an option longer than one row is cut with "…", so every option is exactly ONE row and the menu can be erased and redrawn
+ * without counting wrapped rows (a wrong count erased the line above the menu).
+ */
+export function menuLines({ message, items, cursor, pageSize = 12, style = {}, columns = Infinity }) {
   const id = (x) => x;
   const { green = id, bold = id, gray = id, cyan = id } = style;
-  const names = items.map(itemName);
-  const w = numberWidth(names.length);
+  const w = numberWidth(items.length);
+  const names = items.map((c) => fit(itemName(c), columns - w - 3)); // "❯ " + the text + one spare column
   const { start, end } = windowOf(names.length, cursor, pageSize);
   const lines = [`${green("?")} ${bold(message)} ${gray("(↑↓ or type a number, Enter)")}`];
   if (start > 0) lines.push(gray(`  ${start} more above`));

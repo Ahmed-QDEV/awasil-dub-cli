@@ -2,9 +2,9 @@
 //   1) Video & transcription   2) Translation & review   3) Caption look   4) Export (also: lip-sync)
 // All input/output goes through `io` (injectable) and every external program through `deps`, so the whole flow runs in tests without a terminal.
 // hooks (all optional): listDubbed() → videos made by steps 1–3 · lipSync({ jobId }) → the lip-sync flow of the main tool.
+import { exportDone } from "../pipeline/finalLine.js";
 import { TARGET } from "../pipeline/languages.js";
 import { stepReport } from "../pipeline/summary.js";
-import { machineInfo } from "../pipeline/requirements.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { makeT } from "./i18n.js";
@@ -652,13 +652,14 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
         }));
         if (io.progressEnd) io.progressEnd();
         printWarnings(warnings);
-        print(`\n✔ ${t("s4.done", { count: results.length })}`);
+        print(`\n${t("s4.done", { count: results.length })}`);
         results.forEach((r) => {
           print(`  ${r.path}`);
           if (r.srtPath) print(`  ${r.srtPath}`);
         });
-        // v1.0.0: the simple report at the end of the operation (what was made, how long, the recommended computer)
-        stepReport({ title: "video editing (step 4)", files: results.flatMap((r) => [r.path, r.srtPath].filter(Boolean)), facts: [`${results.length} video(s) written to ${outDir}.`], machine: machineInfo() }).forEach((l) => print(l));
+        // v1.0.0: the simple report at the end of the operation (what was made, how long)
+        stepReport({ title: "video editing (step 4)", files: results.flatMap((r) => [r.path, r.srtPath].filter(Boolean)), facts: [`${results.length} video(s) written to ${outDir}.`] }).forEach((l) => print(l));
+        print(`✔ ${exportDone({ count: results.length, dir: outDir }).text}`); // v1.2.3: the last line of the operation
         settings.export = { ...settings.export, mode, outputDir: path.resolve(root, e.outputDir) === outDir ? e.outputDir : outDir, quality, saveSrt, clipsCount, clipMin, clipMax };
         await save();
       } catch (err) {

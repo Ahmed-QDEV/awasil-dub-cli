@@ -49,7 +49,6 @@ globalThis.__ANSWERS = [
       callsBeforeStep2 = fs.readFileSync(process.env.FAKE_ARGS_LOG, "utf8").trim().split("\n").length;
       return "2";
   } },
-  { match: /Which video/, value: () => theJob() },
   { match: /Split them now/, value: true },
   { match: /Open it now/, value: false },
   { match: /Press Enter when you have saved/, value: () => {

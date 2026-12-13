@@ -80,7 +80,6 @@ await test("levels by the weakest figure; an unknown figure is not held against;
   assert.equal(R.levelOf(info(16, 32, 20)), "minimum", "the disk decides");
   const full = R.requirementsLines(info(8, 16, 30)).join("\n");
   assert.match(full, /ESTIMATES/); assert.match(full, /stay on|awake/i);
-  assert.ok(R.compactLines(info(8, 16, 30)).length >= 2);
   const m = R.machineInfo({ cpus: () => [{ model: "A  B" }, {}], totalmem: () => 16 * 1024 ** 3, statfs: () => ({ bavail: 10, bsize: 1024 ** 3 }) });
   assert.deepEqual([m.cores, m.cpu, m.ramGb, m.freeDiskGb], [2, "A B", 16, 10]);
   assert.equal(R.machineInfo({ statfs: () => { throw new Error("x"); } }).freeDiskGb, null);
@@ -129,8 +128,8 @@ await test("lists only the files that exist, with size and length; the facts cou
   const f = step3Facts({ plan, slowed: { windows: [1, 2], minFactorUsed: 0.9, addedSec: 1.5 }, voiceCopy: { converted: 2, total: 4, engine: "seed-vc" }, tierLine: "T", cap: 1.5, preview: true });
   assert.match(f[0], /5 Urdu sentence\(s\): 2 at normal speed · 2 sped up .* 1 used part of a silence · 1 cut off/);
   assert.match(f.join("\n"), /Picture slowed in 2 stretch/); assert.match(f.join("\n"), /preview/);
-  const rep = stepReport({ title: "x", files: ["/o/a.mp3"], facts: ["F"], tookSec: 5, machine: { cores: 8, cpu: "", ramGb: 16, freeDiskGb: 40, platform: "linux" }, fsImpl }).join("\n");
-  assert.match(rep, /REPORT — x/); assert.match(rep, /a\.mp3/); assert.match(rep, /Time taken/); assert.match(rep, /Recommended computer/);
+  const rep = stepReport({ title: "x", files: ["/o/a.mp3"], facts: ["F"], tookSec: 5, fsImpl }).join("\n");
+  assert.match(rep, /REPORT — x/); assert.match(rep, /a\.mp3/); assert.match(rep, /Time taken/); assert.doesNotMatch(rep, /This computer/); // the machine is shown once, at the start of the tool (and in Settings), never after each operation
 });
 
 console.log(`\n${passed} tests passed`);

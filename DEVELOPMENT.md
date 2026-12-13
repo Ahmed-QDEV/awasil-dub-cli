@@ -33,7 +33,8 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   wav2lip_io.py            v1.2.0 (+ enhance() in v1.2.1): the helper copied beside inference.py as awasil_io.py (probe, Reader, Writer, blend; env AWASIL_CRF / AWASIL_PRESET / AWASIL_FEATHER)
   fitting.js                v1.0.0: BALANCED fitting by EFFORT e (0..1, step 0.1): speed 1+e(cap-1) and silence e·half are used together, the picture joins after e>0.4; the smallest e that fits per sentence; planBalanced raises only still-cut sentences (and their 2 predecessors). Forced shares go to planSchedule (minTempos, forceBorrows) and planWithSlowdown (initFactors)
   preview.js                v1.0.0: pickPreviewWindow — the ~30 s stretch with most Urdu sentences, whole sentences only (pure); workflow/preview.js runs it
-  requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines, compactLines
+  requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines (the Settings screen only; the start of the tool prints hardwareLines)
+  finalLine.js              v1.2.3: the LAST line of an operation — pure builders returning {ok, text} (lipSyncRun, transcribeDone, requestReady, audioMade, dubDone, composeDone, installDone, exportDone) + groupFailures/rangeText/commonReason; printed with say.final (✔ green / ⚠ yellow)
   summary.js                v1.0.0: the simple terminal report (stepReport, step3Facts) — also appended to timing_report.txt and printed at the end of step-4 operations
   (captions/ownText.js)     v1.0.0: Urdu cues for a tool-dubbed video from the tool's own translation + plan_fit.json timing (no Whisper)
   (src/utils/python.js)     picks the Python that really has the modules for helper scripts (DUB_PYTHON, py -3, python, python3)

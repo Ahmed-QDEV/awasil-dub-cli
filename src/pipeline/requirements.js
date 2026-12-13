@@ -90,13 +90,3 @@ export function requirementsLines(info) {
   if (info) out.push("", "THIS COMPUTER:", ...assessLines(info).map((x) => `   ${x}`), `   → level reached: ${{ below: "BELOW the minimum", minimum: "minimum", recommended: "recommended", comfortable: "comfortable" }[levelOf(info)]}`);
   return out;
 }
-
-/** A few lines for the start of step 1 (always shown: the figures are part of the interface). */
-export function compactLines(info) {
-  const lv = levelOf(info);
-  const r = PROFILES.recommended;
-  return [
-    `Recommended computer (estimate): ${r.cores}+ cores · ${r.ramGb} GB memory · ${r.freeDiskGb} GB free disk · no graphics card needed · it must stay on and awake — EXCEPT copying the speaker's voice with Seed-VC, which needs an NVIDIA card in practice (about 2 hours for 1 minute of speech on a CPU, measured). Details: Settings → Recommended computer.`,
-    `This computer: ${info.cores ?? "?"} cores · ${info.ramGb} GB memory · ${info.freeDiskGb == null ? "?" : info.freeDiskGb} GB free — ${lv === "below" ? "BELOW the minimum: expect failures or very long waits; use the medium text model" : lv === "minimum" ? "enough to work, slowly (use the medium text model)" : "meets the recommended level"}.`,
-  ];
-}

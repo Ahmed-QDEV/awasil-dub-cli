@@ -1,4 +1,4 @@
-# Awasil Dub CLI — v1.2.2
+# Awasil Dub CLI — v1.2.3
 
 Replaces the **speech of one language** in a video (or audio file) with **Urdu speech**. By default that language is English and the language left alone is Arabic, but both are settings: **18 languages** can be dubbed and many more can be left untouched (see *Which languages*). **Tested so far only with English, Arabic and Urdu**; the other languages are supported by design but are untested. Everything else in the original audio — the ignored language (e.g. Arabic recitation), the Salam greeting, pauses, music, any other sound —
 stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
@@ -26,6 +26,8 @@ Step 1 starts with the one cleaning question (default **No**; the last answer be
 **The clock:** the tool prints the machine's time once when it starts (`🕐 The tool started at YYYY-MM-DD HH:MM:SS`). After every processing or download operation it prints ONE line with a clock icon: `🕐 <what> — started HH:MM:SS · ended HH:MM:SS (took 3m 12s)`. Nothing is printed when an operation starts; a failed operation ends with `stopped by an error` and the time.
 
 **Wav2Lip picture quality:** Settings → *Wav2Lip picture quality* (standard / high (default) / maximum). The tool patches its own copy of Wav2Lip so the picture is not pushed through a lossy intermediate file, the source's colour labels are kept (same colours as the original), and the mouth is blended with a soft edge. The mouth model itself works at 96×96 pixels, so some softness is inherent. HDR / 10-bit videos get a warning before lip-sync.
+
+**Clearer screens (1.2.3):** every download, install or processing operation ends with ONE summary line — ✔ it went as planned, ⚠ something needs you — saying what happened and what to do next; the machine's lines are shown once, at the start; the menus are numbered once; fewer repeated questions. Wav2Lip works again with newer ffmpeg builds.
 
 **Smoother dubbing (1.2.2):** English stretches separated by 0.5 s or less (with nothing kept between them) are dubbed as ONE line — one translation, one voice take — so the speech does not sound chopped; and when a sentence is too long, the pauses the voice makes at commas and full stops are shortened (never below 0.18 s) before the voice is sped up. Both are in Settings → Fitting.
 
