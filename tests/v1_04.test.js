@@ -127,16 +127,13 @@ await test("the main menu's names carry no '1  ', '4  ', 'S  ', 'Q  ' of their o
   assert.doesNotMatch(main, /name: [`"][0-9SQ]  /);
   for (const n of ["Transcribe a video", "Review / edit the transcript", "I have the Urdu translation", "Video editing", "Settings", "Quit"]) assert.ok(main.includes(`name: ${n === "Transcribe a video" ? "`" : '"'}${n}`), n);
 });
-await test("a long option is cut with '…' to the width of the window, so every option is exactly ONE row and the redraw never erases the line above the menu", () => {
-  assert.equal(M.fit("abcdef", 4), "abc…"); assert.equal(M.fit("abc", 4), "abc"); assert.equal(M.fit("abc", Infinity), "abc");
-  const items = [{ name: "short", value: 1 }, { name: "x".repeat(200), value: 2 }];
-  for (const columns of [40, 80, 120]) {
-    const lines = M.menuLines({ message: "Pick", items, cursor: 1, columns });
-    const rows = lines.slice(1); // the first line is the question (it may wrap and is counted by the screen code)
-    assert.ok(rows.every((l) => [...l].length <= columns - 1), `columns ${columns}: ${rows.map((l) => [...l].length)}`);
-  }
-  const wide = M.menuLines({ message: "Pick", items, cursor: 0 });
-  assert.ok(wide.some((l) => l.includes("x".repeat(200))), "without a width nothing is cut");
+await test("a long option is NOT cut: it wraps and stays readable; the rows it takes are counted by terminal cells (wide characters count 2), so the redraw erases exactly the menu", () => {
+  const long = "x".repeat(200);
+  const lines = M.menuLines({ message: "Pick", items: [{ name: "short", value: 1 }, { name: long, value: 2 }], cursor: 1 });
+  assert.ok(lines.some((l) => l.includes(long)), "the full text is kept");
+  assert.equal(M.rowsOf(["a".repeat(80)], 80), 1); assert.equal(M.rowsOf(["a".repeat(81)], 80), 2); assert.equal(M.rowsOf(["a".repeat(200)], 80), 3);
+  assert.equal(M.rowsOf(["界".repeat(41)], 80), 2, "wide characters take two cells"); assert.equal(M.rowsOf([""], 80), 1);
+  assert.equal(M.rowsOf(["\x1b[32m" + "a".repeat(80) + "\x1b[0m"], 80), 1, "colour codes take no room");
 });
 await test("fewer repeated questions: one video → no 'Which video?'; an API voice chosen at the provider → no second 'Copy the speaker's voice?'; the sample is the video itself, not a typed path; the lip-sync menu has its own title", () => {
   const st = read("src/workflow/stages.js");

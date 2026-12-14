@@ -48,8 +48,14 @@ export function startIndex(items, def) {
 }
 
 const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;]*m/g, "");
-/** How many terminal rows these lines take (long lines wrap). Pure. */
-export const rowsOf = (lines, columns) => lines.reduce((a, l) => a + Math.max(1, Math.ceil([...stripAnsi(l)].length / Math.max(20, columns || 80))), 0);
+/** Terminal cells of one character: wide characters (CJK, most emoji) take 2, combining marks 0, the rest 1. Pure. */
+export const cellWidth = (ch) => {
+  const c = ch.codePointAt(0);
+  if (c >= 0x300 && c <= 0x36f || c === 0x200d || c >= 0xfe00 && c <= 0xfe0f) return 0;
+  return c >= 0x1100 && (c <= 0x115f || c >= 0x2e80 && c <= 0xa4cf || c >= 0xac00 && c <= 0xd7a3 || c >= 0xf900 && c <= 0xfaff || c >= 0xfe30 && c <= 0xfe6f || c >= 0xff00 && c <= 0xff60 || c >= 0x1f300 && c <= 0x1faff) ? 2 : 1;
+};
+/** How many terminal rows these lines take: long lines WRAP onto the next row and all their text stays readable; the count decides how far up the menu is erased. Pure. */
+export const rowsOf = (lines, columns) => lines.reduce((a, l) => a + Math.max(1, Math.ceil([...stripAnsi(l)].reduce((w, ch) => w + cellWidth(ch), 0) / Math.max(10, columns || 80))), 0);
 
 /** Cuts a plain text to `max` visible characters, ending with "…". Pure. */
 export const fit = (text, max) => { const a = [...String(text)]; return !Number.isFinite(max) || a.length <= max ? String(text) : `${a.slice(0, Math.max(1, max - 1)).join("")}…`; };
