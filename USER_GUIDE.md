@@ -208,6 +208,7 @@ LatentSync is a newer model that redraws the mouth at 256 × 256 (version 1.5) o
 2. You send every clip to the lip-sync service, and save the result in `lipsync/done/` **with the same name** (`seg_001.mp4` …).
 3. "Put the lip-synced clips back": the tool assembles the original video, replacing only the frames of those clips, and the audio is always our dubbed audio. What was not returned keeps its original frames.
 - The step needs stage 3 to be finished and the source to be a video. And the re-encoding in the assembly takes time on a long video.
+- **Doing the lip-sync again (new in 1.2.3).** When the lip-synced video of a dub is already made and up to date, choosing lip-sync (on this computer or through a service) asks whether to do it again from the start (default No). Yes starts a new run: the first video stays as it is, the first results are kept in `lipsync/done (1)` (and `_jobs (1).json`), and the new video is saved as `<dub name>_lipsync (2).mp4` (then `(3)` …). Nothing is deleted. Use it, for example, after changing the face-enhancement level or the engine.
 - **I did not try any real lip-sync service** (limits on length and prices change); test a short clip first.
 
 ## API automation (completely optional)

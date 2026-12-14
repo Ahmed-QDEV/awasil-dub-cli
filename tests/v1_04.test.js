@@ -6,6 +6,8 @@ import { spawnSync } from "node:child_process";
 import * as FL from "../src/pipeline/finalLine.js";
 import * as WP from "../src/pipeline/wav2lipPatch.js";
 import * as M from "../src/utils/numberedMenuCore.js";
+import * as R from "../src/pipeline/lipsyncRuns.js";
+import { describeDub } from "../src/pipeline/naming.js";
 
 let passed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { console.log(`  ✗ ${name}\n    ${e.stack || e}`); process.exitCode = 1; } }
@@ -143,6 +145,40 @@ await test("fewer repeated questions: one video → no 'Which video?'; an API vo
   assert.match(st, /async function askVoiceSample\(sample, video\)/);
   assert.match(st, /askMenu\("Lip-sync — which way\?"/);
   assert.match(st, /lipVideoUpToDate\(ctx, manifest\)/);
+});
+
+console.log("lip-sync again — the first result stays, the new one gets (2)");
+await test("names: run 1 is '<dub>_lipsync.mp4', the next runs are '<dub>_lipsync (2).mp4', '(3)' …; the run number comes from the archived folders", () => {
+  assert.equal(R.lipName("dub_ur_x"), "dub_ur_x_lipsync.mp4"); assert.equal(R.lipName("dub_ur_x", 2), "dub_ur_x_lipsync (2).mp4"); assert.equal(R.lipName("dub_ur_x", 3), "dub_ur_x_lipsync (3).mp4");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "runs-"));
+  assert.equal(R.runNumber(d), 1); assert.equal(R.runNumber(path.join(d, "missing")), 1);
+  fs.mkdirSync(path.join(d, "done (1)")); assert.equal(R.runNumber(d), 2);
+  fs.mkdirSync(path.join(d, "done (2)")); fs.mkdirSync(path.join(d, "done (x)")); assert.equal(R.runNumber(d), 3);
+});
+await test("archiveResults keeps the results and the job list aside (nothing is deleted) and leaves an empty done/ for the new run; twice → '(1)' then '(2)'", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "runs-"));
+  fs.mkdirSync(path.join(d, "done")); fs.writeFileSync(path.join(d, "done", "seg_001.mp4"), "one"); fs.writeFileSync(path.join(d, "_jobs.json"), "{}"); fs.writeFileSync(path.join(d, "seg_001.mp4"), "clip");
+  const a = R.archiveResults(d);
+  assert.deepEqual(a, { run: 1, moved: ["done (1)", "_jobs (1).json"] });
+  assert.equal(fs.readFileSync(path.join(d, "done (1)", "seg_001.mp4"), "utf8"), "one");
+  assert.deepEqual(fs.readdirSync(path.join(d, "done")), []); assert.ok(!fs.existsSync(path.join(d, "_jobs.json"))); assert.ok(fs.existsSync(path.join(d, "seg_001.mp4")), "the cut clips are shared by every run");
+  assert.equal(R.runNumber(d), 2);
+  fs.writeFileSync(path.join(d, "done", "seg_001.mp4"), "two"); // the second run's result
+  const b = R.archiveResults(d);
+  assert.deepEqual(b, { run: 2, moved: ["done (2)"] }); assert.equal(fs.readFileSync(path.join(d, "done (1)", "seg_001.mp4"), "utf8"), "one"); assert.equal(R.runNumber(d), 3);
+  assert.deepEqual(R.archiveResults(d), { run: 3, moved: [] }, "an empty done/ has nothing to keep");
+});
+await test("the list of dubbed videos names a '(2)' run: 'Urdu dub · … · lip-sync (2)'", () => {
+  assert.equal(describeDub("dub_ur_api_eq_room_std_lipsync"), describeDub("dub_ur_api_eq_room_std_lipsync (2)").replace(" (2)", ""));
+  assert.match(describeDub("dub_ur_api_eq_room_std_lipsync (2)"), /lip-sync \(2\)$/);
+});
+await test("the flow: asked only when the video is up to date (never 'nothing to do'), 'No' changes nothing, the results are moved only when the new run really starts", () => {
+  const st = read("src/workflow/stages.js");
+  assert.match(st, /\(c === "local" \|\| c === "api"\) && \(await askRedo\(ctx\)\) === "stop"/);
+  assert.match(st, /Do the lip-sync of this video again from the start\?/);
+  assert.doesNotMatch(st, /Nothing to do/);
+  assert.equal((st.match(/startRedo\(ctx\);\n  const todo = pendingSegments/g) || []).length, 2, "both the local and the service flow start the new run before they count the clips");
+  assert.match(st, /lipName\(job\.dubBase \|\| "dub_fit", runNumber\(dir\)\)/, "the video of a run is named after the run");
 });
 
 console.log(`\n${passed} passed${process.exitCode ? " — WITH FAILURES" : ""}`);

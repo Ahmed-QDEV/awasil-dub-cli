@@ -48,6 +48,7 @@ import { enhanceOn, enhanceWeight, enhanceLevelOf, enhanceEnv, checkGfpgan, setu
 import { latentSyncVariant, localEngineChoices, latentSyncDirOf, latentSyncEnvDirOf, checkLatentSync, setupCommands as latentSyncCommands, runLatentSync, findLatentSyncPython, LATENTSYNC_COMMIT, LATENTSYNC_PYTHON_OK } from "../pipeline/latentSyncSetup.js";
 import { cachedGpu } from "../utils/hardware.js";
 import { LIPSYNC_PROVIDERS, SYNC_FALLBACK_MODELS, HEYGEN_RATES } from "../api/lipsyncProviders.js";
+import { lipName, runNumber, archiveResults } from "../pipeline/lipsyncRuns.js";
 import { runLipsyncApi, pendingSegments, describeUpload, jobsPath } from "../api/lipsyncRun.js";
 import { planSchedule } from "../pipeline/schedule.js";
 import { analyzeTiming, formatReport } from "../pipeline/report.js";
@@ -990,6 +991,7 @@ export async function lipSync({ jobId } = {}) {
   if (!c) return;
   const ctx = { job, s, vid, mixWav, dir };
   try {
+    if ((c === "local" || c === "api") && (await askRedo(ctx)) === "stop") return;
     if (c === "export") {
       // Batch v0.11.0: cutting again wipes lipsync/ (returned clips and the job list too) — never without asking
       const hasResults = fs.existsSync(path.join(dir, "done")) && fs.readdirSync(path.join(dir, "done")).length > 0;
@@ -1036,24 +1038,53 @@ async function composeBack({ job, vid, mixWav, dir }) {
   const { found, missing } = findDone(manifest, dir, fs);
   if (!found.length) return say.warn(`No returned clips found. Put them in:  ${say.path(path.join(dir, "done"))}  (same names: seg_001.mp4 …).`);
   if (missing.length) say.warn(`${missing.length} clip(s) have no lip-synced version yet (${missing.slice(0, 10).join(", ")}${missing.length > 10 ? " …" : ""}): they keep their original frames.`);
-  const lipName = `${job.dubBase || "dub_fit"}_lipsync.mp4`; // the lip-sync of the newest dub: its name says what it is
-  const out = jobPath(job, "output", lipName);
+  const outName = lipName(job.dubBase || "dub_fit", runNumber(dir)); // the lip-sync of the newest dub: its name says what it is; a later run is "… (2).mp4"
+  const out = jobPath(job, "output", outName);
   await T("Putting the lip-synced clips back", () => composeLipsync({ sourceVideo: timelineVideoOf(job), dubWav: mixWav, clips: found, video: vid, workDir: jobPath(job, "work", "compose"), outPath: out, onProgress: status }));
   status(null);
   say.plain("\n" + stepReport({ title: "lip-sync (step 4)", files: [out], facts: [`${found.length} clip(s) lip-synced${missing.length ? `, ${missing.length} kept their original frames` : ""}. The file is in output/ next to its dub.`] }).join("\n"));
-  say.final(FL.composeDone({ file: lipName, lipsynced: found.length, kept: missing.length }));
+  say.final(FL.composeDone({ file: outName, lipsynced: found.length, kept: missing.length }));
 }
 
-/** v1.2.3: the lip-synced video is already there and newer than every clip result and the dub it was made from → nothing to redo. */
+/** v1.2.3: the lip-synced video of the CURRENT run is already there and newer than every clip result and the dub → null, else its path. */
 function lipVideoUpToDate({ job, mixWav, dir }, manifest) {
   try {
-    const out = jobPath(job, "output", `${job.dubBase || "dub_fit"}_lipsync.mp4`);
+    const out = jobPath(job, "output", lipName(job.dubBase || "dub_fit", runNumber(dir)));
     if (!fs.existsSync(out)) return null;
     const t = fs.statSync(out).mtimeMs;
     const inputs = [mixWav, ...findDone(manifest, dir, fs).found.map((f) => f.doneFile)].filter(Boolean);
     const newest = Math.max(...inputs.map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }));
     return t >= newest ? out : null;
   } catch { return null; }
+}
+
+/**
+ * v1.2.3: the lip-synced video of this dub is already made and up to date → ask whether to do it all again (a new run). Nothing is deleted: the first video and its
+ * clips' results stay; the new video is "… (2).mp4". "stop" = the person kept the existing one. The results are moved only when the new run really starts (`ctx.redo`).
+ */
+async function askRedo(ctx) {
+  const { job, dir } = ctx;
+  if (!fs.existsSync(path.join(dir, "segments.json"))) return "go";
+  const manifest = readJson(job, "lipsync/segments.json");
+  if (pendingSegments(manifest, dir).length) return "go";
+  const ready = lipVideoUpToDate(ctx, manifest);
+  if (!ready) return "go"; // the video is missing or older than its clips: it is built again by the normal flow
+  const n = runNumber(dir);
+  const next = lipName(job.dubBase || "dub_fit", n + 1);
+  if (!(await askConfirm(`The lip-synced video is already made: ${path.basename(ready)}. Do the lip-sync of this video again from the start? (the first result stays untouched; the new one is saved as ${next})`, false))) {
+    say.final({ ok: true, text: `Kept: ${path.basename(ready)} in output/ — nothing was changed.` });
+    return "stop";
+  }
+  ctx.redo = true;
+  return "go";
+}
+
+/** v1.2.3: at the moment a new run really starts: the first run's results are kept aside, the new run starts with an empty lipsync/done/. */
+function startRedo(ctx) {
+  if (!ctx.redo) return;
+  ctx.redo = false;
+  const r = archiveResults(ctx.dir);
+  say.info(`Starting again. The first results are kept in lipsync/${r.moved.join(" and lipsync/") || "done"}; the new video will be ${lipName(ctx.job.dubBase || "dub_fit", r.run + 1)}.`);
 }
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
@@ -1110,11 +1141,9 @@ async function lipsyncApiFlow(ctx) {
   const model = await askMenu(fromService ? "Models this service offers" : "Modes / models (from the service's documentation — it has no list to ask)", ordered.map((m) => ({ name: `${m.name}${m.version ? ` ${m.version}` : ""}${m.description ? ` — ${m.description}` : ""}${m.name === s.lipsyncModel ? "   (last used)" : ""}`, value: m.name })));
   s = saveSettings({ lipsyncModel: model });
 
+  startRedo(ctx);
   const todo = pendingSegments(manifest, dir);
-  if (!todo.length) { // every clip has its result: rebuild the video only when it is missing or older
-    const ready = lipVideoUpToDate(ctx, manifest);
-    return ready ? say.final({ ok: true, text: `Nothing to do: every clip already has its lip-synced result and the video is up to date — ${path.basename(ready)} in output/.` }) : composeBack(ctx);
-  }
+  if (!todo.length) return composeBack(ctx); // every clip has its result: the video is only built again (it was missing or older than they are)
   const up = describeUpload(todo, dir);
   const oversize = todo.filter((g) => fs.statSync(path.join(dir, g.file)).size >= (provider.directLimit ?? Infinity));
   if (oversize.length) say.warn(`${oversize.length} clip(s) are too big for ${provider.label}'s direct upload (${mb(provider.directLimit)}): ${oversize.slice(0, 10).map((g) => g.n).join(", ")}. They will fail. Set a shorter “lipsyncMaxSegSec” in settings.json (e.g. 20) and cut the clips again.`);
@@ -1215,12 +1244,9 @@ async function wav2lipFlow(ctx, s) {
 async function runLocalClips(ctx, { name, key, note, hint, run }) {
   const { job, dir } = ctx;
   const manifest = readJson(job, "lipsync/segments.json");
+  startRedo(ctx);
   const todo = pendingSegments(manifest, dir);
-  if (!todo.length) { // v1.2.3: every clip has its result: rebuild the video only when it is missing or older than they are (it took about half a minute each time)
-    const ready = lipVideoUpToDate(ctx, manifest);
-    if (ready) return say.final({ ok: true, text: `Nothing to do: every clip already has its lip-synced result and the video is up to date — ${path.basename(ready)} in output/. (Delete a clip in lipsync/done/ to redo it.)` });
-    return composeBack(ctx);
-  }
+  if (!todo.length) return composeBack(ctx); // every clip has its result: the video is only built again (it was missing or older than they are)
   const secs = todo.reduce((a, g) => a + g.duration, 0);
   say.plain(`\n${todo.length} clip(s), ${formatDuration(secs)} of video to lip-sync on this computer (${note}). Nothing is uploaded.`);
   if (hint) say.info(hint);

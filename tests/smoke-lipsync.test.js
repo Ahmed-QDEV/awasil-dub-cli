@@ -161,6 +161,21 @@ globalThis.__ANSWERS = [
   } },
   { match: /Put the lip-synced clips back/, value: true },
   ...leaveCaptions(),
+  // ---- v1.2.3: the video is already lip-synced → the tool ASKS whether to do it again (it no longer says "nothing to do"). "No" keeps everything.
+  ...enterLipSync(),
+  { match: /Lip-sync — which way/, value: "api" },
+  { match: /Do the lip-sync of this video again from the start\? .*_lipsync \(2\)\.mp4/, value: false },
+  ...leaveCaptions(() => { assert.equal(heygenCalls().filter((h) => h.url.endsWith("/v3/lipsyncs") && h.method === "POST").length, 2, "No → nothing was sent again"); }),
+  // ---- "Yes" → a NEW run: the first results are kept aside, the new video is "… (2).mp4", the first video is untouched
+  ...enterLipSync(),
+  { match: /Lip-sync — which way/, value: "api" },
+  { match: /Do the lip-sync of this video again from the start\?/, value: true },
+  { match: /Which lip-sync service/, value: "heygen" },
+  { match: /Modes \/ models/, value: "speed" },
+  { match: /Send them to .* now/, value: true },
+  { match: /Try only the FIRST clip first/, value: false },
+  { match: /Put the lip-synced clips back/, value: true },
+  ...leaveCaptions(),
   { match: /What do you want to do/, value: "q" },
 ];
 const { main } = await import(pathToFileURL(path.join(proj, "src", "index.js")).href);
@@ -172,10 +187,15 @@ try { await main({ captions: { deps: { dryRun: true, retryDelayMs: 0, root: proj
 if (globalThis.__ANSWERS.length) console.error(captured.join("\n").slice(-2500));
 assert.equal(globalThis.__ANSWERS.length, 0, `unused answers: ${globalThis.__ANSWERS.map((a) => a.match)}`);
 const creates = heygenCalls().filter((h) => h.url.endsWith("/v3/lipsyncs") && h.method === "POST");
-assert.equal(creates.length, 2, "one clip per Urdu stretch, each created once");
+assert.equal(creates.length, 4, "one clip per Urdu stretch, each created once per run (2 runs)");
 const doneFiles = fs.readdirSync(J("operations", "lipsync", "done")).sort();
-assert.deepEqual(doneFiles, ["seg_001.mp4", "seg_002.mp4"]);
+assert.deepEqual(doneFiles, ["seg_001.mp4", "seg_002.mp4"], "the second run's results");
+assert.deepEqual(fs.readdirSync(J("operations", "lipsync", "done (1)")).sort(), ["seg_001.mp4", "seg_002.mp4"], "the first run's results were kept, not deleted");
+assert.ok(fs.existsSync(J("operations", "lipsync", "_jobs (1).json")) && fs.existsSync(J("operations", "lipsync", "_jobs.json")), "the first run's job list was kept aside");
 assert.ok(fs.existsSync(dubOut("mp4", true)), "the lip-synced video was put together");
+assert.ok(fs.existsSync(dubOut("mp4", true).replace(/_lipsync\.mp4$/, "_lipsync (2).mp4")), "the second run is saved as '… (2).mp4' and the first video is untouched");
+assert.match(captured.join("\n"), /Kept: dub_\S+_lipsync\.mp4 in output\/ — nothing was changed\./);
+assert.ok(!/Nothing to do/.test(captured.join("\n")), "the tool never says 'nothing to do' — it asks");
 const { probeDuration } = await import(pathToFileURL(path.join(proj, "src", "utils", "ffmpeg.js")).href);
 assert.ok(Math.abs((await probeDuration(dubOut("mp4", true))) - 9) < 0.2, "the video keeps its length");
 assert.ok(heygenCalls().every((h) => h.headers["X-Api-Key"] === HK), "the key went only to HeyGen's API address");
@@ -187,5 +207,6 @@ assert.match(captured.join("\n"), /Rough estimate/);
 // v1.2.3: every operation ends with ONE summary line (✔/⚠ + what happened + what next); the lip-synced video's line is the very last line of that operation
 assert.match(captured.join("\n"), /✔ .*lip-sync finished: all 2 clips done/);
 assert.match(captured.join("\n"), /✔ .*_lipsync\.mp4 is ready — all 2 clips lip-synced/);
+assert.match(captured.join("\n"), /✔ .*_lipsync \(2\)\.mp4 is ready — all 2 clips lip-synced/);
 assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, "settings.json"), "utf8")).lipsyncProvider, "heygen");
 console.log("smoke-lipsync test passed — key → modes → estimate → consent No sends nothing → Yes → ONE clip first → the rest → dub_fit_lipsync.mp4");

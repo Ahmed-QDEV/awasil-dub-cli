@@ -26,8 +26,10 @@ export function dubBaseName({ source, copy, style, slowed, tone, room } = {}) {
 const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice blocks", own: "your own audio", tts: "Urdu voice", eq: "tone matched", room: "room matched", seedvc: "voice copied with Seed-VC", meanvc2: "voice copied with MeanVC2", natgeo: "National Geographic style", std: "standard style", slowed: "picture slowed", lipsync: "lip-sync", fit: "" };
 
 /** "dub_ur_local_seedvc_natgeo_slowed_lipsync" → "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync". */
-export function describeDub(stem) {
+export function describeDub(stem0) {
+  const run = /^(.*) \((\d+)\)$/.exec(String(stem0)); // v1.2.3: "…_lipsync (2)" is the second run of the lip-sync of the same dub
+  const stem = run ? run[1] : stem0;
   const bits = String(stem).split("_").slice(1).filter((b) => b !== "ur" && !CODES.includes(b)).map((b) => WORDS[b]).filter(Boolean);
   const code = String(stem).split("_")[1];
-  return [`${CODE_NAMES[code] || "Urdu"} dub`, ...bits].join(" · ");
+  return [`${CODE_NAMES[code] || "Urdu"} dub`, ...bits].join(" · ") + (run ? ` (${run[2]})` : "");
 }
