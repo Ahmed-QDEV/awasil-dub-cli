@@ -36,6 +36,10 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines (the Settings screen only; the start of the tool prints hardwareLines)
   lipsyncRuns.js            v1.2.3: a new lip-sync run keeps the first result: lipName, runNumber, archiveResults (done → "done (n)", _jobs.json → "_jobs (n).json"); the new video is "<dub>_lipsync (2).mp4"
   (src/utils/setupPlan.js)  v1.4.0: the pure plan of the Windows installer: planSteps (what is missing), WINGET ids (kept in step with install.ps1), startBatContent, shortcutScript, setupFinal. scripts/setup.mjs runs it (dry run: AWASIL_SETUP_DRYRUN=1); install.ps1 + Install.bat only install the programs Node itself needs
+  (src/web/session.js)      v1.5.0: the state of a web session without network code: lines, one open question, answers (a menu answer = index → the choice's value), the full transcript (secrets masked), snapshot for reloads
+  (src/web/server.js)       v1.5.0: 127.0.0.1 server (random key, Host and Origin checks): page, server-sent events, answers, transcript, folder listing; openCommand / openBrowser; listFolder
+  (src/web/index.html)      v1.5.0: the page (one file, no libraries; text only through textContent; "Copy terminal" button in the header)
+  (src/web/start.js)        v1.5.0: startWebMode — server + browser + ui.js useWebFrontend(session); main() calls it for --web and finishes it at Quit. ui.js is the ONLY place that prints or asks, so every flow works unchanged in both frontends
   safeNames.js              v1.3.0: the never-replace rule: freeName / freeStem (" (2)", " (3)"), latestLipVideo, nextLipName — numbers come from the files that exist, never from a counter
   resultCache.js            v1.3.0: content-hash keys (digestFile, makeKey), lipsync/_cache/{stage1,final}, atomic ".part" copies; nothing in it is deleted
   lipsyncTag.js             v1.3.0: what a lip-synced video was made with (wav2lipTag, latentSyncTag, serviceTag, sameTag, describeTagChange) → settings-aware "again"

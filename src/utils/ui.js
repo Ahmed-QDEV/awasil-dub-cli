@@ -12,6 +12,10 @@ import { hintLines } from "./friendlyErrors.js";
 let scripted = null;
 export function useScriptedAnswers(script, log) { scripted = script ? scriptedPrompt(script, log) : null; }
 const prompt = (qs) => (scripted ? scripted(qs) : inquirer.prompt(qs));
+// v1.5.0: with the web frontend on (src/web/session.js), every line and every question goes to the browser page instead of the terminal.
+let web = null;
+export function useWebFrontend(session) { web = session; }
+export const webActive = () => web !== null;
 import { getSettings } from "../settings.js";
 
 // ------------------------------------------------------------------------------------------
@@ -65,6 +69,7 @@ function stopTimer() {
 
 /** One self-updating status line with an animation (cleared and stopped by status(null)). */
 export function status(text) {
+  if (web) return web.status(text);
   if (!process.stdout.isTTY) return text && console.log(chalk.gray(text));
   if (!text) {
     stopTimer();
@@ -103,39 +108,48 @@ const out = (s) => {
   console.log(colourCommands(s));
 };
 
+/** One line (or several) to the screen: the terminal gets the coloured text, the web page gets the plain text and the kind (the page colours it). */
+const emit = (kind, plain, coloured) => {
+  if (!web) return out(coloured);
+  String(plain).split("\n").forEach((l) => web.line(isCommandLine(l) ? "cmd" : kind, l));
+};
+
 export const say = {
-  title: (t) => out("\n" + chalk.bold.cyan(t)),
-  info: (t) => out(chalk.gray(t)),
-  ok: (t) => out(chalk.green("✔ ") + t),
-  warn: (t) => out(chalk.yellow("⚠ ") + t),
+  title: (t) => emit("title", "\n" + t, "\n" + chalk.bold.cyan(t)),
+  info: (t) => emit("info", t, chalk.gray(t)),
+  ok: (t) => emit("ok", "✔ " + t, chalk.green("✔ ") + t),
+  warn: (t) => emit("warn", "⚠ " + t, chalk.yellow("⚠ ") + t),
   /** v1.2.3: the LAST line of an operation: {ok, text} from finalLine.js → ✔ (green) or ⚠ (yellow), always on its own line, nothing printed after it. */
-  final: (r) => out(r.ok ? chalk.green("✔ ") + chalk.bold(r.text) : chalk.yellow("⚠ ") + chalk.bold(r.text)),
+  final: (r) => emit(r.ok ? "final-ok" : "final-warn", (r.ok ? "✔ " : "⚠ ") + r.text, r.ok ? chalk.green("✔ ") + chalk.bold(r.text) : chalk.yellow("⚠ ") + chalk.bold(r.text)),
   // v1.3.0: under every error a plain "what is wrong / what to do" (friendlyErrors.js); the raw error above stays unchanged. Nothing matched → only the error.
   err: (t) => {
-    out(chalk.red("✖ ") + t);
+    emit("err", "✖ " + t, chalk.red("✖ ") + t);
     say.hint(t);
   },
   /** v1.3.0: the "what is wrong / what to do" lines for an error text (nothing when no rule matches); a command line keeps the yellow colour. */
-  hint: (t) => hintLines(t).forEach((l) => out(isCommandLine(l) ? l : chalk.gray(l))),
-  plain: (t = "") => out(t),
+  hint: (t) => hintLines(t).forEach((l) => emit("hint", l, isCommandLine(l) ? l : chalk.gray(l))),
+  plain: (t = "") => emit("plain", t, t),
   /** v1.0.0: one command to type, indented, yellow. Several lines → each one. */
-  cmd: (t) => String(t).split("\n").forEach((l) => out("  " + chalk.yellow(l))),
+  cmd: (t) => String(t).split("\n").forEach((l) => emit("cmd", "  " + l, "  " + chalk.yellow(l))),
   path: (t) => chalk.underline(t),
   /** v1.0.0: a clock line ("🕐 14:05:09 …") — the tool start, a step start, the end of every operation that took more than a minute. */
-  clock: (t) => out(chalk.gray("🕐 ") + chalk.gray(t)),
+  clock: (t) => emit("clock", "🕐 " + t, chalk.gray("🕐 ") + chalk.gray(t)),
   /** v1.2.1: one line of the computer's hardware at start; each kind has its own colour (processor cyan, memory magenta, graphics green). */
-  hardware: (kind, t) => out(kind === "cpu" ? chalk.cyan(`🖥  ${t}`) : kind === "ram" ? chalk.magenta(`🧠 ${t}`) : chalk.green(`🎮 ${t}`)),
+  hardware: (kind, t) => emit(kind === "cpu" ? "cpu" : kind === "ram" ? "ram" : "gpu", kind === "cpu" ? `🖥  ${t}` : kind === "ram" ? `🧠 ${t}` : `🎮 ${t}`,
+    kind === "cpu" ? chalk.cyan(`🖥  ${t}`) : kind === "ram" ? chalk.magenta(`🧠 ${t}`) : chalk.green(`🎮 ${t}`)),
 };
 /** v1.0.0: gray text for a menu line (the summary totals in Settings). */
 export const gray = (t) => chalk.gray(t);
 
 export function banner() {
+  if (web) return web.line("banner", "AWASIL DUB CLI  — replaces the English speech with Urdu; everything else stays as it is");
   console.log(chalk.bold.cyan("\n  AWASIL DUB CLI") + chalk.gray("  — replaces the English speech with Urdu; everything else stays as it is\n"));
 }
 
 /** `def` (v0.15.0, optional) = the value or the index the arrow starts on. */
 export async function askMenu(message, choices, def) {
   status(null); // Batch v0.9.0: the animation must never run under a question
+  if (web) return web.ask({ type: "menu", message, choices, def });
   const q = { type: "list", name: "v", message, choices: choices.map((c) => (c && c.danger ? { ...c, name: chalk.red(c.name) } : c)), pageSize: 12 };
   if (def !== undefined) q.default = def;
   // v1.2.0: with a real terminal every option shows its number and the arrow replaces the number (numberedMenu.js); scripted runs and pipes keep the plain list
@@ -143,18 +157,21 @@ export async function askMenu(message, choices, def) {
   const { v } = await prompt([q]);
   return v;
 }
-export async function askText(message, def = "") {
+export async function askText(message, def = "", extra = {}) {
   status(null); // Batch v0.9.0: the animation must never run under a question
+  if (web) return web.ask({ type: extra.type || "text", message, def, extensions: extra.extensions });
   const { v } = await prompt([{ type: "input", name: "v", message, default: def }]);
   return v.trim();
 }
 export async function askConfirm(message, def = true) {
   status(null); // Batch v0.9.0: the animation must never run under a question
+  if (web) return web.ask({ type: "confirm", message, def });
   const { v } = await prompt([{ type: "confirm", name: "v", message, default: def }]);
   return v;
 }
 export async function askNumber(message, def, { min = -Infinity, max = Infinity } = {}) {
   status(null); // Batch v0.9.0: the animation must never run under a question
+  if (web) return web.ask({ type: "number", message, def, min, max });
   const { v } = await prompt([{
     type: "input", name: "v", message, default: String(def),
     validate: (x) => (Number.isFinite(Number(x)) && Number(x) >= min && Number(x) <= max) || `Enter a number between ${min} and ${max}`,
@@ -163,11 +180,13 @@ export async function askNumber(message, def, { min = -Infinity, max = Infinity 
 }
 export async function askSecret(message) {
   status(null); // Batch v0.9.0: the animation must never run under a question
+  if (web) return web.ask({ type: "secret", message });
   const { v } = await prompt([{ type: "password", name: "v", message, mask: "*" }]);
   return v.trim();
 }
 export async function pause(message = "Press Enter to continue") {
   status(null); // Batch v0.9.0: the animation must never run under a question
+  if (web) { await web.ask({ type: "pause", message }); return; }
   await prompt([{ type: "input", name: "v", message }]);
 }
 
@@ -179,7 +198,7 @@ export function cleanPath(raw) {
 }
 export async function askFile(message, { extensions } = {}) {
   for (;;) {
-    const raw = await askText(message);
+    const raw = await askText(message, "", { type: "file", extensions });
     if (!raw) return null;
     const p = cleanPath(raw);
     if (!fs.existsSync(p) || !fs.statSync(p).isFile()) { say.err(`File not found: ${p}`); continue; }

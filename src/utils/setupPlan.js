@@ -41,7 +41,7 @@ export const describeFailure = (r) => (r?.error ? `${r.error.code ? r.error.code
  * The text of the double-click start file (CRLF; the folder of the file is the working folder). It installs what is missing BY ITSELF the first time
  * (so nobody has to type "npm install"), then starts the tool. Pure.
  */
-export const startBatContent = () => [
+export const startBatContent = (args = "") => [
   "@echo off",
   "cd /d \"%~dp0\"",
   "if not exist \"node_modules\\chalk\" goto setup",
@@ -56,7 +56,7 @@ export const startBatContent = () => [
   "where node >nul 2>nul",
   "if errorlevel 1 goto closeandretry",
   "if not exist \"node_modules\\chalk\" goto failed",
-  "node bin\\dub-cli.js",
+  `node bin\\dub-cli.js${args ? " " + args : ""}`,
   "echo.",
   "pause",
   "goto :eof",

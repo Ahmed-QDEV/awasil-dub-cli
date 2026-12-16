@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.4.0)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.5.0)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -290,3 +290,9 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 ## v1.4.0 additions
 
 - No data-format changes. New files in the tool's folder: `Install.bat`, `install.ps1`, `scripts/setup.mjs`, `Awasil Dub.bat`, `.gitattributes` (keeps the Windows files' line endings). Environment variable `AWASIL_SETUP_DRYRUN=1` makes `scripts/setup.mjs` print what is missing and change nothing.
+
+
+## v1.5.0 additions
+
+- No data-format changes. New command-line flag `--web`. Web endpoints (all need the `t` key printed at start; only `127.0.0.1`): `GET /` page, `GET /events` (server-sent events: `snapshot`, `line`, `status`, `ask`, `ask-closed`, `bye`), `POST /api/answer {id, value}` (a menu answer is the INDEX of the option; values stay in the tool), `GET /api/log` (the full transcript as text), `GET /api/ls?dir=&ext=` (folder listing; never file contents).
+- New start files: `Awasil Dub.bat` now starts with `--web`; `Awasil Dub (terminal).bat` is the previous behaviour.

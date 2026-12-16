@@ -12,7 +12,7 @@ call "%~dp0Install.bat"
 where node >nul 2>nul
 if errorlevel 1 goto closeandretry
 if not exist "node_modules\chalk" goto failed
-node bin\dub-cli.js
+node bin\dub-cli.js --web
 echo.
 pause
 goto :eof

@@ -42,12 +42,15 @@ if (steps.some((s) => s.id === "pip") && f._py) {
 }
 
 // the start file (kept if it exists) and the desktop shortcut (Windows only; kept if it exists)
-const bat = path.join(root, "Awasil Dub.bat");
-if (!fs.existsSync(bat)) fs.writeFileSync(bat, startBatContent());
-if (process.platform === "win32") {
-  const r = run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", shortcutScript({ target: bat, workDir: root })]);
-  if (r.error || r.status) say("The desktop shortcut could not be made; use “Awasil Dub.bat” in this folder.");
-  else say(String(r.stdout).includes("EXISTS") ? "The desktop shortcut already exists — kept." : "Desktop shortcut made: Awasil Dub.");
+// "Awasil Dub" opens the tool in the browser (the web page); "Awasil Dub (terminal)" is the same tool in the black window
+for (const [file, args, name] of [["Awasil Dub.bat", "--web", "Awasil Dub"], ["Awasil Dub (terminal).bat", "", "Awasil Dub (terminal)"]]) {
+  const bat = path.join(root, file);
+  if (!fs.existsSync(bat)) fs.writeFileSync(bat, startBatContent(args));
+  if (process.platform === "win32") {
+    const r = run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", shortcutScript({ target: bat, workDir: root, name })]);
+    if (r.error || r.status) say(`The desktop shortcut “${name}” could not be made; use “${file}” in this folder.`);
+    else say(String(r.stdout).includes("EXISTS") ? `The desktop shortcut “${name}” already exists — kept.` : `Desktop shortcut made: ${name}.`);
+  }
 }
 
 f = facts();

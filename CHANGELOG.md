@@ -13,6 +13,17 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
+## [1.5.0] — 2026-12-16 — Web page: the same tool in the browser, with a "Copy terminal" button
+
+- **Web frontend (new).** `Awasil Dub.bat` (or `node bin/dub-cli.js --web`) opens the tool in a browser page. Everything the terminal prints appears as coloured lines; every question is a control: menus as numbered buttons (click, ↑ ↓ + Enter, or type the number; the destroy entry is red), Yes/No buttons, text / number / hidden fields, a "Continue" button, and a file chooser (**Browse …** lists folders and only the accepted files). The time-left line shows as a live status under the log. Every step, setting and the automatic mode work unchanged because `ui.js` is the only place that prints or asks.
+- **"Copy terminal" button in the top corner (new).** Copies the whole session — every line, every question and the answer given — as text; "Save" downloads it. Keys typed into hidden fields are written as `********`. A page opened or reloaded later shows everything again, including the open question.
+- **Safe by design.** The server listens on `127.0.0.1` only, every request needs a random key from the printed address, the `Host` header and the `Origin` of every POST are checked, the page never receives the values behind menu options (an answer is the option's number), the page shows tool text only as text (never as HTML), and the folder chooser never sends file contents.
+- **Start files (changed).** `Awasil Dub.bat` now opens the web page; `Awasil Dub (terminal).bat` is the previous black-window start. The installer makes a desktop shortcut for each.
+- **Verification.** New `tests/v1_07.test.js` (session state, answers, transcript, secrets, folder listing, browser command, static checks of the page and `ui.js`) and `tests/smoke-web.test.js` (the real tool run with `--web` and driven like the page: refused requests, questions by index, settings groups with the red entry, the full transcript, the file chooser, reload snapshot, Quit stops the server). The page was also opened in a real Chrome here: menu rendering, keyboard selection, the folder chooser and the clipboard copy worked.
+- **Not tried.** Only Chrome, only on Linux; not on Windows, not in Edge or Firefox, not on a phone browser. The long installs (Wav2Lip, Seed-VC, GFPGAN, Python, Git) still write their progress into the terminal window, not the page. A run longer than 20000 lines keeps the newest 20000 in the page and the copy.
+
+Everything in 1.4.0 remains as it is.
+
 ## [1.4.0] — 2026-12-16 — Windows installer: one double-click, the first start installs by itself
 
 - **`Awasil Dub.bat` (new).** The double-click file. The first time it finds the tool's packages or Node.js missing, it runs `Install.bat` by itself and then starts the tool — nobody has to type `npm install`. If Node.js was installed in that same window, it says to close the window and open the file again (Windows only updates the program list for new windows).

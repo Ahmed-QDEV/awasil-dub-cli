@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.4.0)
+# Awasil Dub CLI — User Guide (v1.5.0)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -282,3 +282,13 @@ From Settings choose "Language to dub INTO". Urdu is the only one tried; Persian
 5. First visit: Settings → The tool → *Check everything*.
 
 If a new program was just installed and the tool says it cannot find it, close the window and open the shortcut again (Windows only updates the program list for new windows).
+
+
+## The web page (new in 1.5.0)
+
+- Double-click **`Awasil Dub.bat`**. Two windows appear: the black one (keep it open — closing it stops the tool) and your browser with the tool. `Awasil Dub (terminal).bat` is the same tool without the page.
+- Menus are lists of buttons: click one, or use ↑ ↓ and Enter, or type its number. Yes/No questions are two buttons. Where a file is needed, type or paste the path, or press **Browse …** and click through the folders.
+- **Copy terminal** (top right corner) copies EVERYTHING shown in this session — all lines, every question and the answer you gave — to the clipboard, so you can paste it into a message. Keys you typed into a hidden field are shown as `********`. **Save** puts the same text in a file.
+- Reload the page at any time: everything is shown again, including the question that is waiting.
+- If you quit the tool (Quit in the main menu) the page says so and the tool stops.
+- Limits: it works only on this computer; long installs (Wav2Lip, Seed-VC, GFPGAN) write their progress in the black window; the page was checked in Chrome only.

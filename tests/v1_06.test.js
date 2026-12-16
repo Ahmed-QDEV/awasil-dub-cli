@@ -56,7 +56,8 @@ await test("install.ps1 is ASCII with CRLF, installs through winget only what is
   assert.ok(!/Remove-Item|rm -|rmdir|del /i.test(t), "the installer deletes nothing");
   const bat = fs.readFileSync(path.join(root, "Install.bat"), "latin1");
   assert.ok(/-ExecutionPolicy Bypass -File "%~dp0install\.ps1"/.test(bat) && bat.includes("\r\n"));
-  assert.equal(fs.readFileSync(path.join(root, "Awasil Dub.bat"), "latin1"), SP.startBatContent());
+  assert.equal(fs.readFileSync(path.join(root, "Awasil Dub.bat"), "latin1"), SP.startBatContent("--web"), "the main start file opens the web page");
+  assert.equal(fs.readFileSync(path.join(root, "Awasil Dub (terminal).bat"), "latin1"), SP.startBatContent());
   assert.ok(bat.includes("if not defined AWASIL_FROM_START pause"), "no double pause when started from the start file");
   assert.match(read(".gitattributes"), /\*\.bat -text[\s\S]*\*\.ps1 -text/, "line endings are kept exactly in the archive");
 });

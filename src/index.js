@@ -11,6 +11,7 @@ import config from "./config.js";
 import { step1, step2, step3 } from "./workflow/stages.js";
 import { videoEditing } from "./captions/index.js";
 import { autopilot } from "./workflow/autopilot.js";
+import { startWebMode } from "./web/start.js";
 import { collectReadiness, rowLines, readinessFinal } from "./pipeline/readiness.js";
 import { checkForUpdate } from "./utils/updateCheck.js";
 import { log } from "./utils/logger.js";
@@ -480,6 +481,9 @@ export async function main(options = {}) {
     const script = parseAnswers(fs.readFileSync(path.resolve(argv[ai + 1]), "utf8"));
     useScriptedAnswers(script, (l) => say.info(`[answer] ${l}`));
   }
+  // v1.5.0: `--web` = the same tool, shown in a page of the browser (src/web/); the terminal window only keeps the program running
+  const web = argv.includes("--web") ? await startWebMode({ port: options.port, open: options.openBrowser, print: options.print }) : null;
+  try {
   banner();
   say.clock(`The tool started at ${new Date().toLocaleDateString("en-CA")} ${clockText()}`);
   hardwareLines().forEach((l) => say.hardware(l.kind, l.text)); // v1.2.1: processor, memory, graphics — one line each, each in its own colour
@@ -505,5 +509,8 @@ export async function main(options = {}) {
       say.err(e.message);
       log(`menu action ${c} failed: ${e.stack}`);
     }
+  }
+  } finally {
+    if (web) await web.finish();
   }
 }

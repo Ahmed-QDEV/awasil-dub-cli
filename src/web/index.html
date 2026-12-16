@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Awasil Dub</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%234fc3d9%27/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#0f1318; --panel:#171c23; --line:#252c36; --fg:#d7dde5; --dim:#7d8896; --cyan:#4fc3d9; --green:#56c778; --yellow:#e6b84a; --red:#ef6b6b; --mag:#c38be0; --accent:#3b82f6; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font:600 15px/1 system-ui, sans-serif; margin:0; color:var(--cyan); letter-spacing:.3px; }
+  header .sp { flex:1; }
+  .conn { font:12px system-ui, sans-serif; color:var(--dim); }
+  .conn.bad { color:var(--red); }
+  button { font:inherit; color:var(--fg); background:#222a35; border:1px solid #33404f; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover { background:#2b3542; } button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #copy, #save { font:13px system-ui, sans-serif; }
+  #log { flex:1; overflow:auto; padding:12px 16px; white-space:pre-wrap; word-break:break-word; }
+  #log div { min-height:1.5em; }
+  .title { color:var(--cyan); font-weight:700; margin-top:.4em; } .banner { color:var(--cyan); font-weight:700; }
+  .info, .clock, .hint { color:var(--dim); } .ok, .final-ok { color:var(--green); } .final-ok, .final-warn { font-weight:700; }
+  .warn, .final-warn, .cmd { color:var(--yellow); } .err { color:var(--red); } .cpu { color:var(--cyan); } .ram { color:var(--mag); } .gpu { color:var(--green); }
+  .ask { color:var(--fg); font-weight:600; margin-top:.3em; } .answer { color:var(--cyan); }
+  #status { padding:2px 16px; color:var(--dim); min-height:1.5em; }
+  #prompt { background:var(--panel); border-top:1px solid var(--line); padding:12px 16px; max-height:55vh; overflow:auto; display:none; }
+  #prompt .q { font-weight:700; margin-bottom:8px; white-space:pre-wrap; }
+  .opts { display:flex; flex-direction:column; gap:4px; }
+  .opt { text-align:left; display:flex; gap:10px; width:100%; background:#1d242e; }
+  .opt .n { color:var(--dim); min-width:2.2em; text-align:right; } .opt.sel { border-color:var(--accent); background:#223049; }
+  .opt.danger { color:var(--red); border-color:#5a2c2c; } .opt.danger.sel { background:#3a2226; border-color:var(--red); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .row input[type=text], .row input[type=password] { flex:1; min-width:12em; }
+  input[type=text], input[type=password] { font:inherit; color:var(--fg); background:#0f1318; border:1px solid #33404f; border-radius:6px; padding:7px 10px; }
+  .err-msg { color:var(--red); margin-top:6px; min-height:1.2em; }
+  #browser { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:14px; }
+  #browser .box { background:var(--panel); border:1px solid var(--line); border-radius:10px; width:min(720px,100%); max-height:88vh; display:flex; flex-direction:column; }
+  #browser .top { padding:10px 14px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:center; } #browser .top .path { flex:1; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:rtl; text-align:left; }
+  #browser .list { overflow:auto; padding:6px; } #browser .item { display:flex; gap:10px; width:100%; text-align:left; border:0; background:none; padding:6px 10px; border-radius:6px; }
+  #browser .item:hover { background:#222a35; } #browser .item .sz { margin-left:auto; color:var(--dim); font-size:12px; }
+  #toast { position:fixed; right:14px; top:52px; background:#1d3a28; color:var(--green); padding:6px 12px; border-radius:6px; font:13px system-ui, sans-serif; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AWASIL DUB</h1><span class="conn" id="conn">connecting …</span><span class="sp"></span>
+  <button id="save" title="Download the whole session as a text file">Save</button>
+  <button id="copy" title="Copy everything shown here (lines, questions and answers) as text">⧉ Copy terminal</button>
+</header>
+<div id="toast"></div>
+<div id="log" aria-live="polite"></div>
+<div id="status"></div>
+<div id="prompt"></div>
+<div id="browser"><div class="box"><div class="top"><button id="bup">↑ Up</button><span class="path" id="bpath"></span><button id="bclose">Close</button></div><div class="list" id="blist"></div></div></div>
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const log = $("log"), promptEl = $("prompt"), statusEl = $("status");
+const api = (p, q = "") => `${p}?t=${encodeURIComponent(TOKEN)}${q}`;
+let ask = null, sel = 0, spin = 0, spinTimer = null, statusText = null, digitBuf = "", digitTimer = null;
+
+function addLine(e) {
+  const d = document.createElement("div"); d.className = e.kind; d.textContent = e.text;
+  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  log.appendChild(d); if (near) log.scrollTop = log.scrollHeight;
+}
+function setStatus(t) {
+  statusText = t;
+  if (!t) { statusEl.textContent = ""; clearInterval(spinTimer); spinTimer = null; return; }
+  const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+  const draw = () => { statusEl.textContent = frames[spin++ % frames.length] + " " + statusText; };
+  draw(); if (!spinTimer) spinTimer = setInterval(draw, 90);
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; setTimeout(() => (el.style.display = "none"), 1800); }
+
+async function send(value) {
+  if (!ask) return;
+  const r = await fetch(api("/api/answer"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: ask.id, value }) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) { const m = promptEl.querySelector(".err-msg"); if (m) m.textContent = j.error || "Not accepted."; }
+}
+function closeAsk() { ask = null; promptEl.style.display = "none"; promptEl.textContent = ""; }
+
+function openAsk(a) {
+  ask = a; sel = a.type === "menu" ? (a.def || 0) : 0; promptEl.textContent = ""; promptEl.style.display = "block";
+  const q = document.createElement("div"); q.className = "q"; q.textContent = a.message; promptEl.appendChild(q);
+  const errm = document.createElement("div"); errm.className = "err-msg";
+  if (a.type === "menu") {
+    const box = document.createElement("div"); box.className = "opts";
+    a.choices.forEach((c, i) => {
+      const b = document.createElement("button"); b.className = "opt" + (c.danger ? " danger" : "") + (i === sel ? " sel" : ""); b.dataset.i = i;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + "."; const t = document.createElement("span"); t.textContent = c.name;
+      b.append(n, t); b.onclick = () => send(i); box.appendChild(b);
+    });
+    promptEl.appendChild(box); markSel(true);
+  } else if (a.type === "confirm") {
+    const row = document.createElement("div"); row.className = "row";
+    const yes = document.createElement("button"), no = document.createElement("button");
+    yes.textContent = "Yes"; no.textContent = "No"; (a.def === false ? no : yes).classList.add("primary");
+    yes.onclick = () => send(true); no.onclick = () => send(false); row.append(yes, no); promptEl.appendChild(row); (a.def === false ? no : yes).focus();
+  } else if (a.type === "pause") {
+    const b = document.createElement("button"); b.className = "primary"; b.textContent = "Continue"; b.onclick = () => send(true); promptEl.appendChild(b); b.focus();
+  } else {
+    const row = document.createElement("div"); row.className = "row";
+    const inp = document.createElement("input"); inp.type = a.type === "secret" ? "password" : "text"; inp.autocomplete = "off"; inp.spellcheck = false;
+    inp.value = a.def == null ? "" : String(a.def); if (a.type === "number") inp.inputMode = "decimal";
+    const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "OK"; ok.onclick = () => send(inp.value);
+    inp.onkeydown = (e) => { if (e.key === "Enter") send(inp.value); };
+    row.appendChild(inp);
+    if (a.type === "file") { const br = document.createElement("button"); br.textContent = "Browse …"; br.onclick = () => openBrowser(a.extensions, (p) => { inp.value = p; send(p); }); row.appendChild(br); }
+    row.appendChild(ok); promptEl.appendChild(row);
+    if (a.type === "file") { const h = document.createElement("div"); h.className = "info"; h.style.color = "var(--dim)"; h.textContent = "Type or paste the path, or press Browse. Empty + OK = go back."; promptEl.appendChild(h); }
+    inp.focus(); inp.select();
+  }
+  promptEl.appendChild(errm);
+}
+function markSel(scroll) {
+  promptEl.querySelectorAll(".opt").forEach((b, i) => { b.classList.toggle("sel", i === sel); if (i === sel && scroll) b.scrollIntoView({ block: "nearest" }); });
+  const s = promptEl.querySelector(".opt.sel"); if (s) s.focus({ preventScroll: true });
+}
+document.addEventListener("keydown", (e) => {
+  if (!ask || ask.type !== "menu" || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey) return;
+  const n = ask.choices.length;
+  if (e.key === "ArrowDown") { sel = (sel + 1) % n; markSel(true); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { sel = (sel - 1 + n) % n; markSel(true); e.preventDefault(); }
+  else if (e.key === "Home") { sel = 0; markSel(true); } else if (e.key === "End") { sel = n - 1; markSel(true); }
+  else if (e.key === "Enter") { send(sel); e.preventDefault(); }
+  else if (/^[0-9]$/.test(e.key)) { digitBuf += e.key; clearTimeout(digitTimer); digitTimer = setTimeout(() => (digitBuf = ""), 700); const k = Number(digitBuf) - 1; if (k >= 0 && k < n) { sel = k; markSel(true); } }
+});
+
+// ---- file browser (lists folders and the files the question accepts; the page never sees file contents)
+let bCb = null, bExt = null, bDir = "", bParent = null;
+async function bload(dir) {
+  const r = await fetch(api("/api/ls", `&dir=${encodeURIComponent(dir)}&ext=${encodeURIComponent((bExt || []).join(","))}`)); const j = await r.json();
+  if (!j.ok) { toast(j.error || "Cannot open that folder"); return; }
+  bDir = j.dir; bParent = j.parent; $("bpath").textContent = j.dir || "This computer"; const list = $("blist"); list.textContent = "";
+  j.entries.forEach((en) => {
+    const b = document.createElement("button"); b.className = "item"; const ic = document.createElement("span"); ic.textContent = en.dir ? "📁" : "🎞"; const nm = document.createElement("span"); nm.textContent = en.name;
+    b.append(ic, nm); if (!en.dir) { const sz = document.createElement("span"); sz.className = "sz"; sz.textContent = (en.size / 1048576).toFixed(1) + " MB"; b.appendChild(sz); }
+    b.onclick = () => { if (en.dir) bload(en.path); else { $("browser").style.display = "none"; bCb(en.path); } }; list.appendChild(b);
+  });
+  if (!j.entries.length) { const e = document.createElement("div"); e.style.color = "var(--dim)"; e.style.padding = "10px"; e.textContent = "Nothing to choose here."; list.appendChild(e); }
+}
+function openBrowser(ext, cb) { bCb = cb; bExt = ext || null; $("browser").style.display = "flex"; bload(""); }
+$("bup").onclick = () => bload(bParent ?? ""); $("bclose").onclick = () => ($("browser").style.display = "none");
+
+// ---- copy / save the whole terminal
+async function fullText() { const r = await fetch(api("/api/log")); return r.text(); }
+$("copy").onclick = async () => {
+  const text = await fullText();
+  try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  toast("Copied the whole terminal (" + text.split("\n").length + " lines)");
+};
+$("save").onclick = async () => {
+  const text = await fullText(); const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = "awasil-dub-terminal-" + new Date().toISOString().replace(/[:.]/g, "-") + ".txt"; a.click();
+};
+
+// ---- the live connection (the server resends everything after a reload)
+function connect() {
+  const es = new EventSource(api("/events"));
+  es.onopen = () => { $("conn").textContent = "connected"; $("conn").className = "conn"; };
+  es.onerror = () => { $("conn").textContent = "connection lost — is the tool still running?"; $("conn").className = "conn bad"; };
+  es.addEventListener("snapshot", (m) => {
+    const s = JSON.parse(m.data); log.textContent = ""; s.lines.forEach(addLine); setStatus(s.status); closeAsk(); if (s.pending) openAsk(s.pending); log.scrollTop = log.scrollHeight;
+  });
+  es.addEventListener("line", (m) => addLine(JSON.parse(m.data).entry));
+  es.addEventListener("status", (m) => setStatus(JSON.parse(m.data).text));
+  es.addEventListener("ask", (m) => openAsk(JSON.parse(m.data).ask));
+  es.addEventListener("ask-closed", () => closeAsk());
+  es.addEventListener("bye", () => { $("conn").textContent = "the tool has finished — you can close this tab"; es.close(); });
+}
+connect();
+</script>
+</body>
+</html>
