@@ -12,6 +12,7 @@ import { step1, step2, step3 } from "./workflow/stages.js";
 import { videoEditing } from "./captions/index.js";
 import { autopilot } from "./workflow/autopilot.js";
 import { startWebMode } from "./web/start.js";
+import { startAgentMode } from "./agent/start.js";
 import { collectReadiness, rowLines, readinessFinal } from "./pipeline/readiness.js";
 import { checkForUpdate } from "./utils/updateCheck.js";
 import { log } from "./utils/logger.js";
@@ -25,7 +26,7 @@ import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
 import { QUALITY, qualityOf } from "./pipeline/wav2lipPatch.js";
 import { planUninstall, planLines, executeUninstall, CONFIRM_WORD } from "./pipeline/uninstall.js";
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
-import { askConfirm, cleanPath, useScriptedAnswers } from "./utils/ui.js";
+import { askConfirm, cleanPath, useScriptedAnswers, agentMode } from "./utils/ui.js";
 import { parseAnswers } from "./utils/scripted.js";
 import { TARGETS, targetFor, targetCodes, voiceFor, defaultVoice } from "./pipeline/targets.js";
 import os from "node:os";
@@ -311,6 +312,7 @@ async function fittingMenu() {
  * its settings and keys, your jobs and voices, and the tool's own folder (removed by a helper once this program has exited). Never runs from a scripted answer by default.
  */
 async function destroyTool() {
+  if (agentMode()) return say.err("Total deletion is never done in agent mode. The person does it from Settings → Destroy the tool.");
   say.title("Destroy the tool completely");
   const plan = planUninstall(getSettings());
   if (!plan.items.length) return say.warn("Nothing to erase was found.");
@@ -482,6 +484,8 @@ export async function main(options = {}) {
     useScriptedAnswers(script, (l) => say.info(`[answer] ${l}`));
   }
   // v1.5.0: `--web` = the same tool, shown in a page of the browser (src/web/); the terminal window only keeps the program running
+  // v1.5.1: `--agent` = no screen; an assistant controls the tool through the folder agent/ (AGENT.md)
+  if (argv.includes("--agent")) return startAgentMode({ runMenu: () => main({ argv: [] }), dir: options.agentDir, every: options.agentEvery });
   const web = argv.includes("--web") ? await startWebMode({ port: options.port, open: options.openBrowser, print: options.print }) : null;
   try {
   banner();

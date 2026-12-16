@@ -91,4 +91,20 @@ await test("ui.js hands every line and every kind of question to the page when t
   assert.ok(read("src/index.js").includes('argv.includes("--web")'));
 });
 
+await test("the page script compiles and uses only features every browser of the last years has (no engine-specific or very new syntax)", async () => {
+  const vm = await import("node:vm");
+  const js = /<script>([\s\S]*)<\/script>/.exec(read("src/web/index.html"))[1];
+  new vm.Script(js); // a syntax error would throw here
+  for (const bad of [/\.at\(/, /replaceAll/, /\?\?=|\|\|=|&&=/, /structuredClone/, /findLast/, /Object\.hasOwn/, /\bawait\s+import\(/, /:has\(/, /@container|@layer/])
+    assert.ok(!bad.test(js + read("src/web/index.html").split("</script>")[1]), String(bad));
+  assert.match(read("src/web/index.html"), /execCommand\("copy"\)/, "the copy button has a fallback for browsers without the clipboard API");
+});
+await test("the installers' output goes through runInstall (page and agent see it); no desktop shortcut for the terminal or agent start files", () => {
+  const st = read("src/workflow/stages.js");
+  assert.ok(!/stdio: "inherit"/.test(st), "no installer writes only to the terminal any more");
+  assert.equal((st.match(/runInstall\(/g) || []).length, 7);
+  const setup = read("scripts/setup.mjs");
+  assert.match(setup, /\["Awasil Dub \(terminal\)\.bat", "", null\]/); assert.match(setup, /\["Awasil Dub \(agent\)\.bat", "--agent", null\]/); assert.match(setup, /\["Awasil Dub\.bat", "--web", "Awasil Dub"\]/);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? " — WITH FAILURES" : ""}`);

@@ -3,3 +3,5 @@
 # Windows start/install files keep their CRLF line endings exactly
 *.bat -text
 *.ps1 -text
+*.ico binary
+*.png binary

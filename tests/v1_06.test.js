@@ -36,6 +36,13 @@ await test("the start file has CRLF and starts the tool in its own folder; the s
   assert.ok(ps.includes("if (Test-Path $lnk) { Write-Output 'EXISTS'; exit 0 }"));
   assert.ok(ps.includes("O''Neil"), "a quote inside a path is doubled");
   assert.ok(!/Remove-Item|Delete|-Force/.test(ps));
+  const withIcon = SP.shortcutScript({ target: "C:\\a\\Awasil Dub.bat", workDir: "C:\\a", icon: "C:\\a\\assets\\awasil-dub.ico" });
+  assert.ok(withIcon.includes("if (Test-Path 'C:\\a\\assets\\awasil-dub.ico') { $s.IconLocation = 'C:\\a\\assets\\awasil-dub.ico' }"), "the shortcut gets the icon when the file exists");
+  const ico = fs.readFileSync(path.join(root, "assets", "awasil-dub.ico"));
+  assert.deepEqual([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)], [0, 1, 5], "a real .ico with 5 sizes");
+  assert.equal(ico.subarray(ico.readUInt32LE(18), ico.readUInt32LE(18) + 4).toString("hex"), "89504e47", "the first image is a PNG (supported by Windows Vista and later)");
+  assert.match(fs.readFileSync(path.join(root, "scripts/setup.mjs"), "utf8"), /icon: path\.join\(root, "assets", "awasil-dub\.ico"\)/);
+  assert.match(fs.readFileSync(path.join(root, "src/web/index.html"), "utf8"), /rel="icon" type="image\/png" href="data:image\/png;base64,/, "the same picture is the browser tab icon");
 });
 
 await test("npm is started through the shell on Windows only (a .cmd file cannot be started without one); a failure is described by its real cause", () => {

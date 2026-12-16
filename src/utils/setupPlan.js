@@ -73,7 +73,7 @@ export const startBatContent = (args = "") => [
 ].join("\r\n");
 
 /** A PowerShell one-liner script that makes a desktop shortcut to the start file; the shortcut is NOT made when one with this name exists. Pure. */
-export function shortcutScript({ target, workDir, name = "Awasil Dub" }) {
+export function shortcutScript({ target, workDir, name = "Awasil Dub", icon = null }) {
   const q = (t) => `'${String(t).replace(/'/g, "''")}'`;
   return [
     "$ErrorActionPreference = 'Stop'",
@@ -84,6 +84,7 @@ export function shortcutScript({ target, workDir, name = "Awasil Dub" }) {
     "$s = $sh.CreateShortcut($lnk)",
     `$s.TargetPath = ${q(target)}`,
     `$s.WorkingDirectory = ${q(workDir)}`,
+    ...(icon ? [`if (Test-Path ${q(icon)}) { $s.IconLocation = ${q(icon)} }`] : []),
     "$s.Save()",
     "Write-Output 'CREATED'",
   ].join("\r\n");

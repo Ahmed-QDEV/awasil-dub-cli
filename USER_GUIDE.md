@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.5.0)
+# Awasil Dub CLI — User Guide (v1.5.1)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -286,9 +286,18 @@ If a new program was just installed and the tool says it cannot find it, close t
 
 ## The web page (new in 1.5.0)
 
-- Double-click **`Awasil Dub.bat`**. Two windows appear: the black one (keep it open — closing it stops the tool) and your browser with the tool. `Awasil Dub (terminal).bat` is the same tool without the page.
+- Double-click **`Awasil Dub.bat`** (the installer puts a shortcut with this name on the desktop; the terminal and agent start files are files in the folder only). Two windows appear: the black one (keep it open — closing it stops the tool) and your browser with the tool. `Awasil Dub (terminal).bat` is the same tool without the page.
 - Menus are lists of buttons: click one, or use ↑ ↓ and Enter, or type its number. Yes/No questions are two buttons. Where a file is needed, type or paste the path, or press **Browse …** and click through the folders.
 - **Copy terminal** (top right corner) copies EVERYTHING shown in this session — all lines, every question and the answer you gave — to the clipboard, so you can paste it into a message. Keys you typed into a hidden field are shown as `********`. **Save** puts the same text in a file.
 - Reload the page at any time: everything is shown again, including the question that is waiting.
 - If you quit the tool (Quit in the main menu) the page says so and the tool stops.
-- Limits: it works only on this computer; long installs (Wav2Lip, Seed-VC, GFPGAN) write their progress in the black window; the page was checked in Chrome only.
+- Limits: it works only on this computer. The progress of long installs (Wav2Lip, Seed-VC, GFPGAN, Python, Git) appears in the page as lines and a live status line. The page was checked in Chrome (desktop and phone-sized screens); Edge uses the same engine; Firefox and Safari were not tried.
+
+
+## Letting an AI assistant use the tool (new in 1.5.1)
+
+1. Give the assistant access to this folder (for example a filesystem connector pointed at it) and tell it to read **`AGENT.md`**.
+2. Double-click **`Awasil Dub (agent).bat`**. Keep the black window open.
+3. Ask the assistant for what you want ("check that everything is ready, then dub this video"). It writes tasks into the `agent/` folder and reads the tool's answers from there.
+4. It can do everything the menus can do — except destroy the tool, which only you can do from Settings.
+5. Everything it did is kept: tasks in `agent/tasks/`, answers in `agent/answers/`, refused files in `agent/rejected/`, the whole session in `agent/transcript.txt`. API keys it saves are never written there.

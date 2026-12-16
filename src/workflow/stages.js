@@ -10,7 +10,7 @@ import { spawn, spawnSync } from "node:child_process";
 import config from "../config.js";
 import { getSettings, saveSettings } from "../settings.js";
 import { log } from "../utils/logger.js";
-import { say, status, askMenu, askConfirm, askFile, askText, askSecret, pause } from "../utils/ui.js";
+import { say, status, askMenu, askConfirm, askFile, askText, askSecret, pause, runInstall } from "../utils/ui.js";
 import { resolveWhisperInvocation } from "../utils/whisperLocator.js";
 import { formatDuration, formatTime } from "../utils/time.js";
 import { createJob, findResumableJob, jobPath, listJobs, loadJob, readJson, writeJson, saveJob, statusAtLeast, statusLabel, tidyAllJobs } from "../jobs.js";
@@ -772,7 +772,7 @@ async function seedVcSetupSteps(dir, chk, s, st) {
     const inst = pythonInstallCommand();
     if (!(await askConfirm(`Install Python ${SEEDVC_PYTHON_AUTO.version} now with Windows' own installer (winget; ${sizeText("python310")})? Your other Pythons stay as they are.`, true))) { st.declined = true; return null; }
     say.info(`→ ${inst.label}`);
-    const r = await T("Installing Python", async () => spawnSync(inst.cmd, inst.args, { stdio: "inherit" }));
+    const r = await T("Installing Python", async () => runInstall(inst.cmd, inst.args));
     if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
     saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } }); // so Settings → Downloads can show how to remove it
     plan = planSetup({ dir, commit: s.seedVcCommit, pin: SEEDVC_COMMIT, repo: s.seedVcRepo });
@@ -787,7 +787,7 @@ async function seedVcSetupSteps(dir, chk, s, st) {
       say.err(`This step failed (${c.label}): ${e.message}\n  Is the Seed-VC download complete? Delete the folder ${dir} and run step 3 again.`);
       return null;
     }
-    const r = await T(`Seed-VC: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
+    const r = await T(`Seed-VC: ${c.label}`, async () => runInstall(c.cmd, c.args, { cwd: c.cwd }));
     if (r.status !== 0) {
       say.err(`This step failed (${c.label}). You can run it yourself:`);
       say.cmd(commandText(c));
@@ -1437,7 +1437,7 @@ async function latentSyncSetupSteps(ldir, chk, variant, st) {
   const cmds = latentSyncCommands({ dir: ldir, base: base || { cmd: "python", args: [] }, variant, envExists, haveRepo: fs.existsSync(path.join(ldir, "scripts", "inference.py")), commit: getSettings().latentSyncCommit, pin: LATENTSYNC_COMMIT, repo: getSettings().latentSyncRepo || "" });
   for (const c of cmds) {
     say.info(`→ ${c.label}`);
-    const r = await T(`LatentSync: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
+    const r = await T(`LatentSync: ${c.label}`, async () => runInstall(c.cmd, c.args, { cwd: c.cwd }));
     if (r.status !== 0) {
       say.err(`This step failed (${c.label}). You can run it yourself:`);
       say.cmd(commandText(c));
@@ -1463,7 +1463,7 @@ async function gfpganSetupSteps(wdir, chk, st) {
   if (chk.problems.some((p) => /lacks packages/.test(p))) {
     for (const c of gfpganCommands({ dir: wdir, nvidia })) {
       say.info(`→ ${c.label}`);
-      const r = await T(`GFPGAN: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
+      const r = await T(`GFPGAN: ${c.label}`, async () => runInstall(c.cmd, c.args, { cwd: c.cwd }));
       if (r.status !== 0) { say.err(`This step failed (${c.label}). You can run it yourself:`); say.cmd(commandText(c)); return false; }
     }
     const fix = patchBasicsr(wav2lipEnvDirOf(wdir));
@@ -1494,7 +1494,7 @@ async function wav2lipSetupSteps(wdir, chk, st) {
   if (what !== "install") { st.declined = true; return null; }
   if (!hasGit()) {
     if (process.platform === "win32" && hasWinget() && (await askConfirm("Git (needed to download the code) is not installed. Install it now with Windows' own installer (winget)?", true))) {
-      const r = await T("Installing Git", async () => spawnSync("winget", ["install", "-e", "--id", "Git.Git", "--accept-package-agreements", "--accept-source-agreements"], { stdio: "inherit" }));
+      const r = await T("Installing Git", async () => runInstall("winget", ["install", "-e", "--id", "Git.Git", "--accept-package-agreements", "--accept-source-agreements"]));
       if (r.status !== 0) { say.err("Git could not be installed. Install it from https://git-scm.com/download/win and run this again."); return null; }
       say.err("Git was installed, but this window cannot see it yet. Close PowerShell, open it again and choose this option again — nothing is lost.");
       return null;
@@ -1508,7 +1508,7 @@ async function wav2lipSetupSteps(wdir, chk, st) {
     if (!win || !hasWinget()) { say.err(`No Python ${SEEDVC_PYTHON_OK.join(" / ")} was found. Install Python ${SEEDVC_PYTHON_AUTO.version} from ${SEEDVC_PYTHON_AUTO.downloadPage} and choose this option again.`); return null; }
     if (!(await askConfirm(`No Python ${SEEDVC_PYTHON_OK.join(" / ")} found. Install Python ${SEEDVC_PYTHON_AUTO.version} now with winget (${sizeText("python310")})? Your other Pythons stay as they are.`, true))) { st.declined = true; return null; }
     const inst = pythonInstallCommand();
-    const r = await T("Installing Python", async () => spawnSync(inst.cmd, inst.args, { stdio: "inherit" }));
+    const r = await T("Installing Python", async () => runInstall(inst.cmd, inst.args));
     if (r.status !== 0) { say.err("Python could not be installed. You can run it yourself:"); say.cmd(commandText(inst)); return null; }
     saveSettings({ installedByTool: { ...(getSettings().installedByTool || {}), python310: true } });
     base = findCompatiblePython();
@@ -1518,7 +1518,7 @@ async function wav2lipSetupSteps(wdir, chk, st) {
   const cmds = wav2lipCommands({ dir: wdir, base: base || { cmd: "python", args: [] }, envExists, haveRepo: fs.existsSync(path.join(wdir, "inference.py")), commit: getSettings().wav2lipCommit, pin: WAV2LIP_COMMIT, repo: getSettings().wav2lipRepo || "", nvidia });
   for (const c of cmds) {
     say.info(`→ ${c.label}`);
-    const r = await T(`Wav2Lip: ${c.label}`, async () => spawnSync(c.cmd, c.args, { cwd: c.cwd, stdio: "inherit" }));
+    const r = await T(`Wav2Lip: ${c.label}`, async () => runInstall(c.cmd, c.args, { cwd: c.cwd }));
     if (r.status !== 0) {
       say.err(`This step failed (${c.label}). You can run it yourself:`);
       say.cmd(commandText(c));

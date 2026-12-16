@@ -1,5 +1,6 @@
 // ui.js — all terminal interaction in one place.
 import fs from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import chalk from "chalk";
@@ -16,6 +17,10 @@ const prompt = (qs) => (scripted ? scripted(qs) : inquirer.prompt(qs));
 let web = null;
 export function useWebFrontend(session) { web = session; }
 export const webActive = () => web !== null;
+// v1.5.1: agent mode (an assistant controls the tool through files): the one thing it can never do is erase the tool
+let agentOn = false;
+export const setAgentMode = (v) => { agentOn = Boolean(v); };
+export const agentMode = () => agentOn;
 import { getSettings } from "../settings.js";
 
 // ------------------------------------------------------------------------------------------
@@ -107,6 +112,36 @@ const out = (s) => {
   if (process.stdout.isTTY && currentText !== null) wipe();
   console.log(colourCommands(s));
 };
+
+/**
+ * v1.5.2: runs a long program (an installer: pip, winget, git clone …) and shows its output where the person is looking. On the terminal it behaves as before (the
+ * program writes straight to the window). With the web page or the agent mode on, its output is read line by line: finished lines are shown as lines, progress
+ * updates (a line ended by "\r", or drawn with block characters) replace the status line instead of flooding the log.
+ * @returns {Promise<{status:number|null, error?:Error}>}
+ */
+export function runInstall(cmd, args, opts = {}) {
+  if (!web) { const r = spawnSync(cmd, args, { ...opts, stdio: "inherit" }); return Promise.resolve({ status: r.status, error: r.error }); }
+  const page = web; // the frontend that was on when the program started
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawn(cmd, args, { ...opts, stdio: ["ignore", "pipe", "pipe"] }); } catch (error) { return resolve({ status: null, error }); }
+    const bufs = { out: "", err: "" }; // one buffer per stream: a line that is not finished on one stream must never be glued to the other
+    const take = (which) => (chunk) => {
+      let buf = bufs[which] + chunk.toString("utf8");
+      let m;
+      while ((m = /\r\n|\n|\r/.exec(buf))) {
+        const seg = buf.slice(0, m.index); const end = m[0]; buf = buf.slice(m.index + end.length);
+        const t = seg.replace(/\s+$/, "");
+        if (!t.trim() || /^[-\\|/ ]+$/.test(t)) continue; // blank lines and spinner characters
+        if (end === "\r" || /[█▒▓░]/.test(t)) page.status(t.slice(0, 200)); else page.line("plain", t.slice(0, 400));
+      }
+      bufs[which] = buf;
+    };
+    child.stdout.on("data", take("out")); child.stderr.on("data", take("err"));
+    child.on("error", (error) => resolve({ status: null, error }));
+    child.on("close", (status) => { for (const w of ["out", "err"]) if (bufs[w].trim()) take(w)("\n"); page.status(null); resolve({ status }); });
+  });
+}
 
 /** One line (or several) to the screen: the terminal gets the coloured text, the web page gets the plain text and the kind (the page colours it). */
 const emit = (kind, plain, coloured) => {

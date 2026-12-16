@@ -47,7 +47,7 @@ async function setUp() {
 }
 
 /** The deps the real run uses. */
-const realDeps = () => ({
+export const realDeps = () => ({
   getSettings,
   collect: (s) => collectReadiness(s),
   fetchModels: (res) => fetchModels(res, { say }),
