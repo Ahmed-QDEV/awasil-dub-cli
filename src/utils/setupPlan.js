@@ -28,8 +28,40 @@ export function planSteps(f) {
   return out;
 }
 
-/** The text of the double-click start file (CRLF; the folder of the file is the working folder). Pure. */
-export const startBatContent = () => ["@echo off", "cd /d \"%~dp0\"", "node bin\\dub-cli.js", "echo.", "pause", ""].join("\r\n");
+/**
+ * The text of the double-click start file (CRLF; the folder of the file is the working folder). It installs what is missing BY ITSELF the first time
+ * (so nobody has to type "npm install"), then starts the tool. Pure.
+ */
+export const startBatContent = () => [
+  "@echo off",
+  "cd /d \"%~dp0\"",
+  "if not exist \"node_modules\\chalk\" goto setup",
+  "where node >nul 2>nul",
+  "if errorlevel 1 goto setup",
+  "goto run",
+  ":setup",
+  "echo First start: installing what is missing. This can take several minutes ...",
+  "set AWASIL_FROM_START=1",
+  "call \"%~dp0Install.bat\"",
+  ":run",
+  "where node >nul 2>nul",
+  "if errorlevel 1 goto closeandretry",
+  "if not exist \"node_modules\\chalk\" goto failed",
+  "node bin\\dub-cli.js",
+  "echo.",
+  "pause",
+  "goto :eof",
+  ":closeandretry",
+  "echo.",
+  "echo Node.js was just installed. Close this window and open Awasil Dub again.",
+  "pause",
+  "goto :eof",
+  ":failed",
+  "echo.",
+  "echo The installation did not finish (see the lines above). Fix that, then open Awasil Dub again.",
+  "pause",
+  "",
+].join("\r\n");
 
 /** A PowerShell one-liner script that makes a desktop shortcut to the start file; the shortcut is NOT made when one with this name exists. Pure. */
 export function shortcutScript({ target, workDir, name = "Awasil Dub" }) {

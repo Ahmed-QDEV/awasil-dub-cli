@@ -1,11 +1,11 @@
-# Awasil Dub CLI — v1.4.0
+# Awasil Dub CLI — v1.4.1
 
 Replaces the **speech of one language** in a video (or audio file) with **Urdu speech**. By default that language is English and the language left alone is Arabic, but both are settings: **18 languages** can be dubbed and many more can be left untouched (see *Which languages*). **Tested so far only with English, Arabic and Urdu**; the other languages are supported by design but are untested. Everything else in the original audio — the ignored language (e.g. Arabic recitation), the Salam greeting, pauses, music, any other sound —
 stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
 
 ## Quick start
 
-**Windows 10/11 (one double-click):** unzip the folder, then double-click **`Install.bat`**. It installs only what is missing — Node.js, Python, FFmpeg and Git (through `winget`), the tool's own packages and the transcription engine — makes an **“Awasil Dub”** shortcut on the desktop, and ends with one ✔/⚠ line. Running it again is safe (it does only what is still missing and never deletes or replaces anything). Afterwards start the tool with the shortcut, or with `Awasil Dub.bat` in the folder. If `winget` is not available (older Windows 10), the installer lists what to install by hand. The installer itself has not been run on a real Windows computer by its author — see the CHANGELOG.
+**Windows 10/11 (one double-click):** unzip the folder, then double-click **`Awasil Dub.bat`** — the first time it runs **`Install.bat`** by itself (nobody has to type `npm install`); `Install.bat` can also be started directly. It installs only what is missing — Node.js, Python, FFmpeg and Git (through `winget`), the tool's own packages and the transcription engine — makes an **“Awasil Dub”** shortcut on the desktop, and ends with one ✔/⚠ line. Running it again is safe (it does only what is still missing and never deletes or replaces anything). Afterwards start the tool with the shortcut, or with `Awasil Dub.bat` in the folder. If `winget` is not available (older Windows 10), the installer lists what to install by hand. The installer itself has not been run on a real Windows computer by its author — see the CHANGELOG.
 
 **By hand (any system):**
 ```bash

@@ -13,6 +13,16 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
+## [1.4.1] — 2026-12-16 — The first start installs by itself
+
+- **First start without typing anything (fixed).** Double-clicking the start file right after unzipping ended in a message about missing packages, which meant typing `npm install`. `Awasil Dub.bat` now checks for the installed packages and for Node.js and, when something is missing, runs `Install.bat` first and then starts the tool. If Node.js was installed in that same window, it says to close the window and open the file again (Windows only updates the program list for new windows).
+- **Plain message when started the old way (changed).** `node bin/dub-cli.js` without the packages now says that first-time setup is needed and what to do (the double-click file on Windows, `npm install` elsewhere) instead of a raw error.
+- **No double pause (changed).** `Install.bat` does not wait for a key when it was started by the start file.
+- **Verification.** `tests/v1_06.test.js` checks the start file's first-start branch, the new-window message and the single pause; the friendly message was seen with the packages missing.
+- **Not tried.** Still never run on Windows: the start file's branches are checked as text only.
+
+Everything in 1.4.0 remains as it is.
+
 ## [1.4.0] — 2026-12-16 — Windows installer: one double-click
 
 - **`Install.bat` (new).** Installs only what is missing — Node.js, Python 3.12, FFmpeg and Git through `winget` — then runs `scripts/setup.mjs`: the tool's own packages (`npm install`), the transcription engine (`pip install whisper-ctranslate2` into the Python that is found), a start file `Awasil Dub.bat` (kept if it exists) and an **“Awasil Dub”** desktop shortcut (kept if it exists). It ends with ONE ✔/⚠ line; running it again does only what is still missing. Nothing is deleted or replaced.

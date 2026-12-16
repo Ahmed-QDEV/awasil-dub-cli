@@ -28,7 +28,10 @@ await test("the final line: ✔ only when nothing failed and nothing remains; ot
   assert.equal(bad.ok, false); assert.match(bad.text, /npm install failed; FFmpeg is not installed.*only does what is still missing/);
 });
 await test("the start file has CRLF and starts the tool in its own folder; the shortcut script never replaces an existing shortcut and escapes quotes", () => {
-  assert.match(SP.startBatContent(), /^@echo off\r\ncd \/d "%~dp0"\r\nnode bin\\dub-cli\.js\r\n/);
+  const bat = SP.startBatContent();
+  assert.match(bat, /^@echo off\r\ncd \/d "%~dp0"\r\n/); assert.ok(bat.includes("node bin\\dub-cli.js"));
+  assert.ok(bat.includes('if not exist "node_modules\\chalk" goto setup') && bat.includes('call "%~dp0Install.bat"'), "the first start installs by itself — nobody types npm install");
+  assert.ok(bat.includes("Close this window and open Awasil Dub again"), "a just-installed Node.js needs a new window");
   const ps = SP.shortcutScript({ target: "C:\\Users\\O'Neil\\Awasil Dub.bat", workDir: "C:\\Users\\O'Neil" });
   assert.ok(ps.includes("if (Test-Path $lnk) { Write-Output 'EXISTS'; exit 0 }"));
   assert.ok(ps.includes("O''Neil"), "a quote inside a path is doubled");
@@ -46,7 +49,8 @@ await test("install.ps1 is ASCII with CRLF, installs through winget only what is
   assert.ok(!/Remove-Item|rm -|rmdir|del /i.test(t), "the installer deletes nothing");
   const bat = fs.readFileSync(path.join(root, "Install.bat"), "latin1");
   assert.ok(/-ExecutionPolicy Bypass -File "%~dp0install\.ps1"/.test(bat) && bat.includes("\r\n"));
-  assert.equal(fs.readFileSync(path.join(root, "Awasil Dub.bat"), "latin1"), SP.startBatContent().replace("echo.\r\npause", "echo.\r\npause"));
+  assert.equal(fs.readFileSync(path.join(root, "Awasil Dub.bat"), "latin1"), SP.startBatContent());
+  assert.ok(bat.includes("if not defined AWASIL_FROM_START pause"), "no double pause when started from the start file");
   assert.match(read(".gitattributes"), /\*\.bat -text[\s\S]*\*\.ps1 -text/, "line endings are kept exactly in the archive");
 });
 await test("scripts/setup.mjs --dry run: prints what is still to do, installs and writes nothing, and works before npm install (imports no npm package)", () => {
