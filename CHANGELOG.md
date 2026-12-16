@@ -13,6 +13,16 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
+## [1.4.0] — 2026-12-16 — Windows installer: one double-click
+
+- **`Install.bat` (new).** Installs only what is missing — Node.js, Python 3.12, FFmpeg and Git through `winget` — then runs `scripts/setup.mjs`: the tool's own packages (`npm install`), the transcription engine (`pip install whisper-ctranslate2` into the Python that is found), a start file `Awasil Dub.bat` (kept if it exists) and an **“Awasil Dub”** desktop shortcut (kept if it exists). It ends with ONE ✔/⚠ line; running it again does only what is still missing. Nothing is deleted or replaced.
+- **No winget (older Windows 10).** The installer lists what to install by hand, with the winget ids and download pages.
+- **Line endings.** `.gitattributes` keeps the CRLF of the Windows files exactly, so a downloaded archive works as is.
+- **Verification.** New `tests/v1_06.test.js`: the plan (each missing item gets its own step), the final line, the start file, the shortcut script (no replacement, quotes escaped), static checks of `install.ps1` (ASCII, CRLF, winget ids equal to the plan, no deletion), and a real run of `scripts/setup.mjs` in dry-run mode.
+- **Not tried.** The installer was **never run on Windows** (no PowerShell or winget here): `install.ps1`, the PATH refresh after winget, the shortcut creation and the real `npm install` / `pip install` paths are written from documentation and checked statically only. A freshly installed program may need a new window to be found. Wav2Lip, Seed-VC and the other local engines are still installed from inside the tool.
+
+Everything in 1.3.0 remains as it is.
+
 ## [1.3.0] — 2026-12-15 — Results are never replaced · Wav2Lip in two stages with reuse · "Do it all automatically" · settings grouped by step · news style · friendly errors
 
 - **Nothing is replaced or deleted (fixed).** Exporting the lip-sync clips by hand used to clear the `lipsync/` folder (finished results included) and restart the run counter, so a later video could be written over an earlier one. Now the earlier results are moved aside, only clip files are replaced, the next video takes the first free name (`…_lipsync.mp4`, `… (2).mp4` …) and the writer refuses to overwrite a file. A new dub, a leftover draft (`test_dub.mp3` is moved to `output/old_drafts/`) and the clips follow the same rule.

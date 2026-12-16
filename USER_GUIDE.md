@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.3.0)
+# Awasil Dub CLI — User Guide (v1.4.0)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -271,3 +271,14 @@ From Settings choose "Language to dub INTO". Urdu is the only one tried; Persian
 - **Face enhancement (GFPGAN) is off by default.** Wav2Lip's picture quality default is *maximum*.
 - **News style.** Settings → Step 3 → Dubbing style → News.
 - **Check everything / Check for a new version.** Settings → The tool.
+
+
+## Installing on Windows (new in 1.4.0)
+
+1. Unzip the folder anywhere you keep programs.
+2. Double-click **`Install.bat`**. Windows may ask for permission (winget installs Node.js, Python, FFmpeg and Git only if they are missing). It can take several minutes.
+3. The last line says ✔ (done) or ⚠ (what is still missing). If it says ⚠, fix that and run `Install.bat` again — it only does what is still missing.
+4. Start the tool with the **Awasil Dub** shortcut on the desktop (or `Awasil Dub.bat`).
+5. First visit: Settings → The tool → *Check everything*.
+
+If a new program was just installed and the tool says it cannot find it, close the window and open the shortcut again (Windows only updates the program list for new windows).

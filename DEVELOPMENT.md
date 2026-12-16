@@ -35,6 +35,7 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   preview.js                v1.0.0: pickPreviewWindow — the ~30 s stretch with most Urdu sentences, whole sentences only (pure); workflow/preview.js runs it
   requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines (the Settings screen only; the start of the tool prints hardwareLines)
   lipsyncRuns.js            v1.2.3: a new lip-sync run keeps the first result: lipName, runNumber, archiveResults (done → "done (n)", _jobs.json → "_jobs (n).json"); the new video is "<dub>_lipsync (2).mp4"
+  (src/utils/setupPlan.js)  v1.4.0: the pure plan of the Windows installer: planSteps (what is missing), WINGET ids (kept in step with install.ps1), startBatContent, shortcutScript, setupFinal. scripts/setup.mjs runs it (dry run: AWASIL_SETUP_DRYRUN=1); install.ps1 + Install.bat only install the programs Node itself needs
   safeNames.js              v1.3.0: the never-replace rule: freeName / freeStem (" (2)", " (3)"), latestLipVideo, nextLipName — numbers come from the files that exist, never from a counter
   resultCache.js            v1.3.0: content-hash keys (digestFile, makeKey), lipsync/_cache/{stage1,final}, atomic ".part" copies; nothing in it is deleted
   lipsyncTag.js             v1.3.0: what a lip-synced video was made with (wav2lipTag, latentSyncTag, serviceTag, sameTag, describeTagChange) → settings-aware "again"

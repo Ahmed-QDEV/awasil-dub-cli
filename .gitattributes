@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Windows start/install files keep their CRLF line endings exactly
+*.bat -text
+*.ps1 -text

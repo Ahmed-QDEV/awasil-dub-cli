@@ -1,0 +1,57 @@
+// setup.mjs — v1.4.0: finishes the installation once Node.js exists (install.ps1 calls it). Does only what is still missing; running it again is safe.
+// It never deletes or replaces a file: an existing start file or desktop shortcut is kept.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { pickPython } from "../src/utils/python.js";
+import { planSteps, startBatContent, shortcutScript, setupFinal, PIP_PACKAGES } from "../src/utils/setupPlan.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: "utf8", cwd: root, shell: false, ...opts });
+const has = (cmd, args = ["--version"]) => { const r = run(cmd, args); return !r.error && r.status === 0; };
+const say = (t) => console.log(t);
+const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+
+const facts = () => {
+  const py = pickPython(PIP_PACKAGES.map((p) => p.replace(/-/g, "_")));
+  const any = py.found[0] || null;
+  return {
+    node: true, // this script is running in it
+    nodeModules: fs.existsSync(path.join(root, "node_modules", "chalk")) && fs.existsSync(path.join(root, "node_modules", "inquirer")),
+    python: py.ok || !!any, pythonModules: py.ok ? [] : (any ? any.missing : PIP_PACKAGES), ffmpeg: has("ffmpeg", ["-version"]), git: has("git"),
+    _py: py.ok ? py.python : any,
+  };
+};
+
+const failed = [];
+let f = facts();
+let steps = planSteps(f);
+say(steps.length ? `Still to do: ${steps.map((s) => s.text).join("; ")}.` : "Everything the tool needs is already installed.");
+if (process.env.AWASIL_SETUP_DRYRUN === "1") { say("Dry run: nothing was installed or written."); process.exit(0); }
+
+if (steps.some((s) => s.id === "npm")) {
+  say("Installing the tool's own packages (npm install) …");
+  const r = run(npmCmd, ["install", "--no-audit", "--no-fund"], { stdio: "inherit" });
+  if (r.error || r.status) failed.push("npm install failed (is the internet on?)");
+}
+if (steps.some((s) => s.id === "pip") && f._py) {
+  say("Installing the transcription engine (pip) — a few minutes …");
+  const r = run(f._py.cmd, [...f._py.args, "-m", "pip", "install", "-U", ...PIP_PACKAGES], { stdio: "inherit" });
+  if (r.error || r.status) failed.push("the transcription engine could not be installed (pip)");
+}
+
+// the start file (kept if it exists) and the desktop shortcut (Windows only; kept if it exists)
+const bat = path.join(root, "Awasil Dub.bat");
+if (!fs.existsSync(bat)) fs.writeFileSync(bat, startBatContent());
+if (process.platform === "win32") {
+  const r = run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", shortcutScript({ target: bat, workDir: root })]);
+  if (r.error || r.status) say("The desktop shortcut could not be made; use “Awasil Dub.bat” in this folder.");
+  else say(String(r.stdout).includes("EXISTS") ? "The desktop shortcut already exists — kept." : "Desktop shortcut made: Awasil Dub.");
+}
+
+f = facts();
+steps = planSteps(f).filter((s) => s.id !== "npm" || !f.nodeModules);
+const fin = setupFinal({ failed, remaining: steps });
+console.log(`\n${fin.ok ? "✔" : "⚠"} ${fin.text}`);
+process.exitCode = fin.ok ? 0 : 1;

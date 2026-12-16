@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.3.0)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.4.0)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -285,3 +285,8 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 - `work/resume.json` (transcription): a fingerprint of the source file, the chunks and the settings the finished passes depend on.
 - `lipsync/_cache/stage1/<key>/` (`000000.png` … face crops, `boxes.json` written last) and `lipsync/_cache/final/<key>/<file>`; keys are content hashes. Nothing in `_cache` is deleted by the tool.
 - `output/old_drafts/` receives a leftover `test_dub.mp3` instead of deleting it.
+
+
+## v1.4.0 additions
+
+- No data-format changes. New files in the tool's folder: `Install.bat`, `install.ps1`, `scripts/setup.mjs`, `Awasil Dub.bat`, `.gitattributes` (keeps the Windows files' line endings). Environment variable `AWASIL_SETUP_DRYRUN=1` makes `scripts/setup.mjs` print what is missing and change nothing.
