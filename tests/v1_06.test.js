@@ -38,6 +38,13 @@ await test("the start file has CRLF and starts the tool in its own folder; the s
   assert.ok(!/Remove-Item|Delete|-Force/.test(ps));
 });
 
+await test("npm is started through the shell on Windows only (a .cmd file cannot be started without one); a failure is described by its real cause", () => {
+  assert.deepEqual(SP.npmInvocation("win32"), { cmd: "npm", shell: true }); assert.deepEqual(SP.npmInvocation("linux"), { cmd: "npm", shell: false });
+  assert.match(SP.describeFailure({ error: Object.assign(new Error("spawnSync npm.cmd EINVAL"), { code: "EINVAL" }) }), /EINVAL: spawnSync npm\.cmd EINVAL/);
+  assert.equal(SP.describeFailure({ status: 1 }), "exit code 1");
+  const src = read("scripts/setup.mjs"); assert.ok(src.includes("shell: npm.shell") && !src.includes('"npm.cmd"'));
+});
+
 console.log("install files — static checks (PowerShell itself is not available here)");
 await test("install.ps1 is ASCII with CRLF, installs through winget only what is missing, never deletes, and ends by running scripts/setup.mjs", () => {
   const raw = fs.readFileSync(path.join(root, "install.ps1"));

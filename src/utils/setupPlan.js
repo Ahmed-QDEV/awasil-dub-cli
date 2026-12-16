@@ -29,6 +29,15 @@ export function planSteps(f) {
 }
 
 /**
+ * How to start npm. On Windows npm is a ".cmd" file, and current Node versions refuse to start a ".cmd" file without a shell (error EINVAL, nothing printed):
+ * that was the reason "npm install failed" with no explanation. The arguments are fixed text, so using the shell is safe. Pure.
+ */
+export const npmInvocation = (platform = process.platform) => (platform === "win32" ? { cmd: "npm", shell: true } : { cmd: "npm", shell: false });
+
+/** One short sentence for a failed child process: its own error, or its exit code. Pure. */
+export const describeFailure = (r) => (r?.error ? `${r.error.code ? r.error.code + ": " : ""}${r.error.message}` : `exit code ${r?.status}`);
+
+/**
  * The text of the double-click start file (CRLF; the folder of the file is the working folder). It installs what is missing BY ITSELF the first time
  * (so nobody has to type "npm install"), then starts the tool. Pure.
  */

@@ -5,13 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pickPython } from "../src/utils/python.js";
-import { planSteps, startBatContent, shortcutScript, setupFinal, PIP_PACKAGES } from "../src/utils/setupPlan.js";
+import { planSteps, startBatContent, shortcutScript, setupFinal, npmInvocation, describeFailure, PIP_PACKAGES } from "../src/utils/setupPlan.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: "utf8", cwd: root, shell: false, ...opts });
 const has = (cmd, args = ["--version"]) => { const r = run(cmd, args); return !r.error && r.status === 0; };
 const say = (t) => console.log(t);
-const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
 
 const facts = () => {
   const py = pickPython(PIP_PACKAGES.map((p) => p.replace(/-/g, "_")));
@@ -32,13 +31,14 @@ if (process.env.AWASIL_SETUP_DRYRUN === "1") { say("Dry run: nothing was install
 
 if (steps.some((s) => s.id === "npm")) {
   say("Installing the tool's own packages (npm install) …");
-  const r = run(npmCmd, ["install", "--no-audit", "--no-fund"], { stdio: "inherit" });
-  if (r.error || r.status) failed.push("npm install failed (is the internet on?)");
+  const npm = npmInvocation();
+  const r = run(npm.cmd, ["install", "--no-audit", "--no-fund"], { stdio: "inherit", shell: npm.shell });
+  if (r.error || r.status) failed.push(`npm install failed (${describeFailure(r)}) — is the internet on?`);
 }
 if (steps.some((s) => s.id === "pip") && f._py) {
   say("Installing the transcription engine (pip) — a few minutes …");
   const r = run(f._py.cmd, [...f._py.args, "-m", "pip", "install", "-U", ...PIP_PACKAGES], { stdio: "inherit" });
-  if (r.error || r.status) failed.push("the transcription engine could not be installed (pip)");
+  if (r.error || r.status) failed.push(`the transcription engine could not be installed (${describeFailure(r)})`);
 }
 
 // the start file (kept if it exists) and the desktop shortcut (Windows only; kept if it exists)

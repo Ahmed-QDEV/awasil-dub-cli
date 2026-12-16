@@ -13,23 +13,16 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
-## [1.4.1] — 2026-12-16 — The first start installs by itself
+## [1.4.0] — 2026-12-16 — Windows installer: one double-click, the first start installs by itself
 
-- **First start without typing anything (fixed).** Double-clicking the start file right after unzipping ended in a message about missing packages, which meant typing `npm install`. `Awasil Dub.bat` now checks for the installed packages and for Node.js and, when something is missing, runs `Install.bat` first and then starts the tool. If Node.js was installed in that same window, it says to close the window and open the file again (Windows only updates the program list for new windows).
-- **Plain message when started the old way (changed).** `node bin/dub-cli.js` without the packages now says that first-time setup is needed and what to do (the double-click file on Windows, `npm install` elsewhere) instead of a raw error.
-- **No double pause (changed).** `Install.bat` does not wait for a key when it was started by the start file.
-- **Verification.** `tests/v1_06.test.js` checks the start file's first-start branch, the new-window message and the single pause; the friendly message was seen with the packages missing.
-- **Not tried.** Still never run on Windows: the start file's branches are checked as text only.
-
-Everything in 1.4.0 remains as it is.
-
-## [1.4.0] — 2026-12-16 — Windows installer: one double-click
-
-- **`Install.bat` (new).** Installs only what is missing — Node.js, Python 3.12, FFmpeg and Git through `winget` — then runs `scripts/setup.mjs`: the tool's own packages (`npm install`), the transcription engine (`pip install whisper-ctranslate2` into the Python that is found), a start file `Awasil Dub.bat` (kept if it exists) and an **“Awasil Dub”** desktop shortcut (kept if it exists). It ends with ONE ✔/⚠ line; running it again does only what is still missing. Nothing is deleted or replaced.
+- **`Awasil Dub.bat` (new).** The double-click file. The first time it finds the tool's packages or Node.js missing, it runs `Install.bat` by itself and then starts the tool — nobody has to type `npm install`. If Node.js was installed in that same window, it says to close the window and open the file again (Windows only updates the program list for new windows).
+- **`Install.bat` (new).** Installs only what is missing — Node.js, Python 3.12, FFmpeg and Git through `winget` — then runs `scripts/setup.mjs`: the tool's own packages (`npm install`), the transcription engine (`pip install whisper-ctranslate2` into the Python that is found), the start file (kept if it exists) and an **“Awasil Dub”** desktop shortcut (kept if it exists). It ends with ONE ✔/⚠ line; running it again does only what is still missing. Nothing is deleted or replaced. It does not wait for a key when the start file called it.
+- **`npm install` is started correctly on Windows (fixed).** npm is a `.cmd` file there, and current Node versions refuse to start such a file without a shell; the step failed at once and printed nothing. It is now started through the shell (fixed arguments), and a failed step names its real cause (its error or exit code) instead of a guess.
 - **No winget (older Windows 10).** The installer lists what to install by hand, with the winget ids and download pages.
+- **Plain message when started the old way (changed).** `node bin/dub-cli.js` without the packages says that first-time setup is needed and what to do, instead of a raw error.
 - **Line endings.** `.gitattributes` keeps the CRLF of the Windows files exactly, so a downloaded archive works as is.
-- **Verification.** New `tests/v1_06.test.js`: the plan (each missing item gets its own step), the final line, the start file, the shortcut script (no replacement, quotes escaped), static checks of `install.ps1` (ASCII, CRLF, winget ids equal to the plan, no deletion), and a real run of `scripts/setup.mjs` in dry-run mode.
-- **Not tried.** The installer was **never run on Windows** (no PowerShell or winget here): `install.ps1`, the PATH refresh after winget, the shortcut creation and the real `npm install` / `pip install` paths are written from documentation and checked statically only. A freshly installed program may need a new window to be found. Wav2Lip, Seed-VC and the other local engines are still installed from inside the tool.
+- **Verification.** New `tests/v1_06.test.js`: the plan (each missing item gets its own step), the final line, the start file's branches (as text), the npm invocation per platform, the failure sentence, the shortcut script (no replacement, quotes escaped), static checks of `install.ps1` (ASCII, CRLF, winget ids equal to the plan, no deletion), and a real run of `scripts/setup.mjs` in dry-run mode.
+- **Not tried.** On a real Windows computer only a first run has been seen (through the log sent back: the `npm` step failed, which is fixed here). `install.ps1`'s winget part, the PATH refresh after it, and the `pip install` path have not been confirmed there. Wav2Lip, Seed-VC and the other local engines are still installed from inside the tool.
 
 Everything in 1.3.0 remains as it is.
 
