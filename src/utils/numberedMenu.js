@@ -3,7 +3,7 @@ import readline from "node:readline";
 import chalk from "chalk";
 import { itemName, itemValue, menuLines, moveCursor, jumpTo, startIndex, rowsOf } from "./numberedMenuCore.js";
 
-const STYLE = { green: chalk.green, bold: chalk.bold, gray: chalk.gray, cyan: chalk.cyan };
+const STYLE = { green: chalk.green, bold: chalk.bold, gray: chalk.gray, cyan: chalk.cyan, red: chalk.red };
 
 /** The interactive menu. Resolves with the chosen value. Needs a TTY on stdin and stdout. */
 export function numberedSelect({ message, choices, def, pageSize = 12, stdin = process.stdin, stdout = process.stdout }) {

@@ -11,6 +11,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { PROJECT_ROOT, resolveModelDir } from "../config.js";
 import { envPythonOf, findCompatiblePython } from "./seedVcSetup.js";
 import { pickPython } from "../utils/python.js";
+import { digestFile, makeKey, restoreFinal, storeFinal } from "./resultCache.js";
 
 export const LATENTSYNC_REPO = "https://github.com/bytedance/LatentSync";
 /** The version the tool was made for (fresh downloads only), read from the project's main branch. Settings `latentSyncCommit` / `latentSyncRepo` override both. */
@@ -111,8 +112,8 @@ export function inferenceArgs({ variant, clip, audio, out, tempDir, steps = 20, 
  * Runs LatentSync over the clips one after another (result saved as done/<same name>); a clip that already has a result is skipped.
  * `clips` = [{n, file, audio}] relative to `clipsDir`. @returns {Promise<{done:number[], skipped:number[], failed:{n,error}[]}>}
  */
-export async function runLatentSync({ dir, python, variant, clipsDir, clips, onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false }) {
-  const done = [], skipped = [], failed = [];
+export async function runLatentSync({ dir, python, variant, clipsDir, clips, onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false, cacheRoot = path.join(clipsDir, "_cache") }) {
+  const done = [], skipped = [], reused = [], failed = [];
   fs.mkdirSync(path.join(clipsDir, "done"), { recursive: true });
   const env = { ...process.env, ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
   let i = 0;
@@ -121,6 +122,9 @@ export async function runLatentSync({ dir, python, variant, clipsDir, clips, onP
     i++;
     const out = path.join(clipsDir, "done", c.file);
     if (fs.existsSync(out)) { skipped.push(c.n); continue; }
+    // v1.3.0: the same clip + audio + version + settings as a result made before → that result is copied, nothing runs (resultCache.js)
+    const key = makeKey(["latentsync", variant.id, await digestFile(path.join(clipsDir, c.file)), await digestFile(path.join(clipsDir, c.audio)), 20, 1.5]);
+    if (restoreFinal({ root: cacheRoot, key, name: c.file, out })) { skipped.push(c.n); reused.push(c.n); continue; }
     onProgress({ i, total: clips.length, n: c.n });
     const tempDir = path.join(dir, "temp", `clip_${c.n}`);
     fs.mkdirSync(tempDir, { recursive: true });
@@ -134,7 +138,7 @@ export async function runLatentSync({ dir, python, variant, clipsDir, clips, onP
       p.on("close", (code) => ok({ code, tail }));
     });
     fs.rmSync(tempDir, { recursive: true, force: true });
-    if (r.code === 0 && fs.existsSync(out)) done.push(c.n);
+    if (r.code === 0 && fs.existsSync(out)) { storeFinal({ root: cacheRoot, key, name: c.file, from: out }); done.push(c.n); }
     else {
       fs.rmSync(out, { force: true });
       const why = /out of memory/i.test(r.tail) ? "the graphics card ran out of memory (try LatentSync 1.5 or Wav2Lip)" : /face|detect/i.test(r.tail) && /not|no|fail/i.test(r.tail) ? "no face was found in this clip" : (r.tail.trim().split(/\r?\n/).pop() || `exit ${r.code}`);
@@ -142,5 +146,5 @@ export async function runLatentSync({ dir, python, variant, clipsDir, clips, onP
       failed.push({ n: c.n, error: why });
     }
   }
-  return { done, skipped, failed };
+  return { done, skipped, reused, failed };
 }

@@ -10,6 +10,9 @@ import { getSettings, saveSettings } from "./settings.js";
 import config from "./config.js";
 import { step1, step2, step3 } from "./workflow/stages.js";
 import { videoEditing } from "./captions/index.js";
+import { autopilot } from "./workflow/autopilot.js";
+import { collectReadiness, rowLines, readinessFinal } from "./pipeline/readiness.js";
+import { checkForUpdate } from "./utils/updateCheck.js";
 import { log } from "./utils/logger.js";
 import { LANGUAGES, ignoreLanguagesFor, OFF, accuracyLabel, checkPair, langName, settingsLangs } from "./pipeline/languages.js";
 import { listVoices, saveVoice, removeVoice } from "./pipeline/voiceLibrary.js";
@@ -262,7 +265,7 @@ async function fittingMenu() {
   for (;;) {
     const s = getSettings();
     const c = await askMenu("Dubbing style and fitting", [
-      { name: `Dubbing style: ${s.mixStyle === "natgeo" ? "National Geographic (the original stays faint under the Urdu; −24 LKFS)" : "Standard (the English is removed)"}`, value: "style" },
+      { name: `Dubbing style: ${s.mixStyle === "natgeo" ? "National Geographic (the original stays faint under the Urdu; −24 LKFS)" : s.mixStyle === "news" ? "News (the original almost silent under the Urdu)" : "Standard (the English is removed)"}`, value: "style" },
       { name: `National Geographic numbers: original ${s.natgeoBackgroundLu} LU below the Urdu · final loudness ${s.natgeoTargetLufs} LUFS · true peak ≤ ${s.natgeoTruePeakDb} dBTP`, value: "natgeo" },
       { name: `Slow the picture where the Urdu does not fit at the cap: ${s.videoSlow === false ? "NO" : `YES, never below ×${s.videoSlowMin}`}`, value: "slow" },
       { name: `Borrow silence as the last resort (up to half of the shorter silence, then half of the other): ${s.silenceBorrow === false ? "NO" : "YES"}`, value: "borrow" },
@@ -326,43 +329,71 @@ async function destroyTool() {
   say.ok(r.failed.length ? "Done, except for what is listed above." : "Done.");
 }
 
-async function settingsMenu() {
-  let disk = null; // the sizes are measured once per visit and again after a change (measuring a Python environment takes a moment)
-  for (;;) {
-    const s = getSettings();
-    disk ??= totals(listComponents(s));
-    const c = await askMenu("Settings", [
+/** The settings are grouped by the step they belong to; each group lists only its own entries. */
+function groupEntries(s, st) {
+  st.disk ??= totals(listComponents(s)); // the sizes are measured once per visit and again after a change (measuring a Python environment takes a moment)
+  return {
+    transcribe: [
       { name: `Text model: ${s.whisperModel}  (large-v3 = most accurate, the default · medium = faster)`, value: "model" },
       { name: `Language-detection model: ${s.detectModel}  (runs on every chunk — medium is faster than large-v3)`, value: "detect" },
-      { name: `Language to dub INTO (target): ${targetFor(s.targetLang).name} [${s.targetLang}]${s.targetLang === "ur" ? "" : "  — not tested yet"}`, value: "targetlang" },
       { name: `Language to translate and dub: ${langName(s.dubLang)} [${s.dubLang}]`, value: "dublang" },
       { name: `Language to ignore (kept exactly as recorded): ${s.ignoreLang === OFF ? "OFF — the whole recording is dubbed" : `${langName(s.ignoreLang)} [${s.ignoreLang}]`}`, value: "ignorelang" },
       { name: `Extra phrases to keep in the original voice (the Salam greeting is always kept): ${s.keepPhrases || "(none)"}`, value: "keep" },
       { name: `Vocabulary hint (used only when the dubbed language is English): ${s.vocabulary ? s.vocabulary.slice(0, 34) + "…" : "(off)"}`, value: "vocab" },
       { name: `Silence level: ${s.silenceAuto !== false ? "AUTOMATIC (fits each recording)" : s.silenceDb + " dB (fixed)"}`, value: "db" },
+    ],
+    translate: [
+      { name: `Language to dub INTO (target): ${targetFor(s.targetLang).name} [${s.targetLang}]${s.targetLang === "ur" ? "" : "  — not tested yet"}`, value: "targetlang" },
+      { name: "API automation: keys, translation & voice providers", value: "api" },
+    ],
+    voice: [
+      { name: `edge-tts voice for the helper script: ${voiceFor(s.targetLang, s.ttsVoice)}`, value: "voice" },
       { name: `Speed-up cap when fitting: ×${s.tempoCap}`, value: "cap" },
-      { name: `Dubbing style, picture slow-down, silences, short lines: ${s.mixStyle === "natgeo" ? "National Geographic" : "standard"} · picture ${s.videoSlow === false ? "never slowed" : `may slow to ×${s.videoSlowMin}`} · silences ${s.silenceBorrow === false ? "untouched" : "may be borrowed"}`, value: "fitting" },
+      { name: `Dubbing style, picture slow-down, silences, short lines: ${s.mixStyle === "natgeo" ? "National Geographic" : s.mixStyle === "news" ? "news" : "standard"} · picture ${s.videoSlow === false ? "never slowed" : `may slow to ×${s.videoSlowMin}`} · silences ${s.silenceBorrow === false ? "untouched" : "may be borrowed"}`, value: "fitting" },
       { name: `Pauses: ${s.pauseBetweenSec}s between sentences · ${s.pauseBeforeRecitationSec}s before the recitation · ${s.pauseAfterRecitationSec}s after it`, value: "pauses" },
       { name: `Big-block size: ${s.blockChars} characters per block  (smaller = more blocks)`, value: "block" },
       { name: `Finding the cuts by listening (Whisper): ${s.blockUseAsr ? "ON" : "OFF — pauses + text length only"}, model ${s.blockSplitModel}`, value: "blockasr" },
-      { name: `edge-tts voice for the helper script: ${voiceFor(s.targetLang, s.ttsVoice)}`, value: "voice" },
-      { name: "API automation: keys, translation & voice providers", value: "api" },
       { name: `Make the Urdu sound like the speaker: ${{ ask: "ask me once per run", on: "ON", off: "OFF" }[s.voiceConvert] || s.voiceConvert}${s.voiceRefFile ? " · own reference sample" : ""}`, value: "vc" },
-      { name: `Wav2Lip picture quality: ${qualityOf(s).label.split(" — ")[0]}`, value: "w2lq" },
-      { name: `Wav2Lip face enhancement (GFPGAN, sharper but much slower): ${enhanceLevelOf(s) === "off" ? "OFF" : enhanceLevelOf(s)}`, value: "w2le" },
       { name: `Voice-copy engine: ${s.voiceEngine === "meanvc2" ? "MeanVC2" : "Seed-VC"}`, value: "engine" },
       { name: `Saved voices for the voice copy: ${listVoices(config.voices.dir).length} saved${s.voiceProfile ? ` · used every time: ${s.voiceProfile}` : ""}`, value: "voices" },
-      { name: `Downloads and disk space  ${gray(totalsShort(disk))}`, value: "disk" },
+    ],
+    lipsync: [
+      { name: `Wav2Lip picture quality: ${qualityOf(s).label.split(" — ")[0]}`, value: "w2lq" },
+      { name: `Wav2Lip face enhancement (GFPGAN — NOT recommended for human faces: waxy skin; slow): ${enhanceLevelOf(s) === "off" ? "OFF" : enhanceLevelOf(s)}`, value: "w2le" },
+    ],
+    tool: [
+      { name: `Downloads and disk space  ${gray(totalsShort(st.disk))}`, value: "disk" },
       { name: `Recommended computer (estimates)  ${gray(`this one: ${levelOf(machineInfo()).replace("below", "BELOW the minimum")}`)}`, value: "specs" },
-      { name: "Destroy the tool completely — erase everything it downloaded, all its files, and the tool itself", value: "destroy" },
-      { name: "← Back", value: "back" },
-    ]);
-    if (c === "back") return;
-    if (c === "destroy") { await destroyTool(); disk = null; }
+      { name: "Check everything (installed parts, internet, APIs, keys, disk space)", value: "check" },
+      { name: "Check for a new version (asks GitHub once, changes nothing)", value: "update" },
+    ],
+  };
+}
+
+const SETTING_GROUPS = [
+  { id: "transcribe", title: "Step 1 — Transcribe: text model, languages, silence" },
+  { id: "translate", title: "Step 2 — Translate: target language and translation API" },
+  { id: "voice", title: "Step 3 — Urdu audio and dub: voice, speed, style, pauses, voice copy" },
+  { id: "lipsync", title: "Step 4 — Lip-sync: Wav2Lip quality and face enhancement" },
+  { id: "tool", title: "The tool: downloads and disk, computer, checks, updates" },
+];
+
+/** One settings entry: what happens when it is chosen. */
+async function handleSetting(c, s, st) {
+  if (c === "check") {
+    say.info("Checking (live) …");
+    const res = await collectReadiness(s);
+    res.rows.forEach((r) => rowLines(r).forEach((l) => say.plain(l)));
+    say.final(readinessFinal(res));
+  }
+  if (c === "update") {
+    const r = await checkForUpdate({ current: JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version });
+    say.final({ ok: r.state !== "unknown", text: r.state === "newer" ? `${r.text} Download: ${r.url}` : r.text });
+  }
     if (c === "w2lq") saveSettings({ wav2lipQuality: await askMenu("Wav2Lip picture quality", Object.entries(QUALITY).map(([value, q]) => ({ name: q.label, value })), Object.keys(QUALITY).find((k) => QUALITY[k] === qualityOf(s))) });
-    if (c === "w2le") saveSettings({ wav2lipEnhance: await askMenu("Wav2Lip face enhancement (GFPGAN) — seconds per frame on a processor, fast on an NVIDIA card; installed the first time you lip-sync with it", Object.entries(ENHANCE).map(([value, e]) => ({ name: e.label, value })), enhanceLevelOf(s)) });
-    if (c === "engine") { await engineMenu(); disk = null; }
-    if (c === "disk") { await diskMenu(); disk = null; }
+    if (c === "w2le") saveSettings({ wav2lipEnhance: await askMenu("Wav2Lip face enhancement (GFPGAN) — NOT recommended for human faces (waxy skin; Wav2Lip's own mouth blending looks better). Seconds per frame on a processor, fast on an NVIDIA card; installed the first time you lip-sync with it", Object.entries(ENHANCE).map(([value, e]) => ({ name: e.label, value })), enhanceLevelOf(s)) });
+    if (c === "engine") { await engineMenu(); st.disk = null; }
+    if (c === "disk") { await diskMenu(); st.disk = null; }
     if (c === "specs") { say.title("Recommended computer"); requirementsLines(machineInfo()).forEach((l) => say.plain(l)); }
     if (c === "voices") await voicesMenu();
     if (c === "model") saveSettings({ whisperModel: await askMenu("Text model", config.whisper.modelChoices) });
@@ -408,6 +439,29 @@ async function settingsMenu() {
       if (code === s.dubLang) say.warn(`${TARGETS[code].name} is also the language to translate. Change that one too, or pick another target.`);
       else saveSettings({ targetLang: code, ttsVoice: defaultVoice(code), azureVoice: defaultVoice(code) });
     }
+}
+
+async function settingsGroup(id, st) {
+  const title = SETTING_GROUPS.find((g) => g.id === id).title;
+  for (;;) {
+    const s = getSettings();
+    const c = await askMenu(`Settings — ${title}`, [...groupEntries(s, st)[id], { name: "← Back", value: "back" }]);
+    if (c === "back") return;
+    try { await handleSetting(c, s, st); } catch (e) { say.err(e.message); log(`setting ${c} failed: ${e.stack}`); }
+  }
+}
+
+async function settingsMenu() {
+  const st = { disk: null };
+  for (;;) {
+    const c = await askMenu("Settings", [
+      ...SETTING_GROUPS.map((g) => ({ name: g.title, value: g.id })),
+      { name: "Destroy the tool completely — erase everything it downloaded, all its files, and the tool itself", value: "destroy", danger: true },
+      { name: "← Back", value: "back" },
+    ]);
+    if (c === "back") return;
+    if (c === "destroy") { await destroyTool(); st.disk = null; continue; }
+    await settingsGroup(c, st);
   }
 }
 
@@ -435,6 +489,7 @@ export async function main(options = {}) {
       { name: "Review / edit the transcript  (then the translation request is built)", value: "2" },
       { name: "I have the Urdu translation → make the Urdu audio", value: "3" },
       { name: "Video editing  (lip-sync, captions, translated captions, short clips)", value: "4" },
+      { name: "Do it all automatically  (set up once, then only the video — runs by itself when everything is ready)", value: "5" },
       { name: "Settings", value: "s" },
       { name: "Quit", value: "q" },
     ]);
@@ -443,6 +498,7 @@ export async function main(options = {}) {
       else if (c === "2") await step2();
       else if (c === "3") await step3();
       else if (c === "4") await videoEditing(options.captions);
+      else if (c === "5") await autopilot();
       else if (c === "s") await settingsMenu();
       else return say.plain("Bye.");
     } catch (e) {

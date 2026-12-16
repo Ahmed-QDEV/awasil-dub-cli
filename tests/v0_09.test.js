@@ -333,7 +333,7 @@ await test("the main menu is 1 Transcribe · 2 Review · 3 Urdu audio · 4 Video
   const menu = [...idx.matchAll(/value: "([1-5sq])" \}/g)].map((m) => m[1]).filter((v) => "12345sq".includes(v));
   // v1.2.3: the screen numbers the options itself ("1.", "2." …) — the names must NOT carry a number or a letter of their own
   assert.ok(idx.includes('{ name: "I have the Urdu translation') && idx.includes('{ name: "Video editing') && !/name: [`"][0-9SQ]  /.test(idx));
-  assert.ok(!idx.includes('value: "5"') && !/Build the translation request for your AI/.test(idx), menu.join());
+  assert.ok(menu.join() === "1,2,3,4,5,s,q" && idx.includes('Do it all automatically') && !/Build the translation request for your AI/.test(idx), menu.join());
   for (const f of ["src/workflow/stages.js", "src/index.js", "src/pipeline/lipsync.js"]) {
     const t = fs.readFileSync(path.join(root, f), "utf8");
     const code = t.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n"); // comments may say "was step 5 before v0.9.0"

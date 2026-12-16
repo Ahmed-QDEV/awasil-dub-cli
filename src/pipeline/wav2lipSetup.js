@@ -12,6 +12,7 @@ import { downloadFile } from "./meanVcSetup.js";
 import { envPythonOf, findCompatiblePython, gitHead } from "./seedVcSetup.js";
 import { applyPatch, qualityEnv, qualityOf } from "./wav2lipPatch.js";
 import { pickPython } from "../utils/python.js";
+import { digestFile, makeKey, restoreFinal, storeFinal, stage1Dir, sizeOf } from "./resultCache.js";
 
 export const WAV2LIP_REPO = "https://github.com/Rudrabha/Wav2Lip";
 /** The version the tool was made for (fresh downloads only) (the picture-quality patch looks for exact lines in its inference.py). Settings `wav2lipCommit` / `wav2lipRepo` override both. */
@@ -128,41 +129,97 @@ export function inferenceArgs({ dir, clip, audio, out, resize = 1, cpu = true, p
   return ["inference.py", "--checkpoint_path", path.join("checkpoints", "wav2lip_gan.pth"), "--face", clip, "--audio", audio, "--outfile", out, "--resize_factor", String(resize), ...(cpu ? ["--face_det_batch_size", "4"] : []), ...(pads ? ["--pads", ...pads.map(String)] : [])];
 }
 
+/** Runs one child process and collects the tail of its output. */
+function runChild(spawnFn, cmd, args, opts, tailLen = 1500) {
+  return new Promise((ok) => {
+    let tail = "";
+    const p = spawnFn(cmd, args, opts);
+    const keep = (d) => { tail = (tail + String(d)).slice(-tailLen); };
+    p.stdout?.on("data", keep); p.stderr?.on("data", keep);
+    p.on("error", (e) => ok({ code: -1, tail: e.message }));
+    p.on("close", (code) => ok({ code, tail }));
+  });
+}
+
 /**
  * Runs Wav2Lip over the clips, one after another (output saved as done/<same name>). A clip that already has a result is skipped.
- * `clips` = [{n, file, audio}] relative to `clipsDir`. `extraEnv` (v1.2.1) = environment for the helper, e.g. the GFPGAN enhancement (only used when the picture patch is in). `spawnFn` is injectable. @returns {Promise<{done:number[], skipped:number[], failed:{n,error}[], patched:boolean, patchReason?:string}>}
+ * `clips` = [{n, file, audio}] relative to `clipsDir`. `extraEnv` (v1.2.1) = environment for the helper, e.g. the GFPGAN enhancement (only used when the picture patch is in). `spawnFn` is injectable.
+ *
+ * v1.3.0 — TWO STAGES, and nothing is done twice:
+ *   final cache   the same clip + audio + settings as a result made before → that result is copied, nothing runs (`reused`);
+ *   stage 1       Wav2Lip itself (the slow network): its face crops are kept in lipsync/_cache/stage1/<key> — the key holds only what the NETWORK depends on;
+ *   stage 2       the optional GFPGAN enhancement + the soft blend + the encode, from the kept crops (awasil_stage2.py). Changing the enhancement (on / off / level)
+ *                 or the picture quality repeats only this stage; with the enhancement off, stage 1's own picture is already the result.
+ * Without the picture patch (another Wav2Lip version) it runs as one process, as before; then only the final cache applies.
+ * @returns {Promise<{done:number[], skipped:number[], reused:number[], stage1Reused:number[], failed:{n,error}[], patched:boolean, patchReason?:string}>} `reused` = finished results copied from the cache; `stage1Reused` = clips whose network stage was not run again
  */
-export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu = true, quality = qualityOf(), extraEnv = {}, onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false }) {
-  const done = [], skipped = [], failed = [];
+export async function runWav2Lip({ dir, python, clipsDir, clips, resize = 1, cpu = true, quality = qualityOf(), extraEnv = {}, onProgress = () => {}, spawnFn = spawn, ffmpegDir = "", shouldStop = () => false, cacheRoot = path.join(clipsDir, "_cache") }) {
+  const done = [], skipped = [], reused = [], stage1Reused = [], failed = [];
   fs.mkdirSync(path.join(dir, "temp"), { recursive: true }); // inference.py writes temp/result.avi and does not always create the folder
   fs.mkdirSync(path.join(clipsDir, "done"), { recursive: true });
   const patch = applyPatch(dir); // better picture: see wav2lipPatch.js; if it cannot be applied Wav2Lip runs as it is and the result says so
-  const env = { ...process.env, ...(patch.ok ? qualityEnv(quality) : {}), ...(patch.ok ? extraEnv : {}), ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
+  const base = { ...process.env, ...(ffmpegDir ? { PATH: `${ffmpegDir}${path.delimiter}${process.env.PATH || ""}` } : {}), PYTHONIOENCODING: "utf-8" };
+  const qEnv = patch.ok ? qualityEnv(quality) : {};
+  const enhEnv = patch.ok ? extraEnv : {};
+  const enhanced = !!enhEnv.AWASIL_GFPGAN;
+  const checkpoint = sizeOf(path.join(dir, "checkpoints", "wav2lip_gan.pth"));
   let i = 0;
   for (const c of clips) {
     if (shouldStop()) break;
     i++;
     const out = path.join(clipsDir, "done", c.file);
     if (fs.existsSync(out)) { skipped.push(c.n); continue; }
+    const clip = path.join(clipsDir, c.file);
+    const audio = path.join(clipsDir, c.audio);
+    // what the NETWORK depends on / what the finished picture depends on
+    const key1 = makeKey(["wav2lip-stage1", await digestFile(clip), await digestFile(audio), resize, quality.pads, cpu, checkpoint, patch.ok ? "patched-v2" : "unpatched"]);
+    const key2 = makeKey(["wav2lip-final", key1, qEnv, enhanced ? [enhEnv.AWASIL_GFPGAN && sizeOf(enhEnv.AWASIL_GFPGAN), enhEnv.AWASIL_GFPGAN_WEIGHT] : "no-enhancement"]);
+    if (restoreFinal({ root: cacheRoot, key: key2, name: c.file, out })) { skipped.push(c.n); reused.push(c.n); continue; } // the same result was made before
     onProgress({ i, total: clips.length, n: c.n });
-    const args = inferenceArgs({ dir, clip: path.join(clipsDir, c.file), audio: path.join(clipsDir, c.audio), out, resize, cpu, pads: quality.pads });
-    const r = await new Promise((ok) => {
-      let tail = "";
-      const p = spawnFn(python.cmd, [...python.args, ...args], { cwd: dir, env });
-      const keep = (d) => { tail = (tail + String(d)).slice(-1500); };
-      p.stdout?.on("data", keep); p.stderr?.on("data", keep);
-      p.on("error", (e) => ok({ code: -1, tail: e.message }));
-      p.on("close", (code) => ok({ code, tail }));
-    });
-    if (r.code === 0 && fs.existsSync(out)) done.push(c.n);
-    else {
+    const fail = (r, what = "wav2lip") => {
       fs.rmSync(out, { force: true });
       const why = /face not detected|Face not detected/i.test(r.tail) ? "no face was found in this clip" : (r.tail.trim().split(/\r?\n/).pop() || `exit ${r.code}`);
-      try { fs.writeFileSync(path.join(clipsDir, `_error_wav2lip_${c.n}.log`), r.tail, "utf8"); } catch { /* the message below is enough */ }
+      try { fs.writeFileSync(path.join(clipsDir, `_error_${what}_${c.n}.log`), r.tail, "utf8"); } catch { /* the message below is enough */ }
       failed.push({ n: c.n, error: why });
+    };
+    const finish = () => { storeFinal({ root: cacheRoot, key: key2, name: c.file, from: out }); done.push(c.n); };
+
+    if (!patch.ok) { // as before: one process, the result goes straight to done/
+      const args = inferenceArgs({ dir, clip, audio, out, resize, cpu, pads: quality.pads });
+      const r = await runChild(spawnFn, python.cmd, [...python.args, ...args], { cwd: dir, env: base });
+      if (r.code === 0 && fs.existsSync(out)) finish(); else fail(r);
+      continue;
     }
+
+    // ---- stage 1: the network (skipped when its crops from an earlier run are complete)
+    const s1 = stage1Dir(cacheRoot, key1);
+    const plain = path.join(s1, "plain.mp4");
+    const complete = () => fs.existsSync(path.join(s1, "boxes.json")) && fs.existsSync(plain);
+    if (complete()) stage1Reused.push(c.n); // the network already ran for exactly this clip, audio and quality: not again
+    else {
+      fs.rmSync(s1, { recursive: true, force: true }); // an interrupted stage 1 is cleared: its crops are incomplete
+      fs.mkdirSync(s1, { recursive: true });
+      const args = inferenceArgs({ dir, clip, audio, out: plain, resize, cpu, pads: quality.pads });
+      const r = await runChild(spawnFn, python.cmd, [...python.args, ...args], { cwd: dir, env: { ...base, ...qEnv, AWASIL_STAGE1: s1 } }); // NO enhancement here: the crops are the raw network output
+      if (!(r.code === 0 && fs.existsSync(plain))) { fs.rmSync(s1, { recursive: true, force: true }); fail(r); continue; }
+    }
+    // ---- stage 2: the enhancement (when on) + blend + encode, from the crops
+    if (!enhanced) {
+      try { fs.copyFileSync(plain, `${out}.part`); fs.renameSync(`${out}.part`, out); finish(); } catch (e) { fail({ code: 1, tail: e.message }); }
+      continue;
+    }
+    if (complete() && fs.existsSync(path.join(s1, "000000.png"))) {
+      const r = await runChild(spawnFn, python.cmd, [...python.args, "awasil_stage2.py", "--face", clip, "--audio", audio, "--outfile", out, "--stage1", s1], { cwd: dir, env: { ...base, ...qEnv, ...enhEnv } });
+      if (r.code === 0 && fs.existsSync(out)) { finish(); continue; }
+      fs.rmSync(out, { force: true });
+      if (/Face not detected/i.test(r.tail)) { fail(r, "wav2lip_stage2"); continue; }
+    }
+    // no usable crops (stage 1 saved none): the enhancement runs inside one process, as in v1.2.x
+    const args = inferenceArgs({ dir, clip, audio, out, resize, cpu, pads: quality.pads });
+    const r = await runChild(spawnFn, python.cmd, [...python.args, ...args], { cwd: dir, env: { ...base, ...qEnv, ...enhEnv } });
+    if (r.code === 0 && fs.existsSync(out)) finish(); else fail(r);
   }
-  return { done, skipped, failed, patched: patch.ok, ...(patch.ok ? {} : { patchReason: patch.reason }) };
+  return { done, skipped, reused, stage1Reused, failed, patched: patch.ok, ...(patch.ok ? {} : { patchReason: patch.reason }) };
 }
 
 export { findCompatiblePython, gitHead, envPythonOf };

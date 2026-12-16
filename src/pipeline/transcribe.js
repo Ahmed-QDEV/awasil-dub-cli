@@ -12,7 +12,9 @@ import { AppError } from "../utils/AppError.js";
 import { parseSilences, buildChunks } from "./chunker.js";
 import { mapDetectedRoles, isUncertain, mergeUnits, pickByScore } from "./langPick.js";
 import { settingsLangs } from "./languages.js";
-import { transcribeFiles, mainPassArgs, skippedFlags, resetHelpCache } from "./stt.js";
+import { transcribeFiles, mainPassArgs, skippedFlags, resetHelpCache, splitFinished } from "./stt.js";
+import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
 import { createTracker } from "./eta.js";
 import { repairMixed } from "./autofix.js";
 import { frameLevels, autoThreshold, uncoveredSound } from "./levels.js";
@@ -22,6 +24,20 @@ import { jobPath, saveJob, writeJson } from "../jobs.js";
 import config from "../config.js";
 
 export { mainPassArgs } from "./stt.js";
+
+/**
+ * v1.3.0: automatic resume of an interrupted transcription. The finished passes may be reused only when EVERYTHING they depended on is the same:
+ * the file (size + date), the chunks (their times), the models, the languages and the extra words. Pure apart from reading the file's size/date (`stat` is injectable).
+ */
+export function resumeFingerprint({ sourcePath, chunks, settings, L, stat = statSync }) {
+  let st = "?";
+  try { const x = stat(sourcePath); st = `${x.size}:${Math.round(x.mtimeMs)}`; } catch { /* a missing file gives a fingerprint that never matches a real one */ }
+  const body = JSON.stringify({
+    st, chunks: chunks.map((c) => [Number(c.start).toFixed(3), Number(c.end).toFixed(3)]),
+    models: [settings.whisperModel, settings.detectModel], langs: [L.dub, L.ignore], vocab: String(settings.vocabulary || "").trim(), clean: String(settings.analysisClean || ""),
+  });
+  return createHash("sha1").update(body).digest("hex");
+}
 
 export async function transcribeJob({ job, settings, onStatus = () => {}, onLine, log = () => {} }) {
   resetHelpCache();
@@ -60,6 +76,18 @@ export async function transcribeJob({ job, settings, onStatus = () => {}, onLine
   const warnings = [];
   if (avg > 20) warnings.push(`Few pauses were found (average chunk ${avg.toFixed(0)} s). Cuts may fall mid-word — try a higher silence threshold in Settings (e.g. -30).`);
 
+  // v1.3.0: a run that was interrupted continues where it stopped: the passes already written are kept when nothing they depend on has changed, otherwise they are cleared
+  const L = settingsLangs(settings);
+  const fingerprint = resumeFingerprint({ sourcePath: job.sourcePath, chunks, settings, L });
+  const resumeFile = path.join(work, "resume.json");
+  let resume = false;
+  try { resume = JSON.parse(await fs.readFile(resumeFile, "utf8")).fingerprint === fingerprint; } catch { /* first run */ }
+  if (!resume) {
+    for (const d of await fs.readdir(work).catch(() => [])) if (/^pass_/.test(d)) await fs.rm(path.join(work, d), { recursive: true, force: true });
+    await fs.writeFile(resumeFile, JSON.stringify({ fingerprint, at: new Date().toISOString() }), "utf8");
+  }
+  let resumed = 0;
+
   onStatus(`Cutting ${chunks.length} chunks …`);
   const nameOf = (c) => `c${String(c.id).padStart(4, "0")}`;
   await mapLimit(chunks, 4, (c) =>
@@ -76,10 +104,19 @@ export async function transcribeJob({ job, settings, onStatus = () => {}, onLine
   let passCount = 1;
   /** One transcription pass with the time estimate; `future` = the passes still to come after it. */
   const run = async ({ list, model, language, extraArgs = [], outName, future = [] }) => {
-    tracker.begin({ index: ++passNo, count: Math.max(passCount, passNo), model, totalSec: sumSec(list), future });
+    // v1.3.0: finished chunks of an interrupted run are not transcribed again; the time left counts only the rest
+    const outDir = path.join(work, outName);
+    const names = list.map((c) => `${nameOf(c)}.wav`);
+    const left = resume ? splitFinished(outDir, names).todo : names;
+    if (resume && left.length < names.length) {
+      resumed += names.length - left.length;
+      onStatus(`Resuming: ${names.length - left.length} of ${names.length} chunks of this pass were already transcribed.`);
+    }
+    const leftList = list.filter((c) => left.includes(`${nameOf(c)}.wav`));
+    tracker.begin({ index: ++passNo, count: Math.max(passCount, passNo), model, totalSec: sumSec(leftList), future });
     try {
       return await transcribeFiles({
-        files: list.map((c) => `${nameOf(c)}.wav`), dir: chunkDir, outDir: path.join(work, outName), model, language, extraArgs, durations, log,
+        files: names, dir: chunkDir, outDir, model, language, extraArgs, durations, log, skipDone: resume,
         onProgress: (done) => { tracker.report(done); render(); },
         onLine: (l) => { engineLine = l; render(); },
       });
@@ -91,7 +128,6 @@ export async function transcribeJob({ job, settings, onStatus = () => {}, onLine
   // --- language per chunk -------------------------------------------------------------
   // v0.13.0: the two languages come from the settings (dubLang / ignoreLang) and are remembered in the job. Inside the tool a unit is tagged with a ROLE: "en" = the language that is
   // dubbed, "ar" = the language that is ignored (kept untouched); with ignoreLang = off there is only the first role and the whole recording is dubbed.
-  const L = settingsLangs(settings);
   job.langs = { dub: L.dub, ignore: L.ignore };
   const roles = L.roles;
   const codeOf = (role) => L.codes[role];

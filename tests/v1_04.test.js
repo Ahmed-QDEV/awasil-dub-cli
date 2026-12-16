@@ -171,11 +171,12 @@ await test("the list of dubbed videos names a '(2)' run: 'Urdu dub · … · lip
 });
 await test("the flow: asked only when the video is up to date (never 'nothing to do'), 'No' changes nothing, the results are moved only when the new run really starts", () => {
   const st = read("src/workflow/stages.js");
-  assert.match(st, /\(c === "local" \|\| c === "api"\) && \(await askRedo\(ctx\)\) === "stop"/);
-  assert.match(st, /Do the lip-sync of this video again from the start\?/);
+  assert.match(st, /\(c === "local" \|\| c === "api"\) && \(await askRedo\(ctx, [^\n]*\)\) === "stop"/);
+  assert.match(st, /Do the lip-sync again from the start anyway\?/);
   assert.doesNotMatch(st, /Nothing to do/);
   assert.equal((st.match(/startRedo\(ctx\);\n  const todo = pendingSegments/g) || []).length, 2, "both the local and the service flow start the new run before they count the clips");
-  assert.match(st, /lipName\(job\.dubBase \|\| "dub_fit", runNumber\(dir\)\)/, "the video of a run is named after the run");
+  assert.match(st, /nextLipName\(outDir, base\)/, "v1.3.0: the video's name comes from the files that really exist in output/ (a free name), never from a counter");
+  assert.doesNotMatch(st, /lipName\(job\.dubBase \|\| "dub_fit", runNumber\(dir\)\)/);
 });
 
 console.log(`\n${passed} passed${process.exitCode ? " — WITH FAILURES" : ""}`);

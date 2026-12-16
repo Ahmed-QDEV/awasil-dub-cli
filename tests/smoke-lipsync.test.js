@@ -159,22 +159,20 @@ globalThis.__ANSWERS = [
       assert.equal(heygenCalls().filter((h) => h.url.endsWith("/v3/lipsyncs") && h.method === "POST").length, 1);
       return true;
   } },
-  { match: /Put the lip-synced clips back/, value: true },
   ...leaveCaptions(),
   // ---- v1.2.3: the video is already lip-synced → the tool ASKS whether to do it again (it no longer says "nothing to do"). "No" keeps everything.
   ...enterLipSync(),
   { match: /Lip-sync — which way/, value: "api" },
-  { match: /Do the lip-sync of this video again from the start\? .*_lipsync \(2\)\.mp4/, value: false },
+  { match: /Do the lip-sync again from the start anyway\? .*_lipsync \(2\)\.mp4/, value: false },
   ...leaveCaptions(() => { assert.equal(heygenCalls().filter((h) => h.url.endsWith("/v3/lipsyncs") && h.method === "POST").length, 2, "No → nothing was sent again"); }),
   // ---- "Yes" → a NEW run: the first results are kept aside, the new video is "… (2).mp4", the first video is untouched
   ...enterLipSync(),
   { match: /Lip-sync — which way/, value: "api" },
-  { match: /Do the lip-sync of this video again from the start\?/, value: true },
+  { match: /Do the lip-sync again from the start anyway\?/, value: true },
   { match: /Which lip-sync service/, value: "heygen" },
   { match: /Modes \/ models/, value: "speed" },
   { match: /Send them to .* now/, value: true },
   { match: /Try only the FIRST clip first/, value: false },
-  { match: /Put the lip-synced clips back/, value: true },
   ...leaveCaptions(),
   { match: /What do you want to do/, value: "q" },
 ];

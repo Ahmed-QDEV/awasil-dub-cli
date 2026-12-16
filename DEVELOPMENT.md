@@ -35,6 +35,15 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   preview.js                v1.0.0: pickPreviewWindow — the ~30 s stretch with most Urdu sentences, whole sentences only (pure); workflow/preview.js runs it
   requirements.js           v1.0.0: recommended computer (estimates): PROFILES, TIMES, machineInfo, levelOf, requirementsLines (the Settings screen only; the start of the tool prints hardwareLines)
   lipsyncRuns.js            v1.2.3: a new lip-sync run keeps the first result: lipName, runNumber, archiveResults (done → "done (n)", _jobs.json → "_jobs (n).json"); the new video is "<dub>_lipsync (2).mp4"
+  safeNames.js              v1.3.0: the never-replace rule: freeName / freeStem (" (2)", " (3)"), latestLipVideo, nextLipName — numbers come from the files that exist, never from a counter
+  resultCache.js            v1.3.0: content-hash keys (digestFile, makeKey), lipsync/_cache/{stage1,final}, atomic ".part" copies; nothing in it is deleted
+  lipsyncTag.js             v1.3.0: what a lip-synced video was made with (wav2lipTag, latentSyncTag, serviceTag, sameTag, describeTagChange) → settings-aware "again"
+  wav2lip_stage2.py         v1.3.0: copied as awasil_stage2.py: rebuilds the picture from stage 1's saved face crops (+ optional GFPGAN) and encodes once; stage 1 is wav2lip_io.py with AWASIL_STAGE1
+  readiness.js              v1.3.0: collectReadiness (tools, local models, live API checks via src/api/ping.js, disk) → rows + ready; rowLines / readinessFinal
+  (src/api/ping.js)         v1.3.0: pingTranslate / pingTts / pingLipsync → {status ok|bad|unverified|missing|todo, text, fix}; a key that cannot be proven is never "ok"
+  (src/utils/friendlyErrors.js) v1.3.0: hintFor / hintLines — "what is wrong / what to do" under known errors (hooked into say.err)
+  (src/utils/updateCheck.js) v1.3.0: parseVersion / compareVersions / describeUpdate / checkForUpdate (GitHub, only when chosen; changes nothing)
+  (src/workflow/autopilotCore.js) v1.3.0: the automatic mode without screen code: runPlan(deps), planProblems, fetchModels, downloadWhisperModel; autopilot.js asks and wires the real stages
   finalLine.js              v1.2.3: the LAST line of an operation — pure builders returning {ok, text} (lipSyncRun, transcribeDone, requestReady, audioMade, dubDone, composeDone, installDone, exportDone) + groupFailures/rangeText/commonReason; printed with say.final (✔ green / ⚠ yellow)
   summary.js                v1.0.0: the simple terminal report (stepReport, step3Facts) — also appended to timing_report.txt and printed at the end of step-4 operations
   (captions/ownText.js)     v1.0.0: Urdu cues for a tool-dubbed video from the tool's own translation + plan_fit.json timing (no Whisper)

@@ -11,8 +11,11 @@ const fail = (message, code, status) => Object.assign(new AppError(message, code
  * @returns {Promise<{status:number, headers:Headers, buffer:Buffer, text:()=>string}>}
  * Throws AppError: code API_AUTH (401/403 — fatal, do not retry), API_HTTP (other 4xx), API_UNAVAILABLE (gave up).
  */
-export async function request(url, { method = "POST", headers = {}, body, label = "API" } = {}) {
-  const { retries, timeoutMs, baseDelayMs } = config.http;
+export async function request(url, { method = "POST", headers = {}, body, label = "API", retries: retriesOpt, timeoutMs: timeoutOpt } = {}) {
+  // v1.3.0: a quick check (ping.js, the update check) asks for a short timeout and fewer tries; everything else keeps the settings of config.http
+  const { baseDelayMs } = config.http;
+  const retries = Number.isInteger(retriesOpt) ? retriesOpt : config.http.retries;
+  const timeoutMs = Number.isFinite(timeoutOpt) ? timeoutOpt : config.http.timeoutMs;
   // Any credential we send is masked if a server echoes it back in an error body.
   const secrets = Object.entries(headers)
     .filter(([k]) => /key|auth|token/i.test(k))

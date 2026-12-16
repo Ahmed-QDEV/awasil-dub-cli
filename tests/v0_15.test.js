@@ -81,9 +81,9 @@ await test("property: over random layouts a clip never comes closer to kept spee
 await test("the defaults: 0.3 s between sentences · 0.45 s before the recitation (floor 0.15) · 0.3 s after it; the old minGapSec is gone; settings version 4", () => {
   const d = config.defaults;
   assert.deepEqual([d.pauseBetweenSec, d.pauseBeforeRecitationSec, d.pauseBeforeRecitationMinSec, d.pauseAfterRecitationSec], [0.3, 0.45, 0.15, 0.3]);
-  assert.equal("minGapSec" in d, false); assert.equal(SETTINGS_VERSION, 5);
+  assert.equal("minGapSec" in d, false); assert.equal(SETTINGS_VERSION, 6);
   const m = migrateSettings({ settingsVersion: 3, minGapSec: 0.12, tempoCap: 1.5 });
-  assert.equal(m.settings.minGapSec, undefined); assert.equal(m.settings.settingsVersion, 5); assert.equal(m.changed, true);
+  assert.equal(m.settings.minGapSec, undefined); assert.equal(m.settings.settingsVersion, 6); assert.equal(m.changed, true);
 });
 await test("the timing report counts the 'tight' ones and says what to do", () => {
   const ev = [ur(1, 0, 3), keep(3.2, 6)];

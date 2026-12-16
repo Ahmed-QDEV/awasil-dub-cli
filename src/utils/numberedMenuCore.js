@@ -7,6 +7,8 @@
 // the terminal handling is in numberedMenu.js (needs a real terminal; otherwise ui.js falls back to inquirer).
 
 export const itemName = (c) => (typeof c === "string" ? c : String(c?.name ?? c?.value ?? ""));
+/** v1.3.0: a choice with `danger: true` (the option that erases things) is drawn in red. */
+export const isDanger = (c) => typeof c === "object" && !!c?.danger;
 export const itemValue = (c) => (typeof c === "string" ? c : c?.value !== undefined ? c.value : c?.name);
 
 /** The width the number column needs ("1." → 2, "10." → 3) plus the gap. Pure. */
@@ -67,7 +69,7 @@ export const fit = (text, max) => { const a = [...String(text)]; return !Number.
  */
 export function menuLines({ message, items, cursor, pageSize = 12, style = {}, columns = Infinity }) {
   const id = (x) => x;
-  const { green = id, bold = id, gray = id, cyan = id } = style;
+  const { green = id, bold = id, gray = id, cyan = id, red = id } = style;
   const w = numberWidth(items.length);
   const names = items.map((c) => fit(itemName(c), columns - w - 3)); // "❯ " + the text + one spare column
   const { start, end } = windowOf(names.length, cursor, pageSize);
@@ -76,7 +78,8 @@ export function menuLines({ message, items, cursor, pageSize = 12, style = {}, c
   for (let i = start; i < end; i++) {
     const on = i === cursor;
     const mark = on ? "❯".padEnd(w) : `${i + 1}.`.padEnd(w);
-    lines.push(on ? cyan(`${mark} ${names[i]}`) : `${gray(mark)} ${names[i]}`);
+    const danger = isDanger(items[i]);
+    lines.push(on ? (danger ? bold(red(`${mark} ${names[i]}`)) : cyan(`${mark} ${names[i]}`)) : `${gray(mark)} ${danger ? red(names[i]) : names[i]}`);
   }
   if (end < names.length) lines.push(gray(`  ${names.length - end} more below`));
   return lines;

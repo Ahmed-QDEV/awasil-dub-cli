@@ -426,7 +426,7 @@ const FAKE_INFERENCE = [
 await test("the patch changes exactly the five places, is idempotent, and leaves an unknown file alone", () => {
   const r = WP.patchSource(FAKE_INFERENCE);
   assert.equal(r.ok, true); assert.ok(r.text.includes(WP.MARKER));
-  assert.ok(r.text.includes("awasil_io.Reader(args.face)") && r.text.includes("awasil_io.Writer(args.outfile, args.audio, args.face, fps, frame_w, frame_h)") && r.text.includes("awasil_io.blend(f[y1:y2, x1:x2], p)"));
+  assert.ok(r.text.includes("awasil_io.Reader(args.face)") && r.text.includes("awasil_io.Writer(args.outfile, args.audio, args.face, fps, frame_w, frame_h)") && r.text.includes("awasil_io.blend(f[y1:y2, x1:x2], p, (y1, y2, x1, x2))"));
   assert.ok(!/DIVX|result\.avi|-q:v 1/.test(r.text)); assert.match(r.text, /\n\tpass  #/);
   assert.equal(WP.patchSource(r.text).already, true);
   const bad = WP.patchSource("print('another version')\n"); assert.equal(bad.ok, false); assert.equal(bad.missing.length, 5); assert.equal(bad.text, "print('another version')\n");
@@ -440,8 +440,8 @@ await test("applying: helper copied, original kept once, a different file untouc
   const r = WP.applyPatch(e); assert.equal(r.ok, false); assert.match(r.reason, /not the one/); assert.equal(fs.readFileSync(path.join(e, "inference.py"), "utf8"), "print(1)\n"); assert.ok(!fs.existsSync(path.join(e, "inference.orig.py")));
   assert.equal(WP.applyPatch(fs.mkdtempSync(path.join(os.tmpdir(), "w2lp-"))).ok, false);
 });
-await test("quality levels: high is the default; settings pick one; the environment and --pads follow", () => {
-  assert.equal(WP.qualityOf({}), WP.QUALITY.high); assert.equal(WP.qualityOf({ wav2lipQuality: "maximum" }), WP.QUALITY.maximum); assert.equal(WP.qualityOf({ wav2lipQuality: "nonsense" }), WP.QUALITY.high);
+await test("quality levels: maximum is the default; settings pick one; the environment and --pads follow", () => {
+  assert.equal(WP.qualityOf({}), WP.QUALITY.maximum); assert.equal(WP.qualityOf({ wav2lipQuality: "maximum" }), WP.QUALITY.maximum); assert.equal(WP.qualityOf({ wav2lipQuality: "nonsense" }), WP.QUALITY.maximum); assert.equal(WP.qualityOf({ wav2lipQuality: "high" }), WP.QUALITY.high);
   assert.deepEqual(WP.qualityEnv(WP.QUALITY.standard), { AWASIL_CRF: "18", AWASIL_PRESET: "veryfast", AWASIL_FEATHER: "0" }); assert.equal(WP.qualityEnv(WP.QUALITY.high).AWASIL_FEATHER, "1");
   assert.ok(Number(WP.QUALITY.maximum.crf) < Number(WP.QUALITY.high.crf) && Number(WP.QUALITY.high.crf) < Number(WP.QUALITY.standard.crf));
   const a = W.inferenceArgs({ dir: "d", clip: "c", audio: "a", out: "o", pads: [0, 20, 0, 0] }); assert.deepEqual(a.slice(a.indexOf("--pads")), ["--pads", "0", "20", "0", "0"]);

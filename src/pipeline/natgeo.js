@@ -18,7 +18,12 @@ import { ffmpeg, measureLufs, mapLimit } from "../utils/ffmpeg.js";
 export const MIX_STYLES = {
   standard: "Standard — the English is removed, only the Urdu is heard there",
   natgeo: "National Geographic style — the original sound stays faint under the Urdu; broadcast loudness (−24 LKFS, peaks ≤ −2 dBTP)",
+  news: "News style — the original sound is pushed almost to silence under the Urdu (about 28 LU below it); broadcast loudness",
 };
+/** The styles that keep the original under the Urdu (ducked) instead of muting it. */
+export const isUnderlayStyle = (v) => v === "natgeo" || v === "news";
+/** Per-style defaults for the duck depth. A news channel keeps the original barely audible, so its duck is far deeper than the documentary one. */
+export const STYLE_DUCK = { natgeo: {}, news: { backgroundLu: 28, maxDuckDb: 45, leadInSec: 0.4, fallbackDb: -24 } };
 export const MIX_DEFAULT = "standard";
 export const normaliseMixStyle = (v) => (Object.hasOwn(MIX_STYLES, String(v)) ? String(v) : MIX_DEFAULT);
 
@@ -35,11 +40,12 @@ export const NATGEO_DEFAULTS = {
 };
 
 /** Setting keys → options. Pure. */
-export function natgeoOptions(settings = {}) {
+export function natgeoOptions(settings = {}, style = "natgeo") {
   const n = (v, d) => (Number.isFinite(Number(v)) && v !== "" && v !== null && v !== undefined ? Number(v) : d);
   return {
     ...NATGEO_DEFAULTS,
-    backgroundLu: n(settings.natgeoBackgroundLu, NATGEO_DEFAULTS.backgroundLu),
+    ...(STYLE_DUCK[style] || {}),
+    backgroundLu: n(style === "news" ? settings.newsBackgroundLu : settings.natgeoBackgroundLu, (STYLE_DUCK[style] || {}).backgroundLu ?? NATGEO_DEFAULTS.backgroundLu),
     targetLufs: n(settings.natgeoTargetLufs, NATGEO_DEFAULTS.targetLufs),
     truePeakDb: n(settings.natgeoTruePeakDb, NATGEO_DEFAULTS.truePeakDb),
   };
@@ -135,7 +141,7 @@ export async function broadcastNormalize({ inWav, outWav, opts = NATGEO_DEFAULTS
 export function natgeoSummary({ ducks, norm, opts }) {
   const dbs = ducks.map((d) => d.db);
   const avg = dbs.length ? dbs.reduce((a, b) => a + b, 0) / dbs.length : 0;
-  const lines = [`National Geographic style: the original sound sits about ${Math.abs(avg).toFixed(0)} dB lower under ${ducks.length} Urdu stretch(es) (target: ${opts.backgroundLu} LU below the Urdu).`];
+  const lines = [`${opts.backgroundLu >= 25 ? "News style" : "National Geographic style"}: the original sound sits about ${Math.abs(avg).toFixed(0)} dB lower under ${ducks.length} Urdu stretch(es) (target: ${opts.backgroundLu} LU below the Urdu).`];
   if (norm?.after?.lufs != null) {
     lines.push(`Final mix: ${norm.after.lufs.toFixed(1)} LUFS (target ${opts.targetLufs} ±${norm.tolerance}), true peak ${norm.after.truePeak == null ? "not measured" : `${norm.after.truePeak.toFixed(1)} dBTP`} (ceiling ${opts.truePeakDb}).`);
     if (!norm.ok) lines.push("The final mix is outside the target — measured honestly above.");

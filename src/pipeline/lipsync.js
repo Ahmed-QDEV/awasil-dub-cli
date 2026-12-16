@@ -9,6 +9,7 @@ import path from "node:path";
 import { ffmpeg, mapLimit } from "../utils/ffmpeg.js";
 import { AppError } from "../utils/AppError.js";
 import { colorArgs } from "./video.js";
+import { archiveResults } from "./lipsyncRuns.js";
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 
@@ -55,8 +56,18 @@ export function planSegments({ plan, events, audioDuration, pad = 0.25, mergeGap
 
 const name = (n) => `seg_${String(n).padStart(3, "0")}`;
 
+/** The files exportSegments makes itself (and may replace): the clips, their audio, the list and the readme. Nothing else in the folder is ever touched. */
+export const CLIP_FILE = /^(?:seg_\d+(?:_audio)?\.(?:mp4|mp3)|segments\.json|README\.txt)$/;
+
+/**
+ * Cuts the clips into `outDir`. v1.3.0: NOTHING of the person's is deleted any more. Results of an earlier cut (done/, the list of service jobs) belong to the OLD clips,
+ * so they are moved aside (done (1), _jobs (1).json …) and the new cut starts with an empty done/; only the files this function made itself are replaced.
+ * @returns {Promise<{manifest:object, total:number, kept:string[]}>} `kept` = the names that were moved aside
+ */
 export async function exportSegments({ segments, sourceVideo, dubWav, outDir, video, onProgress = () => {} }) {
-  await fs.rm(outDir, { recursive: true, force: true });
+  await fs.mkdir(outDir, { recursive: true });
+  const kept = archiveResults(outDir).moved; // done/ with files in it and _jobs.json are kept under a new name; an empty done/ is simply made again
+  for (const f of await fs.readdir(outDir)) if (CLIP_FILE.test(f)) await fs.rm(path.join(outDir, f), { force: true });
   await fs.mkdir(path.join(outDir, "done"), { recursive: true });
   let done = 0;
   await mapLimit(segments, 2, async (s) => {
@@ -88,7 +99,7 @@ export async function exportSegments({ segments, sourceVideo, dubWav, outDir, vi
     "The sound of the final video is always the tool's own dubbed audio, not the service's.",
     "",
   ].join("\n"), "utf8");
-  return { manifest, total };
+  return { manifest, total, kept };
 }
 
 export const DONE_EXTS = [".mp4", ".mov", ".mkv", ".webm"];
@@ -107,6 +118,8 @@ export function findDone(manifest, outDir, fsSync) {
 /** Original video with the returned clips laid over their stretches; audio = the dubbed mix. */
 export async function composeLipsync({ sourceVideo, dubWav, clips, video, workDir, outPath, onProgress = () => {} }) {
   if (!clips.length) throw new AppError("No lip-synced clips were found in done/.", "NO_CLIPS");
+  // v1.3.0: a safety net — the tool never writes a video over another one (the callers choose a free name; this stops anything that does not)
+  if (await fs.stat(outPath).then(() => true, () => false)) throw new AppError(`${path.basename(outPath)} already exists and is never replaced. Nothing was written.`, "WOULD_OVERWRITE");
   await fs.mkdir(workDir, { recursive: true });
   const { width: W, height: H, fps } = video;
   const parts = [];

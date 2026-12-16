@@ -6,6 +6,11 @@
 # the result is encoded once at high quality with the clip's own colour tags, and the pasted mouth area is feathered instead of a hard rectangle.
 #
 # Settings come from environment variables: AWASIL_CRF (default 12), AWASIL_PRESET (default medium), AWASIL_FEATHER (1 = soft edge, 0 = none).
+#
+# v1.3.0 — TWO STAGES. Stage 1 is Wav2Lip itself (the slow network that draws the mouth); stage 2 is everything after it: the optional GFPGAN face enhancement,
+# the soft blend and the encode. With AWASIL_STAGE1=<folder> set, blend() saves every face crop Wav2Lip drew (PNG, lossless) and its box, and Writer.release()
+# writes boxes.json LAST — the file that says "stage 1 is complete". wav2lip_stage2.py (copied as awasil_stage2.py) then builds the result from those crops
+# without running the network again, so changing the enhancement never repeats stage 1.
 import json
 import os
 import subprocess
@@ -17,6 +22,8 @@ import numpy as np
 CRF = os.environ.get("AWASIL_CRF", "12")
 PRESET = os.environ.get("AWASIL_PRESET", "medium")
 FEATHER = os.environ.get("AWASIL_FEATHER", "1") != "0"
+STAGE1 = os.environ.get("AWASIL_STAGE1")  # folder for the face crops of stage 1 (unset = no crops are saved)
+_boxes = []  # the box of every crop saved so far, in frame order
 
 
 def probe(path):
@@ -137,6 +144,24 @@ class Writer:
             pass
         if self.proc.wait() != 0:
             raise RuntimeError("ffmpeg could not write " + self.outfile)
+        _finish_stage1()
+
+
+def _save_crop(mouth, box):
+    """Stage 1: keeps the face crop Wav2Lip drew for this frame (lossless) and where it goes."""
+    os.makedirs(STAGE1, exist_ok=True)
+    cv2.imwrite(os.path.join(STAGE1, "%06d.png" % len(_boxes)), mouth)
+    _boxes.append([int(v) for v in box])
+
+
+def _finish_stage1():
+    """Written LAST and atomically: its presence means every crop of this clip is on the disk."""
+    if not STAGE1 or not _boxes:
+        return
+    tmp = os.path.join(STAGE1, "boxes.json.tmp")
+    with open(tmp, "w") as f:
+        json.dump({"frames": len(_boxes), "boxes": _boxes}, f)
+    os.replace(tmp, os.path.join(STAGE1, "boxes.json"))
 
 
 _masks = {}
@@ -192,8 +217,10 @@ def enhance(face):
         return face
 
 
-def blend(original, mouth):
-    """The predicted face area over the original one, with a soft edge so no hard rectangle shows."""
+def blend(original, mouth, box=None):
+    """The predicted face area over the original one, with a soft edge so no hard rectangle shows. `box` (y1, y2, x1, x2) is given by inference.py in stage 1: the crop is kept."""
+    if STAGE1 and box is not None:
+        _save_crop(mouth, box)
     mouth = enhance(mouth)
     if not FEATHER:
         return mouth

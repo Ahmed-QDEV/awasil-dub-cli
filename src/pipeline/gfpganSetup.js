@@ -23,20 +23,20 @@ export const GFPGAN_FILE = {
 };
 /**
  * The strength levels = how much of the restored face is used (weight 0 = the lip-synced face as it is, 1 = entirely the restored face; GFPGAN's own default is 0.5).
- * The default is the SECOND highest: weight 1.0 throws the original face away completely, which is where GFPGAN is known to change the person's look and to give a
- * smooth, waxy skin (its own notes say the model can alter identity slightly), so "maximum" is offered but not chosen for you.
+ * v1.3.0: the default is OFF. Tried on real human faces, GFPGAN gives a smooth, waxy, lifeless skin like an early video generator, and it can change the person's look;
+ * the slight softness of Wav2Lip's own mouth is far better than that. The levels stay available for anyone who wants to test them (stage 2 only: nothing is run twice).
  */
 export const ENHANCE = {
-  off: { label: "OFF — Wav2Lip's own face (fastest)", weight: null },
-  standard: { label: "Standard — half restored (GFPGAN's own default; most natural)", weight: 0.5 },
-  high: { label: "High — mostly restored (default: sharp, face still recognisable)", weight: 0.7 },
-  maximum: { label: "Maximum — fully restored (sharpest; may look waxy and can change the face)", weight: 1.0 },
+  off: { label: "OFF — Wav2Lip's own face (default, recommended)", weight: null },
+  standard: { label: "Standard — half restored (NOT recommended for human faces: waxy skin)", weight: 0.5 },
+  high: { label: "High — mostly restored (NOT recommended for human faces: waxy skin)", weight: 0.7 },
+  maximum: { label: "Maximum — fully restored (NOT suitable for human faces: waxy, lifeless skin; can change the face)", weight: 1.0 },
 };
-export const DEFAULT_ENHANCE = "high";
-export const GFPGAN_WEIGHT = ENHANCE[DEFAULT_ENHANCE].weight;
+export const DEFAULT_ENHANCE = "off";
+export const GFPGAN_WEIGHT = ENHANCE.standard.weight; // the weight used when a caller asks for "on" without a level (the 1.2.1 builds saved "on" = half)
 
 /** The chosen level's key. The first 1.2.1 builds saved "on" (= half) — it now means the default level. Anything unknown = the default. */
-export const enhanceLevelOf = (settings = {}) => (Object.hasOwn(ENHANCE, settings.wav2lipEnhance) ? settings.wav2lipEnhance : DEFAULT_ENHANCE);
+export const enhanceLevelOf = (settings = {}) => (settings.wav2lipEnhance === "on" ? "high" : Object.hasOwn(ENHANCE, settings.wav2lipEnhance) ? settings.wav2lipEnhance : DEFAULT_ENHANCE); // the old saved value "on" is an explicit choice to enable it
 export const enhanceOn = (settings = {}) => enhanceLevelOf(settings) !== "off";
 export const enhanceWeight = (settings = {}) => ENHANCE[enhanceLevelOf(settings)].weight;
 export const gfpganModelPath = (wdir) => path.join(wdir, GFPGAN_FILE.rel);

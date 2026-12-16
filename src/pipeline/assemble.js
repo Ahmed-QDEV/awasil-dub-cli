@@ -8,8 +8,9 @@ import { ffmpeg, probeDuration, measureLufs, mapLimit } from "../utils/ffmpeg.js
 import { AppError } from "../utils/AppError.js";
 import { mixTimeline } from "./mixer.js";
 import { measurePauses, elasticOf, squeezeGraph, PAUSE_FLOOR_SEC } from "./pauses.js";
-import { duckSpans, buildDucks, broadcastNormalize, NATGEO_DEFAULTS } from "./natgeo.js";
+import { duckSpans, buildDucks, broadcastNormalize, NATGEO_DEFAULTS, isUnderlayStyle } from "./natgeo.js";
 import config from "../config.js";
+import { freeName } from "./safeNames.js";
 
 const FMT = `aformat=sample_fmts=s16:sample_rates=${config.audio.mixRate}:channel_layouts=stereo`;
 const TRIM = "silenceremove=start_periods=1:start_duration=0:start_threshold=-50dB";
@@ -93,7 +94,7 @@ export async function renderDub({ plan, events, prepared, originalAudio, workDir
   });
   let mixed = path.join(workDir, "mix.wav");
   let mutes = events.filter((e) => e.type === "ur").map((e) => ({ start: e.start, end: e.end }));
-  const natgeo = mix?.style === "natgeo";
+  const natgeo = isUnderlayStyle(mix?.style);
   const opts = { ...NATGEO_DEFAULTS, ...(mix?.opts || {}) };
   let ducks = null;
   if (natgeo) { // the original stays, faint, under the Urdu (instead of being muted)
@@ -132,19 +133,21 @@ export async function renderDub({ plan, events, prepared, originalAudio, workDir
   return { duration, ducks, norm, opts };
 }
 
-/** v1.0.0: files that only older versions made as a listening draft of the dub (test_dub.mp3). Called ONLY after step 3 succeeded; never touches anything else. */
+/** v1.0.0: files that only older versions made as a listening draft of the dub (test_dub.mp3). Called ONLY after step 3 succeeded; never touches anything else. v1.3.0: kept, not deleted. */
 export const DRAFT_FILES = ["test_dub.mp3"];
 
-/** Removes the draft files that exist in `outDir`. @returns {Promise<string[]>} the names that were removed (a file that cannot be removed is left and not reported). */
+/** v1.3.0: the draft files that exist in `outDir` are MOVED to output/old_drafts/ (never deleted). @returns {Promise<string[]>} the names that were moved (a file that cannot be moved is left and not reported). */
 export async function removeDraftFiles(outDir, names = DRAFT_FILES) {
-  const removed = [];
+  const moved = [];
   for (const n of names) {
     const p = path.join(outDir, n);
     try {
       await fs.stat(p);
-      await fs.rm(p);
-      removed.push(n);
+      const dir = path.join(outDir, "old_drafts");
+      await fs.mkdir(dir, { recursive: true });
+      await fs.rename(p, path.join(dir, freeName(dir, n)));
+      moved.push(n);
     } catch { /* not there, or in use (Windows): leave it */ }
   }
-  return removed;
+  return moved;
 }

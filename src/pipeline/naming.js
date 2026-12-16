@@ -4,13 +4,13 @@
 //   dub_ur_<where the Urdu voice came from>[_<voice copy>]_<style>[_slowed]
 //   e.g. dub_ur_local_seedvc_natgeo_slowed   ·  dub_ur_api_std   ·  dub_ur_own_std
 //
-// The same settings give the same name: a run again with the same choices replaces its own earlier file (that is the newest version of it); different choices make a new file.
+// v1.3.0: the same settings give the same name, but a file is NEVER replaced: a name that is taken gets " (2)", " (3)" (safeNames.js); different choices make a different name.
 import { TARGET } from "./languages.js";
 export const SOURCE_TAGS = { local: "local", api: "api", blocks: "blocks", manual: "own" };
 const CODES = ["ur", "fa", "ru", "en"];
 const CODE_NAMES = { ur: "Urdu", fa: "Persian", ru: "Russian", en: "English" };
 const COPY_TAGS = { seedvc: "seedvc", meanvc2: "meanvc2" };
-const STYLE_TAGS = { natgeo: "natgeo", standard: "std" };
+const STYLE_TAGS = { natgeo: "natgeo", news: "news", standard: "std" };
 
 /** @param {{source?:string, copy?:{converted?:number, engine?:string}|null, style?:string, slowed?:boolean}} o  @returns {string} the name without extension */
 export function dubBaseName({ source, copy, style, slowed, tone, room } = {}) {
@@ -23,13 +23,14 @@ export function dubBaseName({ source, copy, style, slowed, tone, room } = {}) {
   return parts.join("_");
 }
 
-const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice blocks", own: "your own audio", tts: "Urdu voice", eq: "tone matched", room: "room matched", seedvc: "voice copied with Seed-VC", meanvc2: "voice copied with MeanVC2", natgeo: "National Geographic style", std: "standard style", slowed: "picture slowed", lipsync: "lip-sync", fit: "" };
+const WORDS = { local: "local Urdu model", api: "API voice", blocks: "voice blocks", own: "your own audio", tts: "Urdu voice", eq: "tone matched", room: "room matched", seedvc: "voice copied with Seed-VC", meanvc2: "voice copied with MeanVC2", natgeo: "National Geographic style", news: "News style", std: "standard style", slowed: "picture slowed", lipsync: "lip-sync", fit: "" };
 
 /** "dub_ur_local_seedvc_natgeo_slowed_lipsync" → "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed · lip-sync". */
 export function describeDub(stem0) {
-  const run = /^(.*) \((\d+)\)$/.exec(String(stem0)); // v1.2.3: "…_lipsync (2)" is the second run of the lip-sync of the same dub
-  const stem = run ? run[1] : stem0;
-  const bits = String(stem).split("_").slice(1).filter((b) => b !== "ur" && !CODES.includes(b)).map((b) => WORDS[b]).filter(Boolean);
-  const code = String(stem).split("_")[1];
-  return [`${CODE_NAMES[code] || "Urdu"} dub`, ...bits].join(" · ") + (run ? ` (${run[2]})` : "");
+  // v1.3.0: a name that was already taken gets " (2)", " (3)" — anywhere in it ("dub_ur_api_std (2)_lipsync (3)"); the words are read without them and the numbers are shown at the end
+  const nums = [...String(stem0).matchAll(/ \((\d+)\)/g)].map((m) => m[1]);
+  const stem = String(stem0).replace(/ \(\d+\)/g, "");
+  const bits = stem.split("_").slice(1).filter((b) => b !== "ur" && !CODES.includes(b)).map((b) => WORDS[b]).filter(Boolean);
+  const code = stem.split("_")[1];
+  return [`${CODE_NAMES[code] || "Urdu"} dub`, ...bits].join(" · ") + nums.map((n) => ` (${n})`).join("");
 }

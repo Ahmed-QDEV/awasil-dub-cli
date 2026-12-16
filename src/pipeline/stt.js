@@ -1,7 +1,7 @@
 // stt.js — runs whisper-ctranslate2 over many short chunk files per launch (the model loads once
 // per batch, not once per chunk) and parses its JSON output.
 import fs from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import config from "../config.js";
@@ -73,6 +73,26 @@ export function parseWhisperJson(obj) {
 }
 
 /**
+ * v1.3.0: automatic resume. A chunk whose JSON the engine already wrote (and that can be read) is finished: it is not transcribed again.
+ * @param {string} outDir
+ * @param {string[]} files bare names of the chunk files
+ * @returns {{done:Map<string, ReturnType<typeof parseWhisperJson>>, todo:string[]}} `done` is keyed by the file name without extension
+ */
+export function splitFinished(outDir, files, { readFile = (p) => readFileSync(p, "utf8") } = {}) {
+  const done = new Map();
+  const todo = [];
+  for (const name of files) {
+    const key = path.parse(name).name;
+    try {
+      done.set(key, parseWhisperJson(JSON.parse(readFile(path.join(outDir, `${key}.json`)))));
+    } catch {
+      todo.push(name); // not written yet, or cut off in the middle of writing
+    }
+  }
+  return { done, todo };
+}
+
+/**
  * @param {{files:string[], dir:string, outDir:string, model:string, language:string|null,
  *          durations?:Map<string,number>, onProgress?:(doneSec:number,totalSec:number)=>void,
  *          onLine?:(s:string)=>void, log?:(s:string)=>void}} p  files are bare names inside `dir`
@@ -80,13 +100,21 @@ export function parseWhisperJson(obj) {
  * checked once a second (the timer is unref'd and always stopped in `finally`).
  * @returns {Promise<Map<string, ReturnType<typeof parseWhisperJson>>>} key = file name without extension
  */
-export async function transcribeFiles({ files, dir, outDir, model, language, extraArgs = [], durations = null, onProgress = null, onLine, log = () => {} }) {
+export async function transcribeFiles({ files: allFiles, dir, outDir, model, language, extraArgs = [], durations = null, onProgress = null, onLine, log = () => {}, skipDone = false }) {
   const resolution = resolveWhisperInvocation();
   if (!resolution.found) {
     throw new AppError("The transcription engine was not found. Install it with:  pip install -U whisper-ctranslate2", "WHISPER_NOT_FOUND");
   }
   await fs.mkdir(outDir, { recursive: true });
   const results = new Map();
+  // v1.3.0: resuming an interrupted run — the finished chunks are taken from their JSON, only the rest is transcribed
+  let files = allFiles;
+  if (skipDone) {
+    const sp = splitFinished(outDir, allFiles);
+    for (const [k, v] of sp.done) results.set(k, v);
+    files = sp.todo;
+    if (sp.done.size) log(`Resuming: ${sp.done.size} of ${allFiles.length} chunk(s) were already transcribed.`);
+  }
   const batches = [];
   for (let i = 0; i < files.length; i += config.whisper.batchSize) batches.push(files.slice(i, i + config.whisper.batchSize));
 

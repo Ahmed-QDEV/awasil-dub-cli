@@ -20,6 +20,12 @@ export function migrateSettings(saved) {
   if (from < 4) delete next.minGapSec;
   // v1.0.0 (version 5): models below "medium" are gone from the menus → a saved tiny/base/small becomes medium
   if (from < 5) for (const key of ["whisperModel", "detectModel", "blockSplitModel"]) if (REMOVED_MODELS.includes(next[key])) next[key] = SMALLEST_MODEL;
+  // v1.3.0 (version 6): the face enhancement (GFPGAN) made human faces waxy → OFF; the lip-sync picture quality default is the highest. Only the OLD DEFAULTS ("high" / "high") are
+  // replaced; anything else was an explicit choice and stays.
+  if (from < 6) {
+    if (next.wav2lipEnhance === "high") next.wav2lipEnhance = "off";
+    if (next.wav2lipQuality === "high") next.wav2lipQuality = "maximum";
+  }
   return { settings: next, changed: true };
 }
 

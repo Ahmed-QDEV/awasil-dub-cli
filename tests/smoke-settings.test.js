@@ -27,19 +27,22 @@ const voices = path.join(proj, "voices");
 
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "s" },
-  // the two language options
-  { match: /^Settings$/, value: "dublang" },
+  // the two language options (Settings → Step 1)
+  { match: /^Settings$/, value: "transcribe" },
+  { match: /^Settings — Step 1/, value: "dublang" },
   { match: /Language to translate and dub/, value: "es" },
-  { match: /^Settings$/, value: "ignorelang" },
+  { match: /^Settings — Step 1/, value: "ignorelang" },
   { match: /Language to IGNORE/, value: "off" },
-  { match: /^Settings$/, value: "ignorelang" },
+  { match: /^Settings — Step 1/, value: "ignorelang" },
   { match: /Language to IGNORE/, value: "es" },      // same as the dubbed one → refused, nothing changed
-  { match: /^Settings$/, value: "dublang" },
+  { match: /^Settings — Step 1/, value: "dublang" },
   { match: /Language to translate and dub/, value: "ur" }, // not offered as dubbed … typed through "other" is refused by the pair check
-  { match: /^Settings$/, value: "ignorelang" },
+  { match: /^Settings — Step 1/, value: "ignorelang" },
   { match: /Language to IGNORE/, value: "ru" },
-  // saved voices
-  { match: /^Settings$/, value: "voices" },
+  { match: /^Settings — Step 1/, value: "back" },
+  // saved voices (Settings → Step 3)
+  { match: /^Settings$/, value: "voice" },
+  { match: /^Settings — Step 3/, value: "voices" },
   { match: /Saved voices: 0/, value: "default" },     // nothing saved yet → told so, menu again
   { match: /Saved voices: 0/, value: "add" },
   { match: /Recording path/, value: rec },
@@ -52,7 +55,7 @@ globalThis.__ANSWERS = [
   { match: /Which voice\?/, value: "Ahmad Lesson 1" },
   { match: /Saved voices: 1/, value: "back" },
   // v1.0.0: dubbing style, picture slow-down, silence borrowing, short lines
-  { match: /^Settings$/, value: "fitting" },
+  { match: /^Settings — Step 3/, value: "fitting" },
   { match: /Dubbing style and fitting/, value: "style" },
   { match: /^Dubbing style$/, value: "natgeo" },
   { match: /Dubbing style and fitting/, value: "natgeo" },
@@ -68,6 +71,14 @@ globalThis.__ANSWERS = [
   { match: /marked SHORT for the AI/, value: 0.6 },
   { match: /Two lines may be merged only if/, value: 1.2 },
   { match: /Dubbing style and fitting/, value: "back" },
+  { match: /^Settings — Step 3/, value: "back" },
+  // v1.3.0: the news style is one of the choices of the dubbing style
+  { match: /^Settings$/, value: "voice" },
+  { match: /^Settings — Step 3/, value: "fitting" },
+  { match: /Dubbing style and fitting/, value: "style" },
+  { match: /^Dubbing style$/, value: "news" },
+  { match: /Dubbing style and fitting/, value: "back" },
+  { match: /^Settings — Step 3/, value: "back" },
   // v1.2.0: "Destroy the tool completely" — a wrong word cancels, and so does a "no" at the last question; nothing is erased either time
   { match: /^Settings$/, value: "destroy" },
   { match: /type DELETE/, value: "yes please" },
@@ -90,7 +101,7 @@ assert.ok(!/Unscripted/.test(out), out.match(/.*Unscripted.*/)?.[0]);
 const s = settings();
 // es + off, then "ignore es" refused (same as dub), then dub "ur" refused, then ignore ru
 assert.equal(s.dubLang, "es"); assert.equal(s.ignoreLang, "ru");
-assert.equal(s.mixStyle, "natgeo"); assert.equal(s.natgeoBackgroundLu, 10); assert.equal(s.natgeoTargetLufs, -23); assert.equal(s.natgeoTruePeakDb, -1.5);
+assert.equal(s.mixStyle, "news"); assert.equal(s.natgeoBackgroundLu, 10); assert.equal(s.natgeoTargetLufs, -23); assert.equal(s.natgeoTruePeakDb, -1.5);
 assert.equal(s.videoSlow, true); assert.equal(s.videoSlowMin, 0.8); assert.equal(s.silenceBorrow, false);
 assert.equal(s.shortLineSec, 0.6); assert.equal(s.mergeMaxGapSec, 1.2);
 assert.match(out, /Spanish is translated and dubbed into Urdu; nothing is ignored/);

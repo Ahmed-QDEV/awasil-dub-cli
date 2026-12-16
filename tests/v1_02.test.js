@@ -117,11 +117,11 @@ await test("run: one clip after another, results in done/, existing results skip
 
 console.log("gfpganSetup.js + wav2lip_io.py — optional face enhancement");
 await test("the setting is off by default; the helper's environment names the weights; the weights entry has its SHA-256 and size", () => {
-  assert.equal(defaults().wav2lipEnhance, "high");
-  assert.equal(G.enhanceOn({}), true); assert.equal(G.enhanceOn({ wav2lipEnhance: "off" }), false); assert.equal(G.enhanceOn({ wav2lipEnhance: "on" }), true, "the old saved value 'on' still means enabled");
+  assert.equal(defaults().wav2lipEnhance, "off", "GFPGAN makes human faces waxy: off by default");
+  assert.equal(G.enhanceOn({}), false); assert.equal(G.enhanceOn({ wav2lipEnhance: "off" }), false); assert.equal(G.enhanceOn({ wav2lipEnhance: "on" }), true, "the old saved value 'on' still means enabled");
   assert.deepEqual(["off", "standard", "high", "maximum"].map((k) => G.enhanceWeight({ wav2lipEnhance: k })), [null, 0.5, 0.7, 1]);
-  assert.equal(G.enhanceLevelOf({}), "high"); assert.equal(G.enhanceLevelOf({ wav2lipEnhance: "on" }), "high"); assert.equal(G.enhanceLevelOf({ wav2lipEnhance: "zzz" }), "high");
-  const w = Object.values(G.ENHANCE).map((e) => e.weight).filter((x) => x !== null).sort((a, b) => a - b); assert.equal(G.GFPGAN_WEIGHT, w[w.length - 2], "the default is the SECOND highest strength, not the highest");
+  assert.equal(G.enhanceLevelOf({}), "off"); assert.equal(G.enhanceLevelOf({ wav2lipEnhance: "on" }), "high"); assert.equal(G.enhanceLevelOf({ wav2lipEnhance: "zzz" }), "off");
+  const w = Object.values(G.ENHANCE).map((e) => e.weight).filter((x) => x !== null).sort((a, b) => a - b); assert.equal(G.GFPGAN_WEIGHT, w[0], "when someone turns it on without choosing, the gentlest strength is used (it is off by default)");
   assert.equal(G.enhanceEnv("/w").AWASIL_GFPGAN, path.join("/w", "checkpoints", "GFPGANv1.4.pth")); assert.equal(G.enhanceEnv("/w", 0.7).AWASIL_GFPGAN_WEIGHT, "0.7");
   assert.match(G.GFPGAN_FILE.sha256, /^[0-9a-f]{64}$/); assert.equal(G.GFPGAN_FILE.size, 348632874); assert.match(G.GFPGAN_FILE.urls[0], /^https:\/\/github\.com\/TencentARC\/GFPGAN\/releases\//);
   assert.equal(defaults().latentSyncCommit, ""); assert.equal(defaults().latentSyncRepo, "");
@@ -167,10 +167,12 @@ await test("running Wav2Lip passes the enhancement environment to the helper onl
   const one = [{ n: 1, file: "seg_001.mp4", audio: "a.mp3" }];
   fs.writeFileSync(path.join(dir, "inference.py"), FAKE);
   await W.runWav2Lip({ dir, python: { cmd: "py", args: [] }, clipsDir: clips, clips: one, spawnFn, extraEnv: G.enhanceEnv(dir) });
-  assert.equal(envs[0].AWASIL_GFPGAN, G.gfpganModelPath(dir));
-  fs.rmSync(path.join(clips, "done", "seg_001.mp4")); fs.writeFileSync(path.join(dir, "inference.py"), "print(1)\n");
+  assert.equal(envs[0].AWASIL_GFPGAN, undefined, "v1.3.0: stage 1 (the network) runs WITHOUT the enhancement — its crops are the raw network output");
+  assert.ok(envs.some((e) => e.AWASIL_GFPGAN === G.gfpganModelPath(dir)), "the enhancement is passed to the stage that applies it (here: the one-process fallback, because the fake stage 1 saved no crops)");
+  fs.rmSync(path.join(clips, "done", "seg_001.mp4")); fs.rmSync(path.join(clips, "_cache"), { recursive: true, force: true }); fs.writeFileSync(path.join(dir, "inference.py"), "print(1)\n");
+  envs.length = 0;
   await W.runWav2Lip({ dir, python: { cmd: "py", args: [] }, clipsDir: clips, clips: one, spawnFn, extraEnv: G.enhanceEnv(dir) });
-  assert.equal(envs[1].AWASIL_GFPGAN, undefined, "no patch → the helper is not used → no enhancement variables");
+  assert.ok(envs.length && envs.every((e) => e.AWASIL_GFPGAN === undefined), "no patch → the helper is not used → no enhancement variables");
 });
 const havePy = (() => { const r = spawnSync("python3", ["-c", "import cv2, numpy"], { encoding: "utf8" }); return !r.error && r.status === 0; })();
 if (!havePy) console.log("  - wav2lip_io.py enhancement test skipped (needs python3 with cv2 + numpy)");

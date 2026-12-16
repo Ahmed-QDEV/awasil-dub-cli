@@ -6,6 +6,7 @@ import chalk from "chalk";
 import inquirer from "inquirer";
 import { numberedSelect } from "./numberedMenu.js";
 import { scriptedPrompt } from "./scripted.js";
+import { hintLines } from "./friendlyErrors.js";
 
 // v1.1.0: with `--answers file.json` every question is answered from the file (see scripted.js) instead of the keyboard
 let scripted = null;
@@ -109,7 +110,13 @@ export const say = {
   warn: (t) => out(chalk.yellow("⚠ ") + t),
   /** v1.2.3: the LAST line of an operation: {ok, text} from finalLine.js → ✔ (green) or ⚠ (yellow), always on its own line, nothing printed after it. */
   final: (r) => out(r.ok ? chalk.green("✔ ") + chalk.bold(r.text) : chalk.yellow("⚠ ") + chalk.bold(r.text)),
-  err: (t) => out(chalk.red("✖ ") + t),
+  // v1.3.0: under every error a plain "what is wrong / what to do" (friendlyErrors.js); the raw error above stays unchanged. Nothing matched → only the error.
+  err: (t) => {
+    out(chalk.red("✖ ") + t);
+    say.hint(t);
+  },
+  /** v1.3.0: the "what is wrong / what to do" lines for an error text (nothing when no rule matches); a command line keeps the yellow colour. */
+  hint: (t) => hintLines(t).forEach((l) => out(isCommandLine(l) ? l : chalk.gray(l))),
   plain: (t = "") => out(t),
   /** v1.0.0: one command to type, indented, yellow. Several lines → each one. */
   cmd: (t) => String(t).split("\n").forEach((l) => out("  " + chalk.yellow(l))),
@@ -129,7 +136,7 @@ export function banner() {
 /** `def` (v0.15.0, optional) = the value or the index the arrow starts on. */
 export async function askMenu(message, choices, def) {
   status(null); // Batch v0.9.0: the animation must never run under a question
-  const q = { type: "list", name: "v", message, choices, pageSize: 12 };
+  const q = { type: "list", name: "v", message, choices: choices.map((c) => (c && c.danger ? { ...c, name: chalk.red(c.name) } : c)), pageSize: 12 };
   if (def !== undefined) q.default = def;
   // v1.2.0: with a real terminal every option shows its number and the arrow replaces the number (numberedMenu.js); scripted runs and pipes keep the plain list
   if (!scripted && process.stdin.isTTY && process.stdout.isTTY) return numberedSelect({ message, choices, def });

@@ -11,15 +11,17 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const HELPER_SOURCE = path.join(HERE, "wav2lip_io.py");
-export const MARKER = "# AWASIL-PATCH v1";
+export const MARKER = "# AWASIL-PATCH v2"; // v1.3.0: v2 passes the box of every face to blend(), so stage 1 can keep the crops (see wav2lip_io.py)
+const OLD_MARKER = "# AWASIL-PATCH v1";
+export const STAGE2_SOURCE = path.join(HERE, "wav2lip_stage2.py");
 
 /** The quality levels: ffmpeg crf (lower = better, bigger), preset, soft mouth edge, and padding of the face box (top, bottom, left, right). */
 export const QUALITY = {
   standard: { label: "Standard — fastest encode, small files", crf: "18", preset: "veryfast", feather: false, pads: null },
-  high: { label: "High — one high-quality encode, soft mouth edge (recommended)", crf: "12", preset: "medium", feather: true, pads: null },
-  maximum: { label: "Maximum — near-lossless, slower; also takes in more of the chin", crf: "8", preset: "slow", feather: true, pads: [0, 20, 0, 0] },
+  high: { label: "High — one high-quality encode, soft mouth edge", crf: "12", preset: "medium", feather: true, pads: null },
+  maximum: { label: "Maximum — near-lossless, slower; also takes in more of the chin (default, recommended)", crf: "8", preset: "slow", feather: true, pads: [0, 20, 0, 0] },
 };
-export const DEFAULT_QUALITY = "high";
+export const DEFAULT_QUALITY = "maximum"; // v1.3.0: the highest quality is the default (it costs a slower encode, not a slower network)
 export const qualityOf = (settings = {}) => QUALITY[settings.wav2lipQuality] || QUALITY[DEFAULT_QUALITY];
 
 /** Environment variables the helper reads. Pure. */
@@ -32,7 +34,7 @@ const EDITS = [
   [/import torch, face_detection[ \t]*\r?\n/, (m) => `${m[0].replace(/\r?\n$/, "")}\nimport awasil_io  ${MARKER}\n`],
   [/cv2\.VideoCapture\(args\.face\)/, () => "awasil_io.Reader(args.face)"],
   [/cv2\.VideoWriter\(\s*'temp\/result\.avi',\s*cv2\.VideoWriter_fourcc\(\*'DIVX'\),\s*fps,\s*\(frame_w,\s*frame_h\)\)/, () => "awasil_io.Writer(args.outfile, args.audio, args.face, fps, frame_w, frame_h)"],
-  [/f\[y1:y2, x1:x2\] = p\b/, () => "f[y1:y2, x1:x2] = awasil_io.blend(f[y1:y2, x1:x2], p)"],
+  [/f\[y1:y2, x1:x2\] = p\b/, () => "f[y1:y2, x1:x2] = awasil_io.blend(f[y1:y2, x1:x2], p, (y1, y2, x1, x2))"],
   [/command = 'ffmpeg -y -i \{\} -i \{\} -strict -2 -q:v 1 \{\}'\.format\(args\.audio, 'temp\/result\.avi', args\.outfile\)[ \t]*\r?\n[ \t]*subprocess\.call\(command, shell=platform\.system\(\) != 'Windows'\)/, () => "pass  # the picture and the sound were already written by awasil_io.Writer"],
 ];
 
@@ -55,7 +57,11 @@ export function applyPatch(dir) {
   try {
     if (!fs.existsSync(entry)) return { ok: false, reason: "inference.py was not found" };
     fs.copyFileSync(HELPER_SOURCE, path.join(dir, "awasil_io.py"));
-    const text = fs.readFileSync(entry, "utf8");
+    fs.copyFileSync(STAGE2_SOURCE, path.join(dir, "awasil_stage2.py"));
+    let text = fs.readFileSync(entry, "utf8");
+    // v1.3.0: a file patched by the first version of the patch is patched again from the kept original (the helper above is always the newest)
+    const orig0 = path.join(dir, "inference.orig.py");
+    if (text.includes(OLD_MARKER) && fs.existsSync(orig0)) text = fs.readFileSync(orig0, "utf8");
     const r = patchSource(text);
     if (!r.ok) return { ok: false, reason: `this version of inference.py is not the one the quality improvement was made for (${r.missing.length} place(s) not found)` };
     if (!r.already) {

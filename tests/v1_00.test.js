@@ -420,7 +420,7 @@ await test("the mixer: a duck lowers the original by a given gain (not silence),
 console.log("D · National Geographic style, job labels, renamed folders, lip-sync menu entry, audio-source order");
 const NG = await import("../src/pipeline/natgeo.js");
 await test("National Geographic: the numbers come from settings (a bad value falls back); the style names; the filter has a gain and a limiter", () => {
-  assert.deepEqual(Object.keys(NG.MIX_STYLES), ["standard", "natgeo"]); assert.equal(NG.MIX_DEFAULT, "standard"); assert.equal(NG.normaliseMixStyle("natgeo"), "natgeo"); assert.equal(NG.normaliseMixStyle("x"), "standard"); assert.equal(NG.normaliseMixStyle(undefined), "standard");
+  assert.deepEqual(Object.keys(NG.MIX_STYLES), ["standard", "natgeo", "news"]); assert.equal(NG.MIX_DEFAULT, "standard"); assert.equal(NG.normaliseMixStyle("natgeo"), "natgeo"); assert.equal(NG.normaliseMixStyle("x"), "standard"); assert.equal(NG.normaliseMixStyle(undefined), "standard");
   const d = NG.natgeoOptions({}); assert.deepEqual([d.backgroundLu, d.targetLufs, d.truePeakDb], [15, -24, -2]);
   const o = NG.natgeoOptions({ natgeoBackgroundLu: "9", natgeoTargetLufs: -23, natgeoTruePeakDb: "", }); assert.deepEqual([o.backgroundLu, o.targetLufs, o.truePeakDb], [9, -23, -2]);
   const s = getSettings(); assert.deepEqual([s.mixStyle, s.natgeoBackgroundLu, s.natgeoTargetLufs, s.natgeoTruePeakDb], ["standard", 15, -24, -2], "the defaults in the settings");
@@ -530,14 +530,18 @@ await test("the audio sources: the free LOCAL model first (the install hint only
 });
 
 const ASM = await inProj("pipeline/assemble.js");
-await test("a leftover test_dub.mp3 of an older version is removed when step 3 has finished; nothing else in output/ is touched", async () => {
+await test("a leftover test_dub.mp3 of an older version is MOVED to output/old_drafts/ when step 3 has finished (v1.3.0: nothing is ever deleted); nothing else in output/ is touched", async () => {
   const dir = fs.mkdtempSync(path.join(tmp, "out-"));
   for (const n of ["test_dub.mp3", "dub_fit.mp3", "dub_fit.mp4", "timing_report.txt", "dub_fit_lipsync.mp4"]) fs.writeFileSync(path.join(dir, n), "x");
   assert.deepEqual(await ASM.removeDraftFiles(dir), ["test_dub.mp3"]);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ["dub_fit.mp3", "dub_fit.mp4", "dub_fit_lipsync.mp4", "timing_report.txt"]);
-  assert.deepEqual(await ASM.removeDraftFiles(dir), [], "nothing left to remove: no error");
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["dub_fit.mp3", "dub_fit.mp4", "dub_fit_lipsync.mp4", "old_drafts", "timing_report.txt"]);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "old_drafts")), ["test_dub.mp3"], "the file is still there, in old_drafts");
+  assert.deepEqual(await ASM.removeDraftFiles(dir), [], "nothing left to move: no error");
   assert.deepEqual(await ASM.removeDraftFiles(path.join(dir, "missing")), [], "a missing folder is not an error");
   assert.deepEqual(ASM.DRAFT_FILES, ["test_dub.mp3"]);
+  fs.writeFileSync(path.join(dir, "test_dub.mp3"), "second");
+  assert.deepEqual(await ASM.removeDraftFiles(dir), ["test_dub.mp3"]);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "old_drafts")).sort(), ["test_dub (2).mp3", "test_dub.mp3"], "a second leftover never replaces the first");
 });
 
 console.log(`\nv1.0.0 tests passed: ${passed}`);

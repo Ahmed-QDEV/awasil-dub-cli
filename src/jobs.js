@@ -132,3 +132,13 @@ export function writeJson(job, name, data) {
   fs.mkdirSync(path.dirname(jobPath(job, name)), { recursive: true });
   fs.writeFileSync(jobPath(job, name), JSON.stringify(data, null, 2), "utf8");
 }
+
+/**
+ * v1.3.0: automatic resume of step 1. An earlier, interrupted transcription of the SAME file (same path, the job never got past "created") is continued instead of starting
+ * a second job: its finished chunks are reused (transcribe.js checks that nothing they depend on has changed). Newest first; null when there is none.
+ * @param {string} sourcePath  @param {object[]} [jobs] injectable list (tests)
+ */
+export function findResumableJob(sourcePath, jobs = listJobs()) {
+  const want = path.resolve(sourcePath);
+  return jobs.find((j) => j.status === "created" && path.resolve(j.sourcePath) === want) || null;
+}

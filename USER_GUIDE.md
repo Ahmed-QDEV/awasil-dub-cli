@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.2.3)
+# Awasil Dub CLI — User Guide (v1.3.0)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -260,3 +260,14 @@ From Settings choose "Language to dub INTO". Urdu is the only one tried; Persian
 - **Wav2Lip** is a separate option in the lip-sync menu ("on this computer, free"), and not among the server services.
 - **Where models are downloaded:** in the user's data folder, not inside the tool's folder: on Windows `%LOCALAPPDATA%\AwasilDubCLI\models`. To change it set the variable `AWASIL_MODELS_DIR` or type a path in the settings. What was downloaded earlier inside the tool's folder keeps working.
 - **Destroy the tool completely (Settings → the end of the list):** shows a list of everything that will be erased and its sizes, then asks you to type `DELETE` and a final confirmation. It erases the downloaded models and environments, the user data, and the saved keys, then the tool's folder with the jobs (`Jobs`) and saved voices in it. **There is no going back**: copy what you want to keep first. Any answer other than `DELETE` cancels without deleting. If an empty folder remains on Windows (because PowerShell was inside it), close PowerShell and delete the folder by hand.
+
+
+## New in 1.3.0
+
+- **Main menu, fifth entry: “Do it all automatically”.** First time: *Set it up (once)*. The tool checks every translation and voice service live and lets you pick among the ones that answered; you also choose lip-sync (none / Wav2Lip on this computer / a lip-sync service that is ready). The plan is saved. Afterwards: *Run now* asks for the video path and one confirmation. Before it starts it checks everything again; if a local model is missing it downloads it first; it prints **“Everything is ready”** or the ⚠ lines that say what to fix — and then runs by itself. A service whose key cannot be proven (for example one with no free test call) is not accepted. A lip-sync service is used only when its price is known and at most `autoMaxUsd` (default 10). Lines marked `?` are counted at the end: nobody reviewed them. The automatic mode uses an API voice; a local voice model is not part of it.
+- **Nothing is replaced or deleted.** See the README. The “Put the lip-synced clips back” question is gone; the result is built automatically and never overwrites another video.
+- **Lip-sync again.** Same settings → the tool says the same result is expected and asks before repeating. Changed settings → a new version is made at once. The earlier version stays.
+- **Settings by step.** Each step has its own group. The red entry at the bottom destroys the tool.
+- **Face enhancement (GFPGAN) is off by default.** Wav2Lip's picture quality default is *maximum*.
+- **News style.** Settings → Step 3 → Dubbing style → News.
+- **Check everything / Check for a new version.** Settings → The tool.

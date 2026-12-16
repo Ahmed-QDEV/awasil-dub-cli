@@ -35,7 +35,7 @@ export function resolveModelDir(value, name, { exists = fs.existsSync, ...opts }
 // Batch v0.9.0: ONE place for the default Whisper model. large-v3 is used "always" (text, language detection and block listening).
 export const DEFAULT_WHISPER_MODEL = "large-v3";
 // Batch v0.9.0: bump when a default changes in a way that must reach people who already have a settings.json (see settings.js → migrateSettings).
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 // The defaults of v1.0/v1.1 — a saved value equal to one of these was never chosen by the user, so the migration may replace it.
 // v0.14.0: the speed-up cap went from 1.35 to 1.5 (settings version 3).
 export const OLD_TEMPO_CAP_DEFAULT = 1.35;
@@ -133,6 +133,9 @@ const config = {
     kimiModel: "moonshot-v1-128k",
     ollamaModel: "llama3.1",
     ollamaUrl: "http://localhost:11434",
+    // ---- v1.3.0: the automatic mode (main menu, fifth entry) is set up once; the plan is saved here ----
+    autoPlan: null, // { voiceProvider, translateProvider, lipsync: "none" | "wav2lip" | "service", lipsyncProvider } — null until set up
+    autoMaxUsd: 10, // a lip-sync service is used by the automatic mode only when its price is known and at most this much
     ttsProvider: null, // "elevenlabs" | "fishaudio" | "azure"
     elevenlabsVoiceId: "JBFqnCBsd6RMkjVDRZzb", // any voice id from your ElevenLabs library
     elevenlabsVoiceChosen: false, // true once a voice was chosen/cloned in the picker (the stock id above is only a placeholder)
@@ -154,8 +157,8 @@ const config = {
     wav2lipDir: "", // where Wav2Lip is downloaded (empty = the per-user models folder; its Python environment is next to it)
     wav2lipCommit: "", // empty = the version the tool was made for (WAV2LIP_COMMIT); a value here pins another one
     wav2lipRepo: "", // empty = the original repository; put the address of your own copy (fork) here to depend on nothing upstream
-    wav2lipQuality: "high", // standard | high | maximum — picture quality of the lip-synced clips (see wav2lipPatch.js)
-    wav2lipEnhance: "high", // off | standard | high | maximum — GFPGAN face restoration strength on the lip-synced face (default: second highest; sharper, much slower on a processor; see gfpganSetup.js)
+    wav2lipQuality: "maximum", // standard | high | maximum — picture quality of the lip-synced clips (see wav2lipPatch.js)
+    wav2lipEnhance: "off", // off | standard | high | maximum — GFPGAN face restoration strength on the lip-synced face (default OFF since v1.3.0: it makes human faces waxy; slower on a processor; see gfpganSetup.js)
     latentSyncDir: "", // where LatentSync is downloaded (empty = the per-user models folder). The option is only offered when an NVIDIA card with enough memory is found
     latentSyncCommit: "", // empty = the pinned version (LATENTSYNC_COMMIT)
     latentSyncRepo: "", // empty = the original repository; put the address of your own copy (fork) here

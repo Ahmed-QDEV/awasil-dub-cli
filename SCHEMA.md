@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.2.3)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.3.0)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -276,3 +276,12 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 - File names: `dub_<targetLang>_<source>[_<copy>]_<style>[_slowed]`.
 - `tts/_vc/_error_<id>.log`: full output of a failed voice-copy run.
 - `--answers FILE`: JSON list `[{match, value, repeat?}]` or `{answers, onMissing}`.
+
+
+## v1.3.0 additions
+
+- `settings.json`: `autoPlan` (`null` or `{translateProvider, voiceProvider, lipsync: "none"|"wav2lip"|"service", lipsyncProvider}`), `autoMaxUsd` (number), `mixStyle` may be `"news"`, `newsBackgroundLu` (optional number), `wav2lipEnhance` default `"off"`, `wav2lipQuality` default `"maximum"`, `settingsVersion` 6 (a saved old default `high` for either Wav2Lip setting is replaced once; any other value stays).
+- `job.json`: `lipsyncRuns` = `{ "<video file name>": { engine, … } }` — what each lip-synced video was made with (`engine`, and `enhance`/`quality` for Wav2Lip, `version` for LatentSync, `model` for a service).
+- `work/resume.json` (transcription): a fingerprint of the source file, the chunks and the settings the finished passes depend on.
+- `lipsync/_cache/stage1/<key>/` (`000000.png` … face crops, `boxes.json` written last) and `lipsync/_cache/final/<key>/<file>`; keys are content hashes. Nothing in `_cache` is deleted by the tool.
+- `output/old_drafts/` receives a leftover `test_dub.mp3` instead of deleting it.

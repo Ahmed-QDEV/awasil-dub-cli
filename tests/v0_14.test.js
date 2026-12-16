@@ -87,11 +87,11 @@ await test("the Python install command: winget, Python 3.10, no questions asked 
 
 console.log("speed-up cap");
 await test("the default is 1.5; settings version 4", () => {
-  assert.equal(config.defaults.tempoCap, 1.5); assert.equal(SETTINGS_VERSION, 5);
+  assert.equal(config.defaults.tempoCap, 1.5); assert.equal(SETTINGS_VERSION, 6);
 });
 await test("a saved 1.35 (the old default) becomes 1.5; any other saved value is a choice and stays; models still migrate from version 1", () => {
   const a = migrateSettings({ settingsVersion: 2, tempoCap: 1.35, whisperModel: "small" });
-  assert.deepEqual([a.settings.tempoCap, a.settings.whisperModel, a.settings.settingsVersion, a.changed], [1.5, "medium", 5, true]); // a saved "small" becomes "medium" at settings version 5 (models below medium are not offered any more)
+  assert.deepEqual([a.settings.tempoCap, a.settings.whisperModel, a.settings.settingsVersion, a.changed], [1.5, "medium", 6, true]); // a saved "small" becomes "medium" at settings version 5 (models below medium are not offered any more)
   assert.equal(migrateSettings({ settingsVersion: 2, tempoCap: 1.2 }).settings.tempoCap, 1.2);
   assert.equal(migrateSettings({ settingsVersion: 2, tempoCap: 1.8 }).settings.tempoCap, 1.8);
   const old = migrateSettings({ tempoCap: 1.35, whisperModel: "medium", detectModel: "small" }).settings;
