@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.5.1)
+# Awasil Dub CLI — User Guide (v1.5.2)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -270,7 +270,7 @@ From Settings choose "Language to dub INTO". Urdu is the only one tried; Persian
 - **Settings by step.** Each step has its own group. The red entry at the bottom destroys the tool.
 - **Face enhancement (GFPGAN) is off by default.** Wav2Lip's picture quality default is *maximum*.
 - **News style.** Settings → Step 3 → Dubbing style → News.
-- **Check everything / Check for a new version.** Settings → The tool.
+- **Check everything / Update the tool.** Settings → The tool (see "Updating the tool").
 
 
 ## Installing on Windows (new in 1.4.0)
@@ -301,3 +301,25 @@ If a new program was just installed and the tool says it cannot find it, close t
 3. Ask the assistant for what you want ("check that everything is ready, then dub this video"). It writes tasks into the `agent/` folder and reads the tool's answers from there.
 4. It can do everything the menus can do — except destroy the tool, which only you can do from Settings.
 5. Everything it did is kept: tasks in `agent/tasks/`, answers in `agent/answers/`, refused files in `agent/rejected/`, the whole session in `agent/transcript.txt`. API keys it saves are never written there.
+
+## Playing and comparing the results in the web page (new in 1.5.2)
+
+Press **▶ Results** (top right of the page). Pick a job; every finished dub of it (and the original video) appears as a card with a player and a **Download** button. Press **Compare** on two cards: they open side by side. **Play both** starts them together, moving the position of one moves the other, and **Switch sound A ⇄ B** chooses which one you hear. The page can only show the files in a job's `output` folder and the original recorded for that job; nothing is changed or deleted from there.
+
+## Updating the tool (new in 1.5.2)
+
+Settings → The tool → **Update the tool**.
+1. The tool asks GitHub for the newest release and shows what would change: how many files are replaced, added, or kept because you edited them.
+2. If you answer Yes, only the changed files are downloaded and each one is checked against the hash GitHub lists. If anything is wrong the folder stays exactly as it was.
+3. Every replaced file is first moved to `_backup/<old version>-to-<new version>/`. A file you edited by hand is **not** replaced: the release's version is saved next to it as `<name>.new`. Nothing is deleted. Your settings, keys, jobs, results, models and voices are never part of an update.
+4. If the tool's packages changed they are installed again. Then close the tool and open it again.
+
+If an update goes wrong, the old files are in `_backup/`: copy them back.
+
+## MCP server (new in 1.5.2)
+
+Assistants that support MCP (Claude Desktop, Claude Code and others) can use the tool without watching files: the tool's actions appear to them as tools (`awasil_status`, `awasil_check`, `awasil_dub`, `awasil_answer`, `awasil_list_results`, `awasil_update` …) and every call returns its result.
+1. Double-click **`Awasil Dub (MCP setup).bat`** (or run `node bin/dub-cli.js --mcp-config`). It prints and copies a short block of text.
+2. Paste it into the assistant's MCP settings (in Claude Desktop: Settings → Developer → Edit Config; add the `awasil-dub` entry to `mcpServers`), then restart the assistant.
+3. Ask it, for example, to check that everything is ready and dub a video. A long dub runs in the background; it follows it with `awasil_status`.
+The same rules hold as for the file way: total deletion of the tool is not possible through MCP, results are never deleted or replaced, and a saved API key never appears in what the assistant reads. The MCP server runs on your own computer; assistants on a phone cannot reach it.

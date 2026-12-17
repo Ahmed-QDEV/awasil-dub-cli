@@ -31,4 +31,15 @@ await test("no Python with huggingface_hub → nothing runs and the reason says 
   assert.match(r.reason, /Python was not found/);
 });
 
+await test("v1.5.2: with a runner the download goes through it (page / agent progress); a runner error or a non-zero status is a failed download", async () => {
+  const calls = [];
+  const run = (res) => async (cmd, args) => { calls.push([cmd, args]); return res; };
+  let r = await F.downloadFishModel({ dir: "models/x", pick: () => fakePython(), run: run({ status: 0 }), spawnFn: () => { throw new Error("must not spawn"); } });
+  assert.equal(r.ok, true); assert.equal(calls[0][0], "py"); assert.match(calls[0][1][2], /snapshot_download/);
+  r = await F.downloadFishModel({ pick: () => fakePython(), run: run({ status: 3 }) });
+  assert.equal(r.ok, false); assert.match(r.reason, /exit 3/);
+  r = await F.downloadFishModel({ pick: () => fakePython(), run: run({ status: null, error: new Error("x") }) });
+  assert.equal(r.ok, false); assert.match(r.reason, /exit -1/);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? " — WITH FAILURES" : ""}`);

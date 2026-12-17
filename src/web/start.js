@@ -3,12 +3,13 @@
 import { createSession } from "./session.js";
 import { startWebServer, openBrowser } from "./server.js";
 import { useWebFrontend } from "../utils/ui.js";
+import config from "../config.js";
 
 /** @param {{port?:number, open?:(url:string)=>boolean, print?:(t:string)=>void}} o */
 export async function startWebMode({ port = 0, open = openBrowser, print = (t) => console.log(t) } = {}) {
   const session = createSession();
-  const server = await startWebServer({ session, port });
-  print(`\nAwasil Dub is open in your browser:\n  ${server.url}\nKeep this window open while you work. Closing it stops the tool.\n(Long installs — Wav2Lip, Seed-VC — show their progress in this window.)\n`);
+  const server = await startWebServer({ session, port, jobsDir: config.jobs.dir });
+  print(`\nAwasil Dub is open in your browser:\n  ${server.url}\nKeep this window open while you work. Closing it stops the tool.\n(Finished dubs can be played and compared on the page: Results button.)\n`);
   const opened = open(server.url);
   if (!opened) print("The browser could not be opened by itself — copy the address above into it.");
   useWebFrontend(session);

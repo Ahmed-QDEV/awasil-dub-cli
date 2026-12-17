@@ -1,4 +1,4 @@
-# AGENT.md — how an AI assistant uses Awasil Dub CLI (v1.5.1)
+# AGENT.md — how an AI assistant uses Awasil Dub CLI (v1.5.2)
 
 Awasil Dub CLI replaces the speech of one language in a video/audio (default English) with speech in a target language (default Urdu).
 This file tells an assistant that can **read and write files in this folder** (a filesystem connector, or a coding agent) how to run the whole tool.
@@ -32,7 +32,9 @@ Write exactly one JSON object. Wait until `state.json` shows `"busy": false` bef
 | `set-settings` | `settings`: `{ "name": value }` | Changes settings. Names and kinds of value must match `get-settings`. `settingsVersion` cannot be changed. |
 | `set-key` | `provider`, `value` | Saves an API key (the key is never written to `agent/tasks/` or the transcript). Providers are listed in the error if the name is wrong. |
 | `list-jobs` | — | The jobs in the Jobs folder and their status. |
+| `list-results` | — | The finished dubs of every job: the output folder, each file's full path, what it is (voice, style, lip-sync) and its size. The person can also play and compare them in the web page (Results button). |
 | `version-check` | — | Asks GitHub whether a newer version exists (changes nothing). |
+| `update` | optional `apply` (`true`) | Without `apply`: shows which files the newest release would change (changes nothing). With `"apply": true`: downloads only the changed files, checks each one, moves the old copies to `_backup/` and puts the new ones in place. A file the person edited by hand is kept and the new copy is saved next to it as `….new`. Nothing is deleted; settings, keys, jobs and results are never touched. The result has `restartNeeded: true`: ask the person to close the tool and open it again. |
 | `menu` | — | Opens the tool's normal menu. **Everything the tool can do is reachable this way**: every menu and question then waits in `state.json` → `question` for your answer. |
 
 Examples:
@@ -43,6 +45,10 @@ Examples:
 { "action": "set-settings", "settings": { "wav2lipEnhance": "off", "mixStyle": "news" } }
 { "action": "menu" }
 ```
+
+## Another way: the MCP server
+
+An assistant that supports MCP (Claude Desktop, Claude Code) can use `node bin/dub-cli.js --mcp` instead of the files: the same actions appear as tools (`awasil_check`, `awasil_dub`, `awasil_answer` …) and each call returns its result. See "MCP server" in USER_GUIDE.md for the one-line setup. The rules below hold for both ways.
 
 ## Questions and answers
 

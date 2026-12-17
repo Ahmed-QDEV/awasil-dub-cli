@@ -14,12 +14,12 @@ export const UNIT = [
   "tests/pure.test.js", "tests/release.test.js", "tests/mixed.test.js", "tests/autofix.test.js", "tests/levels.test.js", "tests/python.test.js",
   "tests/fishlocal.test.js", "tests/mixed-step1.test.js", "tests/blocks.test.js", "tests/audio.test.js", "tests/lipsync.test.js", "tests/blocks-audio.test.js",
   "tests/api.test.js", "tests/fallback.test.js",
-  "tests/v0_09.test.js", "tests/v0_10.test.js", "tests/v0_11.test.js", "tests/v0_12.test.js", "tests/v0_13.test.js", "tests/v0_14.test.js", "tests/v0_15.test.js", "tests/v1_00.test.js", "tests/v1_00b.test.js", "tests/v1_01.test.js", "tests/v1_02.test.js", "tests/v1_03.test.js", "tests/v1_04.test.js", "tests/v1_05.test.js", "tests/v1_06.test.js", "tests/v1_07.test.js", "tests/v1_08.test.js",
+  "tests/v0_09.test.js", "tests/v0_10.test.js", "tests/v0_11.test.js", "tests/v0_12.test.js", "tests/v0_13.test.js", "tests/v0_14.test.js", "tests/v0_15.test.js", "tests/v1_00.test.js", "tests/v1_00b.test.js", "tests/v1_01.test.js", "tests/v1_02.test.js", "tests/v1_03.test.js", "tests/v1_04.test.js", "tests/v1_05.test.js", "tests/v1_06.test.js", "tests/v1_07.test.js", "tests/v1_08.test.js", "tests/v1_09.test.js",
   ["--test", "tests/captions/ai.test.js", "tests/captions/core.test.js", "tests/captions/fontentries.test.js", "tests/captions/io.test.js", "tests/captions/safearea.test.js", "tests/captions/whisper.test.js", "tests/captions/wizard.test.js"],
 ];
 export const SMOKE = [
   "tests/smoke.test.js", "tests/smoke-api.test.js", "tests/smoke-blocks.test.js", "tests/smoke-repair.test.js", "tests/smoke-vc.test.js", "tests/smoke-style.test.js", "tests/smoke-preview.test.js", "tests/smoke-lipsync.test.js",
-  "tests/smoke-settings.test.js", "tests/smoke-web.test.js", "tests/smoke-agent.test.js", "tests/smoke-install-live.test.js", "tests/smoke-seedvc-install.test.js", "tests/smoke-captions.test.js",
+  "tests/smoke-settings.test.js", "tests/smoke-web.test.js", "tests/smoke-agent.test.js", "tests/smoke-mcp.test.js", "tests/smoke-update.test.js", "tests/smoke-install-live.test.js", "tests/smoke-seedvc-install.test.js", "tests/smoke-captions.test.js",
 ];
 
 const which = process.argv[2] || "unit";

@@ -1,5 +1,6 @@
 // server.js — v1.5.0: the local web server of the web frontend. It listens on 127.0.0.1 ONLY, needs a random token in every request, checks the Host
-// header (against DNS-rebinding) and the Origin of every POST, and never sends file contents — only folder listings for the file chooser.
+// header (against DNS-rebinding) and the Origin of every POST. It sends file contents only for the results preview (v1.5.2, media.js: the audio/video files of a
+// job's output/ folder and the job's recorded original, nothing else); for the file chooser it sends folder listings only.
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,6 +8,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { listResults, resolveMedia, parseRange } from "./media.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HTML_FILE = path.join(here, "index.html");
@@ -44,10 +46,10 @@ export function listFolder(dir, exts = [], { home = os.homedir(), platform = pro
 }
 
 /**
- * @param {{session: ReturnType<import("./session.js").createSession>, port?: number, token?: string}} o
+ * @param {{session: ReturnType<import("./session.js").createSession>, port?: number, token?: string, html?: () => string, jobsDir?: string|null}} o  jobsDir: the Jobs folder the results preview reads (null = no preview)
  * @returns {Promise<{url:string, port:number, token:string, close:()=>Promise<void>, bye:()=>void}>}
  */
-export function startWebServer({ session, port = 0, token = crypto.randomBytes(16).toString("hex"), html = () => fs.readFileSync(HTML_FILE, "utf8") }) {
+export function startWebServer({ session, port = 0, token = crypto.randomBytes(16).toString("hex"), html = () => fs.readFileSync(HTML_FILE, "utf8"), jobsDir = null }) {
   const clients = new Set();
   let boundPort = 0;
   const hostOk = (h) => h === `127.0.0.1:${boundPort}` || h === `localhost:${boundPort}`;
@@ -88,9 +90,28 @@ export function startWebServer({ session, port = 0, token = crypto.randomBytes(1
       const ext = (u.searchParams.get("ext") || "").split(",").filter(Boolean);
       return json(res, 200, listFolder(u.searchParams.get("dir") || "", ext));
     }
+    if (req.method === "GET" && u.pathname === "/api/results") return json(res, 200, { ok: true, jobs: jobsDir ? listResults(jobsDir) : [] });
+    if ((req.method === "GET" || req.method === "HEAD") && u.pathname === "/media") return sendMedia(req, res, u);
     res.writeHead(404); res.end("Not found");
     return undefined;
   });
+
+  /** One result (or the original) of a job, in pieces when the browser asks for a Range (needed to play and to jump around in a video). */
+  function sendMedia(req, res, u) {
+    const m = jobsDir ? resolveMedia(jobsDir, u.searchParams.get("job") || "", u.searchParams.get("file") || "") : null;
+    if (!m) { res.writeHead(404); return res.end("Not found"); }
+    const range = parseRange(req.headers.range, m.size);
+    if (range === "invalid") { res.writeHead(416, { "content-range": `bytes */${m.size}` }); return res.end(); }
+    const head = { "content-type": m.type, "accept-ranges": "bytes", "cache-control": "no-store" };
+    if (u.searchParams.get("dl")) head["content-disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(m.file))}`;
+    const piece = range ? { start: range.start, end: range.end } : { start: 0, end: Math.max(0, m.size - 1) };
+    res.writeHead(range ? 206 : 200, { ...head, "content-length": m.size ? piece.end - piece.start + 1 : 0, ...(range ? { "content-range": `bytes ${piece.start}-${piece.end}/${m.size}` } : {}) });
+    if (req.method === "HEAD" || !m.size) return res.end();
+    const rs = fs.createReadStream(m.file, piece);
+    rs.on("error", () => res.destroy());
+    res.on("close", () => rs.destroy());
+    return rs.pipe(res);
+  }
 
   return new Promise((resolve, reject) => {
     server.once("error", reject);

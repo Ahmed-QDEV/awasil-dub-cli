@@ -28,18 +28,22 @@ export function suggestCommands(dir) {
 
 /**
  * Downloads the weights with a Python that has huggingface_hub.
+ * @param {{dir?:string, pick?:Function, spawnFn?:Function, run?:((cmd:string,args:string[])=>Promise<{status:number|null,error?:any}>)|null}} [o]
  * @returns {Promise<{ok:boolean, reason?:string, python?:string, dir:string}>}
  */
-export async function downloadFishModel({ dir, pick = pickPython, spawnFn = nodeSpawn } = {}) {
+export async function downloadFishModel({ dir, pick = pickPython, spawnFn = nodeSpawn, run = null } = {}) {
   const d = resolveDir(dir);
   const found = pick(["huggingface_hub"]);
   if (!found.ok) return { ok: false, reason: found.found.length ? "huggingface_hub is not installed in any Python found (pip install -U huggingface_hub)" : "Python was not found", dir: d };
   const py = found.python;
   const code = `from huggingface_hub import snapshot_download; snapshot_download(repo_id='${FISH_REPO}', local_dir=r'${d}')`;
-  const exit = await new Promise((resolve) => {
-    const ch = spawnFn(py.cmd, [...py.args, "-c", code], { stdio: "inherit" });
-    ch.on("error", () => resolve(-1));
-    ch.on("close", (c) => resolve(c));
-  });
+  // v1.5.2: `run(cmd, args)` (ui.js runInstall) shows the progress in the terminal, the web page or the agent state; without it the output goes to the terminal as before.
+  const exit = run
+    ? await run(py.cmd, [...py.args, "-c", code]).then((r) => (r.error ? -1 : r.status))
+    : await new Promise((resolve) => {
+      const ch = spawnFn(py.cmd, [...py.args, "-c", code], { stdio: "inherit" });
+      ch.on("error", () => resolve(-1));
+      ch.on("close", (c) => resolve(c));
+    });
   return exit === 0 ? { ok: true, python: py.exe, dir: d } : { ok: false, reason: `the download stopped (exit ${exit}). If the model asks for a licence, accept it on ${FISH_LINKS.weights} and run: huggingface-cli login`, python: py.exe, dir: d };
 }

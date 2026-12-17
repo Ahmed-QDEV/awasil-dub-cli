@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.5.1)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.5.2)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -300,5 +300,12 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 
 ## v1.5.1 additions
 
-- Command-line flag `--agent`. Folder `agent/` (next to `package.json`): `task.json` (one object: `{action, …}`; actions `dub`, `check`, `get-settings`, `set-settings`, `set-key`, `list-jobs`, `version-check`, `menu`), `answer.json` (`{id, value}`; a menu answer is the option's index), `state.json` (`{tool, version, mode:"agent", updated, busy, task, working, question:{id,type,message,choices:[{index,name,blocked?}],default,howToAnswer}|null, lastError, queuedTasks, lastResult, lastLines, files}`), `transcript.txt`, and the moved copies in `tasks/`, `answers/`, `rejected/`. A `set-key` task's value is stored as `********`.
+- Command-line flag `--agent`. Folder `agent/` (next to `package.json`): `task.json` (one object: `{action, …}`; actions `dub`, `check`, `get-settings`, `set-settings`, `set-key`, `list-jobs`, `list-results`, `version-check`, `update`, `menu`), `answer.json` (`{id, value}`; a menu answer is the option's index), `state.json` (`{tool, version, mode:"agent", updated, busy, task, working, question:{id,type,message,choices:[{index,name,blocked?}],default,howToAnswer}|null, lastError, queuedTasks, lastResult, lastLines, files}`), `transcript.txt`, and the moved copies in `tasks/`, `answers/`, `rejected/`. A `set-key` task's value is stored as `********`.
 - New start file `Awasil Dub (agent).bat` and the assistant's manual `AGENT.md`.
+
+## v1.5.2 additions
+
+- Agent actions `list-results` (→ `{jobs:[{id, folder, original, results:[{file, path, what, kind, bytes}]}]}`) and `update` (`{apply?: boolean}` → `{ok, text, state, latest, changes[], restartNeeded, savedNext[], backupDir}`; without `apply: true` nothing is changed).
+- Web server routes (all need the key `t`): `GET /api/results` → `{ok, jobs:[{id, title, original:{name,kind,size}|null, results:[{name, label, kind, size, mtimeMs}]}]}`; `GET|HEAD /media?job=<id>&file=<name>[&dl=1]` — the file as `video/*` or `audio/*` with `Range` support (`206`), `file` is a name in `Jobs/<id>/output/` or `@original` (the job's recorded source). Any other name is `404`.
+- Update record `.awasil-update.json` (next to `package.json`): `{version, commit, updatedAt, files:{<path>: <git blob hash>}}` — the hashes of the installed release (the starting point of the next update). `_backup/<from>-to-<to>/` keeps the replaced files with their folder layout; `_update_tmp/` is the temporary download folder (removed after every update). Files of a release that were edited locally are kept and the release's copy is written as `<name>.new` (`<name>.new (2)` …).
+- MCP server (`node bin/dub-cli.js --mcp`; `--mcp-config` prints the settings block): JSON-RPC 2.0, one message per line on standard input/output; protocol versions `2025-06-18`, `2025-03-26`, `2024-11-05`; methods `initialize`, `ping`, `tools/list`, `tools/call`. Tools: `awasil_status`, `awasil_check`, `awasil_dub`, `awasil_get_settings`, `awasil_set_settings`, `awasil_set_key`, `awasil_list_jobs`, `awasil_list_results`, `awasil_version_check`, `awasil_update`, `awasil_menu`, `awasil_answer`, `awasil_transcript`. Every tool result is one JSON text: the status document of the agent mode (`busy`, `working`, `question`, `lastResult`, `lastLines`, `next`); `isError` is true when the task failed or the call was refused. One task runs at a time.

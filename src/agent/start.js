@@ -11,6 +11,8 @@ import config from "../config.js";
 import { getSettings, saveSettings } from "../settings.js";
 import { setKey, hasKey, KEY_PROVIDERS, maskKey } from "../api/keys.js";
 import { listJobs, statusLabel } from "../jobs.js";
+import { listResults } from "../web/media.js";
+import { updateScreen } from "../workflow/updateScreen.js";
 import { checkForUpdate } from "../utils/updateCheck.js";
 import { collectReadiness, rowLines, readinessFinal } from "../pipeline/readiness.js";
 import { runPlan, settingsForPlan } from "../workflow/autopilotCore.js";
@@ -53,6 +55,17 @@ export const makeHandlers = ({ runMenu }) => ({
   async "list-jobs"() {
     const jobs = listJobs().map((j) => ({ id: j.id, status: j.status, label: statusLabel(j), source: j.sourcePath || null }));
     say.final({ ok: true, text: `${jobs.length} job(s).` }); return { ok: true, text: `${jobs.length} job(s).`, jobs };
+  },
+  async "list-results"() {
+    // the finished dubs of every job with their full paths (the person sees the same list in the web page: Results)
+    const jobs = listResults(config.jobs.dir).map((j) => ({ id: j.id, folder: path.join(config.jobs.dir, j.id, "output"), original: j.original?.name ?? null, results: j.results.map((r) => ({ file: r.name, path: path.join(config.jobs.dir, j.id, "output", r.name), what: r.label, kind: r.kind, bytes: r.size })) }));
+    const n = jobs.reduce((a, j) => a + j.results.length, 0); say.final({ ok: true, text: `${n} result file(s) in ${jobs.length} job(s).` });
+    return { ok: true, text: `${n} result file(s) in ${jobs.length} job(s).`, jobs };
+  },
+  async update(task) {
+    // without "apply": true it only shows what would change; with it the changed files are replaced (the old ones kept in _backup) and the tool must be restarted
+    const r = await updateScreen({ current: VERSION, mode: task.apply === true ? "apply" : "plan" });
+    return { ok: r.ok, text: r.text, state: r.state, latest: r.latest ?? null, changes: r.lines ?? [], restartNeeded: Boolean(r.restart), savedNext: r.savedNext ?? [], backupDir: r.backupDir ?? null };
   },
   async "version-check"() {
     const r = await checkForUpdate({ current: VERSION }); say.final({ ok: r.state !== "unknown", text: r.text }); return { ok: r.state !== "unknown", text: r.text, latest: r.latest || null, url: r.url || null };

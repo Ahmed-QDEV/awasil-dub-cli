@@ -7,3 +7,8 @@ voices/
 models/
 __pycache__/
 Captions/
+_backup/
+_update_tmp/
+.awasil-update.json
+.awasil-update.json.tmp
+agent/

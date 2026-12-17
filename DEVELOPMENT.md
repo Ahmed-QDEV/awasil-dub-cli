@@ -43,6 +43,11 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   (src/agent/protocol.js)   v1.5.1: the file protocol of the agent mode (pure): parseTask, planForTask, checkSettingsPatch, questionView, isBlockedAnswer, stateDoc; no action can destroy the tool
   (src/agent/runner.js)     v1.5.1: the loop: tick() reads answer.json / task.json (MOVED to answers|tasks|rejected under free names), runs one task at a time, writes state.json + transcript.txt
   (src/agent/start.js)      v1.5.1: wires the handlers to the real stages (dub = autopilot runPlan) and keeps the process alive; "menu" opens the normal menu through the same session as the web page
+  (src/web/media.js)        v1.5.2: what the page may see of the results (output/ files of a job + the recorded original), strict names, Range parsing; server.js serves /api/results and /media with it
+  (src/utils/updatePlan.js) v1.5.2: PURE: gitBlobSha, localShas (CRLF-tolerant), planUpdate (add/update/edited/skip/same, protected paths, removed upstream), describePlan, backupName
+  (src/utils/updateRun.js)  v1.5.2: the partial update: latest release → commit → file hashes, base from .awasil-update.json or the installed version's tag, download + hash check into _update_tmp, apply with backup and rollback, record
+  (src/workflow/updateScreen.js) v1.5.2: the screen/agent side of the update (ask | plan | apply), one final line, npm install when package.json changed
+  (src/mcp/tools.js, server.js, start.js) v1.5.2: the MCP server (stdio JSON-RPC, no dependency): 13 tools = the agent actions + status/answer/transcript; one task at a time; start.js keeps stdout for the protocol only
   safeNames.js              v1.3.0: the never-replace rule: freeName / freeStem (" (2)", " (3)"), latestLipVideo, nextLipName — numbers come from the files that exist, never from a counter
   resultCache.js            v1.3.0: content-hash keys (digestFile, makeKey), lipsync/_cache/{stage1,final}, atomic ".part" copies; nothing in it is deleted
   lipsyncTag.js             v1.3.0: what a lip-synced video was made with (wav2lipTag, latentSyncTag, serviceTag, sameTag, describeTagChange) → settings-aware "again"

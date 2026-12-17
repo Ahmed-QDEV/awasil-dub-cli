@@ -14,7 +14,8 @@ import { autopilot } from "./workflow/autopilot.js";
 import { startWebMode } from "./web/start.js";
 import { startAgentMode } from "./agent/start.js";
 import { collectReadiness, rowLines, readinessFinal } from "./pipeline/readiness.js";
-import { checkForUpdate } from "./utils/updateCheck.js";
+import { updateScreen } from "./workflow/updateScreen.js";
+import { startMcpMode, mcpConfigSnippet } from "./mcp/start.js";
 import { log } from "./utils/logger.js";
 import { LANGUAGES, ignoreLanguagesFor, OFF, accuracyLabel, checkPair, langName, settingsLangs } from "./pipeline/languages.js";
 import { listVoices, saveVoice, removeVoice } from "./pipeline/voiceLibrary.js";
@@ -26,7 +27,7 @@ import { MEANVC_BACKENDS, backendOf } from "./pipeline/meanVcSetup.js";
 import { QUALITY, qualityOf } from "./pipeline/wav2lipPatch.js";
 import { planUninstall, planLines, executeUninstall, CONFIRM_WORD } from "./pipeline/uninstall.js";
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
-import { askConfirm, cleanPath, useScriptedAnswers, agentMode } from "./utils/ui.js";
+import { askConfirm, cleanPath, useScriptedAnswers, agentMode, runInstall } from "./utils/ui.js";
 import { parseAnswers } from "./utils/scripted.js";
 import { TARGETS, targetFor, targetCodes, voiceFor, defaultVoice } from "./pipeline/targets.js";
 import os from "node:os";
@@ -79,7 +80,7 @@ async function apiMenu() {
         suggestCommands(dir).forEach((x) => say.cmd(x)); // v1.0.0: what the person has to type is yellow
         const go = await askMenu(`Download the model files now? (${sizeText("fish")})`, [{ name: `Yes — download into ${resolveDir(dir)}`, value: true }, { name: "No — I will use the commands above", value: false }]);
         if (go) {
-          const r = await downloadFishModel({ dir });
+          const r = await downloadFishModel({ dir, run: runInstall });
           if (r.ok) say.ok(`Downloaded with ${r.python} into ${r.dir}.`); else say.err(r.reason);
         }
         say.info("To use it: start the Fish Speech server from the project above, then set “Fish Audio server address” (Settings → API → Models…) to its address and choose Fish Audio in step 3 — no key is needed.");
@@ -368,7 +369,7 @@ function groupEntries(s, st) {
       { name: `Downloads and disk space  ${gray(totalsShort(st.disk))}`, value: "disk" },
       { name: `Recommended computer (estimates)  ${gray(`this one: ${levelOf(machineInfo()).replace("below", "BELOW the minimum")}`)}`, value: "specs" },
       { name: "Check everything (installed parts, internet, APIs, keys, disk space)", value: "check" },
-      { name: "Check for a new version (asks GitHub once, changes nothing)", value: "update" },
+      { name: "Update the tool (looks on GitHub, shows what would change, replaces only the changed files after you agree; old files are kept)", value: "update" },
     ],
   };
 }
@@ -390,8 +391,8 @@ async function handleSetting(c, s, st) {
     say.final(readinessFinal(res));
   }
   if (c === "update") {
-    const r = await checkForUpdate({ current: JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version });
-    say.final({ ok: r.state !== "unknown", text: r.state === "newer" ? `${r.text} Download: ${r.url}` : r.text });
+    // v1.5.2: looks, shows what would change, and (when the person agrees) replaces only the files the newest release changed — the old ones are kept in _backup
+    await updateScreen({ current: JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version });
   }
     if (c === "w2lq") saveSettings({ wav2lipQuality: await askMenu("Wav2Lip picture quality", Object.entries(QUALITY).map(([value, q]) => ({ name: q.label, value })), Object.keys(QUALITY).find((k) => QUALITY[k] === qualityOf(s))) });
     if (c === "w2le") saveSettings({ wav2lipEnhance: await askMenu("Wav2Lip face enhancement (GFPGAN) — NOT recommended for human faces (waxy skin; Wav2Lip's own mouth blending looks better). Seconds per frame on a processor, fast on an NVIDIA card; installed the first time you lip-sync with it", Object.entries(ENHANCE).map(([value, e]) => ({ name: e.label, value })), enhanceLevelOf(s)) });
@@ -485,6 +486,9 @@ export async function main(options = {}) {
   }
   // v1.5.0: `--web` = the same tool, shown in a page of the browser (src/web/); the terminal window only keeps the program running
   // v1.5.1: `--agent` = no screen; an assistant controls the tool through the folder agent/ (AGENT.md)
+  // v1.5.2: `--mcp` = an MCP server on standard input/output (assistants that support MCP call the tool's actions directly); `--mcp-config` prints the line to paste into their settings
+  if (argv.includes("--mcp-config")) { console.log(mcpConfigSnippet()); return undefined; }
+  if (argv.includes("--mcp")) return startMcpMode({ runMenu: () => main({ argv: [] }) });
   if (argv.includes("--agent")) return startAgentMode({ runMenu: () => main({ argv: [] }), dir: options.agentDir, every: options.agentEvery });
   const web = argv.includes("--web") ? await startWebMode({ port: options.port, open: options.openBrowser, print: options.print }) : null;
   try {

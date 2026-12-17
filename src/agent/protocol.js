@@ -6,7 +6,7 @@
 //   agent/transcript.txt→ the whole session as text
 // Total deletion of the tool is the one thing an assistant can never do (the person does it from Settings).
 
-export const ACTIONS = Object.freeze(["dub", "check", "get-settings", "set-settings", "set-key", "list-jobs", "version-check", "menu"]);
+export const ACTIONS = Object.freeze(["dub", "check", "get-settings", "set-settings", "set-key", "list-jobs", "list-results", "version-check", "update", "menu"]);
 
 const LIPSYNC = ["none", "wav2lip", "service"];
 const isStr = (x) => typeof x === "string" && x.trim() !== "";
@@ -24,6 +24,7 @@ export function parseTask(text) {
     if (t.lipsync === "service" && t.lipsyncProvider !== undefined && !isStr(t.lipsyncProvider)) return { ok: false, error: '"lipsyncProvider" must be a name such as "syncso".' };
   }
   if (t.action === "set-settings" && (!t.settings || typeof t.settings !== "object" || Array.isArray(t.settings))) return { ok: false, error: '"set-settings" needs "settings": an object of names and values (see get-settings).' };
+  if (t.action === "update" && t.apply !== undefined && typeof t.apply !== "boolean") return { ok: false, error: '"apply" must be true or false (false or missing = only show what would change).' };
   if (t.action === "set-key" && (!isStr(t.provider) || !isStr(t.value))) return { ok: false, error: '"set-key" needs "provider" and "value".' };
   return { ok: true, task: t };
 }
