@@ -57,7 +57,7 @@ const reply = async (id, value) => (await fetch(`${base}/api/answer?t=${T}`, { m
 
 const main1 = await nextAsk();
 assert.equal(main1.type, "menu"); assert.match(main1.message, /What do you want to do/);
-assert.deepEqual(main1.choices.map((c) => c.name.split(/\s/)[0]), ["Transcribe", "Review", "I", "Video", "Do", "Settings", "Quit"]);
+assert.deepEqual(main1.choices.map((c) => c.name.split(/\s/)[0]), ["Transcribe", "Review", "I", "Text", "Video", "Do", "Settings", "Quit"]);
 assert.ok(main1.choices.every((c) => !("value" in c)), "the page never gets the values behind the options");
 
 // a wrong answer is refused, nothing happens
@@ -65,7 +65,7 @@ assert.equal((await reply(main1.id, 99)).ok, false);
 assert.equal((await reply(main1.id + 5, 0)).ok, false, "an answer to a question that is not open is refused");
 
 // Settings → the groups, with the destroy entry red (danger) and outside the groups
-assert.equal((await reply(main1.id, 5)).ok, true);
+assert.equal((await reply(main1.id, 6)).ok, true);
 const set1 = await nextAsk(); assert.equal(set1.message, "Settings");
 assert.equal(set1.choices.at(-2).danger, true); assert.match(set1.choices.at(-2).name, /^Destroy the tool/);
 assert.ok(set1.choices.slice(0, 5).every((c) => !c.danger));
@@ -90,7 +90,7 @@ const snap = await (async () => { const c2 = new AbortController(); const r = aw
 assert.match(snap, /^event: snapshot/); assert.ok(snap.includes("What do you want to do?") && snap.includes('"pending":{'));
 
 // Quit → the page is told, the server stops, main returns
-await reply(main2.id, 6);
+await reply(main2.id, 7);
 await until(() => events.find((e) => e.ev === "bye"), "the bye event");
 await done;
 ctl.abort();

@@ -1,8 +1,9 @@
 // stages.js — the menu steps. Numbering: 1 Transcribe · 2 Review (also builds the translation request) · 3 Urdu audio + assembly · 4 Video editing (src/captions/).
 // Lip-sync lives here (lipSync) but since v0.15.0 it is opened from inside STEP 4 "Video editing" → part 4 (export); it used to be menu item 4 itself.
 import { voiceFor, targetFor } from "../pipeline/targets.js";
+import { supports } from "../pipeline/voiceCatalog.js";
 import { runPreview } from "./preview.js";
-import { dubBaseName } from "../pipeline/naming.js";
+import { dubBaseName, describeDub } from "../pipeline/naming.js";
 import { stepReport, step3Facts } from "../pipeline/summary.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -71,11 +72,8 @@ import { exportBlocks, findBlockAudio, splitBlock } from "../pipeline/blockRun.j
 async function pickJob(minStatus, what) {
   const tidied = tidyAllJobs(); // Batch v0.12.0: jobs made by an older version get their internal files moved into operations/
   if (tidied) say.info(`${tidied} job folder(s) from an older version were tidied: the files you never touch were moved into their "operations" folder. Nothing was deleted or changed.`);
-  const jobs = listJobs().filter((j) => statusAtLeast(j, minStatus));
-  if (!jobs.length) {
-    say.warn(`No job is ready for this step yet (${what}).`);
-    return null;
-  }
+  const jobs = listJobs().filter((j) => j.kind !== "text" && statusAtLeast(j, minStatus));
+  if (!jobs.length) return offerEarlier(minStatus, what);
   if (jobs.length === 1) { // v1.2.3: one video only → no question with a single answer
     say.info(`Video: ${jobs[0].id}   [${statusLabel(jobs[0])}]`);
     return jobs[0];
@@ -85,6 +83,35 @@ async function pickJob(minStatus, what) {
     { name: "← Back", value: null },
   ]);
   return id ? jobs.find((j) => j.id === id) : null;
+}
+
+/**
+ * v1.5.3: the steps can be started in any order. A step that finds nothing ready does not stop: it offers to do what is missing — continue a video at the step it needs, start
+ * from a new video, or (step 3) speak a text with no video at all. Returns the job to go on with, or null.
+ */
+async function offerEarlier(minStatus, what) {
+  say.warn(`Nothing is ready for this step yet (${what}).`);
+  const needsStep2 = ["prompted", "dubbed"].includes(minStatus);
+  const resume = needsStep2 ? listJobs().filter((j) => j.kind !== "text" && ["transcribed", "reviewed"].includes(j.status)) : [];
+  const c = await askMenu("What now?", [
+    ...resume.map((j) => ({ name: `Continue ${j.id}  [${statusLabel(j)}]  with step 2 (review and translation request)`, value: `job:${j.id}` })),
+    { name: "Start with a new video: step 1 (transcribe)", value: "step1" },
+    ...(minStatus === "prompted" ? [{ name: "Speak a text instead (no video, no transcription)", value: "text" }] : []),
+    { name: "← Back", value: null },
+  ]);
+  if (!c) return null;
+  if (c === "text") { const { textToVoice } = await import("./textVoice.js"); await textToVoice(); return null; }
+  let job = null;
+  if (c === "step1") {
+    job = await step1();
+    if (job && needsStep2) { await step2(job); job = loadJob(job.id); }
+  } else {
+    await step2(loadJob(c.slice(4)));
+    job = loadJob(c.slice(4));
+  }
+  // a step that already went on to the later steps (its own "continue?" question) has done the work: nothing is run twice
+  if (!job || !statusAtLeast(job, minStatus) || (job.status === "dubbed" && minStatus === "prompted")) return null;
+  return job;
 }
 
 function openInEditor(file) {
@@ -623,13 +650,14 @@ export async function step3(preset, auto = null) {
   fs.writeFileSync(path.join(out, "timing_report.txt"), `${reportText}\n${extra.join("\n")}\n`, "utf8");
 
   // the result the user chose at the start
-  if (!vid.hasVideo) say.info(`The source has no picture (or it was moved), so the result is audio only: ${mp3}.`);
-  else if (plan.want !== "video") say.info(`The result is audio only, as chosen: ${mp3}.`);
+  if (!vid.hasVideo) { say.info(`The source has no picture (or it was moved), so the result is audio only: ${mp3}.`); say.media(job.id, [{ path: path.join(out, mp3), label: `Dub — ${describeDub(path.basename(mp3, ".mp3"))}` }]); }
+  else if (plan.want !== "video") { say.info(`The result is audio only, as chosen: ${mp3}.`); say.media(job.id, [{ original: true, label: "Original" }, { path: path.join(out, mp3), label: `Dub — ${describeDub(path.basename(mp3, ".mp3"))}` }]); }
   else {
     status("Putting the dubbed audio on the video …");
     const r = await T("Putting the audio on the video", () => muxDub({ video: slowed ? jobPath(job, "work", SLOWED_VIDEO) : job.sourcePath, audio: mixWav, outPath: path.join(out, mp4) }));
     status(null);
     say.ok(`${mp4}  →  ${say.path(path.join(out, mp4))}${r.reencoded || slowed ? "  (the picture was re-encoded)" : "  (the picture is untouched)"}`);
+    say.media(job.id, [{ original: true, label: "Original" }, { path: path.join(out, mp4), label: `Dub — ${describeDub(path.basename(mp4, ".mp4"))}` }]); // v1.5.3: the player right here (web page), the original beside it to compare
     say.info("For matching lips to the Urdu: step 4 (Video editing) → Lip-sync (the first entry).");
   }
   // v1.0.0: the step succeeded (every file above is written): a draft left by an older version is of no use any more — removed, and said so
@@ -669,9 +697,12 @@ export async function audioSourceChoices(s, { check = checkLocalTts, announce = 
   if (announce) status("Checking whether the local model is installed …");
   try { installed = !!(await check(s)); } catch { installed = false; }
   if (announce) status(null);
+  // v1.5.3: a language the free local model cannot speak (API-only targets) has no local entry; when the target was chosen with an API voice (Settings), that route is listed first
+  const localOk = !!targetFor(s.targetLang).mms;
+  const local = { name: `Free local model, runs here${installed ? "" : "  (needs once: pip install transformers torch scipy)"}`, value: "local" };
+  const api = { name: s.targetEngine === "api" && TTS_PROVIDERS[s.ttsProvider] ? `🔑 API voice: ${TTS_PROVIDERS[s.ttsProvider].label} (automatic) — the one chosen with the target language` : "API voice: ElevenLabs / Fish Audio / Azure (automatic)", value: "api" };
   return [
-    { name: `Free local model, runs here${installed ? "" : "  (needs once: pip install transformers torch scipy)"}`, value: "local" },
-    { name: "API voice: ElevenLabs / Fish Audio / Azure (automatic)", value: "api" },
+    ...(s.targetEngine === "api" || !localOk ? [api, ...(localOk ? [local] : [])] : [local, api]),
     { name: "A few big audio blocks (you make 3–7 files; the tool cuts them)", value: "blocks" },
     { name: "One audio file per piece (you make them yourself)", value: "manual" },
     { name: "Files are ready, check again", value: "check" },
@@ -1138,6 +1169,7 @@ async function composeBack({ job, vid, mixWav, dir, tag }) {
   status(null);
   job.lipsyncRuns = { ...(job.lipsyncRuns || {}), [outName]: tag || { engine: "by hand" } }; // v1.3.0: what this video was made with (lipsyncTag.js)
   saveJob(job);
+  say.media(job.id, [{ path: path.join(outDir, `${base}.mp4`), label: "Dub (before lip-sync)" }, { path: out, label: `Lip-synced — ${outName}` }]); // v1.5.3: both here, side by side
   say.plain("\n" + stepReport({ title: "lip-sync (step 4)", files: [out], facts: [`${found.length} clip(s) lip-synced${missing.length ? `, ${missing.length} kept their original frames` : ""}. The file is in output/ next to its dub.`] }).join("\n"));
   say.final(FL.composeDone({ file: outName, lipsynced: found.length, kept: missing.length }));
 }
@@ -1541,7 +1573,7 @@ async function wav2lipSetupSteps(wdir, chk, st) {
   return again;
 }
 
-async function runLocalScript(script) {
+export async function runLocalScript(script) {
   const pick = pickPython(["torch", "transformers", "scipy"]);
   if (!pick.ok) {
     if (!pick.found.length) return say.err("Python was not found. Install Python 3 from python.org (tick “Add python.exe to PATH”), then try again.");
@@ -1750,6 +1782,10 @@ export async function apiPreflight(pieces, ttsDir, { sample = "", video = "", au
     }
   }
 
+  // v1.5.3: say so BEFORE anything is sent when the chosen model is known not to speak the target language
+  const modelId = id === "elevenlabs" ? s.elevenlabsModel : id === "fishaudio" ? s.fishModel : "neural";
+  if (supports(id, modelId, s.targetLang) === false) say.warn(`${provider.label} ${modelId} does not speak ${targetFor(s.targetLang).name} according to its documented language list. Choose another model in Settings (Step 2 → Language to dub INTO) — or continue only if you know better.`);
+
   const all = planTts(pieces, ttsDir);
   const firstOnly = all.pieces > 1 && (await askConfirm("Try only the FIRST piece first, so you can listen before spending on the rest?", true));
   const plan = firstOnly ? planTts(pieces, ttsDir, { only: 1 }) : all;
@@ -1781,7 +1817,7 @@ function apiPreflightAuto(pieces, ttsDir, s, id) {
   return { id, s, provider, firstOnly: false, lock, voiceChosen };
 }
 
-async function runApiTts(pieces, ttsDir, pre = null) {
+export async function runApiTts(pieces, ttsDir, pre = null) {
   pre ??= await apiPreflight(pieces, ttsDir);
   if (!pre) return;
   const { id, s, firstOnly, lock } = pre;

@@ -51,9 +51,10 @@ await test("listeners get lines, status, questions and their closing; a failing 
   const s = S.createSession(); const seen = [];
   const off = s.subscribe((e) => seen.push(e.type)); s.subscribe(() => { throw new Error("closed tab"); });
   s.line("info", "x"); s.status("working \x1b[0m"); const p = s.ask({ type: "confirm", message: "q" }); s.answer(1, true); await p;
-  assert.deepEqual(seen, ["line", "status", "status", "line", "ask", "line", "ask-closed"]);
-  assert.equal(s.snapshot().status, null, "a question clears the status line");
-  off(); s.line("info", "y"); assert.equal(seen.length, 7);
+  assert.deepEqual(seen, ["line", "status", "status", "line", "ask", "line", "ask-closed", "status"], "v1.5.3: after an answer the page shows \"Working — …\" until the tool prints something");
+  assert.equal(s.snapshot().status, "Working — Yes …", "after an answer the status line shows that the tool is working");
+  const p2 = s.ask({ type: "confirm", message: "q2" }); assert.equal(s.snapshot().status, null, "the next question clears the status line"); s.answer(2, true); await p2; seen.length = 8;
+  off(); s.line("info", "y"); assert.equal(seen.length, 8);
 });
 
 console.log("server.js — opening the browser and listing folders");

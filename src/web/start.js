@@ -9,7 +9,7 @@ import config from "../config.js";
 export async function startWebMode({ port = 0, open = openBrowser, print = (t) => console.log(t) } = {}) {
   const session = createSession();
   const server = await startWebServer({ session, port, jobsDir: config.jobs.dir });
-  print(`\nAwasil Dub is open in your browser:\n  ${server.url}\nKeep this window open while you work. Closing it stops the tool.\n(Finished dubs can be played and compared on the page: Results button.)\n`);
+  print(`\nAwasil Dub is open in your browser:\n  ${server.url}\nKeep this window open while you work. Closing it stops the tool.\n(Finished dubs and voices appear on the page, with a player, right where they are made.)\n`);
   const opened = open(server.url);
   if (!opened) print("The browser could not be opened by itself — copy the address above into it.");
   useWebFrontend(session);

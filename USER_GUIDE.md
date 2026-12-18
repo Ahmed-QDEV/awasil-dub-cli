@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.5.2)
+# Awasil Dub CLI — User Guide (v1.5.3)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -249,7 +249,7 @@ From **Settings → API automation**. Everything is off by default.
 - ElevenLabs and Fish voices: choose from your account's list or clone from a sample or type the id.
 
 ## The language to dub INTO (version 1.1.0)
-From Settings choose "Language to dub INTO". Urdu is the only one tried; Persian, Russian and English are supported by design and have not been tried yet.
+From Settings choose "Language to dub INTO" (see "Choosing the target language and its voice" below). Urdu is the only one tried; every other language is supported by design and has not been tried yet.
 - Every job keeps its language; if you change it in the settings, step 3 stops and tells you.
 - The translation file keeps the name `translation_ur.txt` whatever the language.
 - For a caption in Russian (or in Chinese in the caption tool) put a suitable font in the `fonts` folder (such as Noto Sans) and choose it.
@@ -302,9 +302,30 @@ If a new program was just installed and the tool says it cannot find it, close t
 4. It can do everything the menus can do — except destroy the tool, which only you can do from Settings.
 5. Everything it did is kept: tasks in `agent/tasks/`, answers in `agent/answers/`, refused files in `agent/rejected/`, the whole session in `agent/transcript.txt`. API keys it saves are never written there.
 
-## Playing and comparing the results in the web page (new in 1.5.2)
+## Results in the web page (changed in 1.5.3)
 
-Press **▶ Results** (top right of the page). Pick a job; every finished dub of it (and the original video) appears as a card with a player and a **Download** button. Press **Compare** on two cards: they open side by side. **Play both** starts them together, moving the position of one moves the other, and **Switch sound A ⇄ B** chooses which one you hear. The page can only show the files in a job's `output` folder and the original recorded for that job; nothing is changed or deleted from there.
+A finished dub or voice is shown **in the page, between the questions, right where it is made**: a full video or audio player with the file's **path** beside it, a **📂 Show in folder** button (opens the folder with the file selected), **Copy path** and **Download**. When the tool makes two versions of one video (the original and the dub, or the dub before and after lip-sync) they stand side by side: **Play both** starts them together, moving the position of one moves the other, and **Switch sound A ⇄ B** chooses which one you hear. The page can only show the files in a job's `output` folder and the original recorded for that job; nothing is changed or deleted from there. After you choose something that takes a while a **Working — …** line shows that the tool is busy.
+
+## Choosing the target language and its voice (new in 1.5.3)
+
+Settings → Step 2 → **Language to dub INTO** opens one list. **Free local** languages come first (Urdu, Persian, Russian, English, Arabic) and show no key. Then come the **API languages**, each with a 🔑; a language can be in both groups.
+- **Local:** the language is saved and the free model on this computer is used (only Urdu has been tried end to end).
+- **API:** after the language you choose the **model** (ElevenLabs Eleven v3 / Multilingual v2 / Flash v2.5, Fish Audio s2.1-pro-free / s2.1-pro / s2-pro / s1, Azure Speech neural voices); only models that speak the language are listed, with "key saved" or "not saved yet". Then the key is asked (only when none is saved), and the tool **asks the service which languages that model speaks** (ElevenLabs model list, Azure voice list of your region) and prints them. If the service says the model does not speak your language, you are asked before it is saved. Fish Audio has no list to ask for: the documented list is shown (it may be shorter than the real one, and the tool says so).
+- **Settings → Step 2 → Languages the chosen voice model speaks** prints that list again at any time.
+- Choosing **Arabic** as the target switches "language to keep as recorded" off (Arabic was its default), because the target cannot also be the ignored language.
+- In step 3 the audio sources list the API voice first when the target was chosen with one; a language with no free local model has no local entry. If the model is known not to speak the target language, step 3 says so before anything is sent.
+
+## Text to voice (new in 1.5.3)
+
+Main menu → **Text to voice** speaks any text in the target language: no video and no transcription.
+1. Give a text file (.txt / .md) or type a line. Paragraphs are separated by blank lines; the text is cut into pieces of a few sentences.
+2. Say whether the text is already in the target language, or translate it first: with an API translator (the text is sent to that provider) or by hand (the tool writes `translation_request.txt`; paste the AI's reply into `translation_ur.txt`).
+3. Choose where the voice comes from, as in step 3 (free local model, API voice, or audio files you make yourself).
+4. The pieces are joined with short pauses (longer between paragraphs) into ONE MP3 in the job's `output` folder, never replacing an earlier one, and a player appears in the page.
+
+## Starting a step first (new in 1.5.3)
+
+No step has to be started in a fixed order. A step that finds nothing ready asks "What now?": continue a video at the step it needs, start with a new video (step 1), or — for step 3 — speak a text instead.
 
 ## Updating the tool (new in 1.5.2)
 

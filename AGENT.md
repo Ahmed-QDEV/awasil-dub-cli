@@ -32,7 +32,7 @@ Write exactly one JSON object. Wait until `state.json` shows `"busy": false` bef
 | `set-settings` | `settings`: `{ "name": value }` | Changes settings. Names and kinds of value must match `get-settings`. `settingsVersion` cannot be changed. |
 | `set-key` | `provider`, `value` | Saves an API key (the key is never written to `agent/tasks/` or the transcript). Providers are listed in the error if the name is wrong. |
 | `list-jobs` | — | The jobs in the Jobs folder and their status. |
-| `list-results` | — | The finished dubs of every job: the output folder, each file's full path, what it is (voice, style, lip-sync) and its size. The person can also play and compare them in the web page (Results button). |
+| `list-results` | — | The finished dubs of every job: the output folder, each file's full path, what it is (voice, style, lip-sync) and its size. The web page shows each result with a player where it is made. |
 | `version-check` | — | Asks GitHub whether a newer version exists (changes nothing). |
 | `update` | optional `apply` (`true`) | Without `apply`: shows which files the newest release would change (changes nothing). With `"apply": true`: downloads only the changed files, checks each one, moves the old copies to `_backup/` and puts the new ones in place. A file the person edited by hand is kept and the new copy is saved next to it as `….new`. Nothing is deleted; settings, keys, jobs and results are never touched. The result has `restartNeeded: true`: ask the person to close the tool and open it again. |
 | `menu` | — | Opens the tool's normal menu. **Everything the tool can do is reachable this way**: every menu and question then waits in `state.json` → `question` for your answer. |

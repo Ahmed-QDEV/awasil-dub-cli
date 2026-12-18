@@ -113,6 +113,7 @@ export const TTS_PROVIDERS = {
     keyName: "azure",
     check(s) {
       if (!s.azureRegion) throw new AppError("Set your Azure Speech region (e.g. westeurope) in Settings → API.", "API_CONFIG");
+      if (!voiceFor(s.targetLang, s.azureVoice)) throw new AppError("No Azure voice is known for this target language. Choose the language again in Settings (Step 2) so the tool can ask Azure for a voice.", "API_CONFIG");
     },
     identity: (s) => ({ provider: "azure", voice: voiceFor(s.targetLang, s.azureVoice), rate: s.azureRate, region: s.azureRegion, format: AZURE_OUTPUT_FORMAT }),
     voiceLabel: (s) => `Voice: ${voiceFor(s.targetLang, s.azureVoice)} · rate ${s.azureRate} · region ${s.azureRegion || "(none)"}`,

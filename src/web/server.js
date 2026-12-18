@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { listResults, resolveMedia, parseRange } from "./media.js";
+import { reveal as defaultReveal } from "./reveal.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HTML_FILE = path.join(here, "index.html");
@@ -46,10 +47,10 @@ export function listFolder(dir, exts = [], { home = os.homedir(), platform = pro
 }
 
 /**
- * @param {{session: ReturnType<import("./session.js").createSession>, port?: number, token?: string, html?: () => string, jobsDir?: string|null}} o  jobsDir: the Jobs folder the results preview reads (null = no preview)
+ * @param {{session: ReturnType<import("./session.js").createSession>, port?: number, token?: string, html?: () => string, jobsDir?: string|null, reveal?: (file:string)=>boolean}} o  jobsDir: the Jobs folder the results preview reads (null = no preview)
  * @returns {Promise<{url:string, port:number, token:string, close:()=>Promise<void>, bye:()=>void}>}
  */
-export function startWebServer({ session, port = 0, token = crypto.randomBytes(16).toString("hex"), html = () => fs.readFileSync(HTML_FILE, "utf8"), jobsDir = null }) {
+export function startWebServer({ session, port = 0, token = crypto.randomBytes(16).toString("hex"), html = () => fs.readFileSync(HTML_FILE, "utf8"), jobsDir = null, reveal = defaultReveal }) {
   const clients = new Set();
   let boundPort = 0;
   const hostOk = (h) => h === `127.0.0.1:${boundPort}` || h === `localhost:${boundPort}`;
@@ -80,6 +81,17 @@ export function startWebServer({ session, port = 0, token = crypto.randomBytes(1
     if (req.method === "POST" && u.pathname === "/api/answer") {
       let body = ""; req.on("data", (d) => { body += d; if (body.length > 1e6) req.destroy(); });
       req.on("end", () => { try { const j = JSON.parse(body || "{}"); json(res, 200, session.answer(j.id, j.value)); } catch { json(res, 400, { ok: false, error: "Bad request" }); } });
+      return undefined;
+    }
+    if (req.method === "POST" && u.pathname === "/api/reveal") {
+      // "Show in folder": opens the file manager on this computer for a result the page may show (the same strict check as for playing it)
+      let body = ""; req.on("data", (d) => { body += d; if (body.length > 1e5) req.destroy(); });
+      req.on("end", () => {
+        let j; try { j = JSON.parse(body || "{}"); } catch { return json(res, 400, { ok: false, error: "Bad request" }); }
+        const m = jobsDir ? resolveMedia(jobsDir, String(j.job || ""), String(j.file || "")) : null;
+        if (!m) return json(res, 404, { ok: false, error: "That file is not available." });
+        return json(res, 200, reveal(m.file) ? { ok: true, path: m.file } : { ok: false, error: "The folder could not be opened. The path is shown under the player." });
+      });
       return undefined;
     }
     if (req.method === "GET" && u.pathname === "/api/log") {

@@ -46,8 +46,8 @@ r = await run({ action: "dub", file: path.join(tmp, "none.mp4"), translateProvid
 put("task.json", { action: "destroy" }); await until(() => /never done by an assistant/.test(state().lastError || ""), "destroy refused");
 // … and refused in the menu: Settings → the red entry is blocked
 put("task.json", { action: "menu" });
-const q1 = await until(() => state().question, "the main menu"); assert.match(q1.message, /What do you want to do/); assert.equal(q1.choices[5].name, "Settings");
-put("answer.json", { id: q1.id, value: 5 });
+const q1 = await until(() => state().question, "the main menu"); assert.match(q1.message, /What do you want to do/); assert.equal(q1.choices[6].name, "Settings");
+put("answer.json", { id: q1.id, value: 6 });
 const q2 = await until(() => { const q = state().question; return q && q.message === "Settings" && q.id !== q1.id ? q : null; }, "the settings menu");
 const danger = q2.choices.find((c) => c.blocked); assert.match(danger.name, /^Destroy the tool/);
 put("answer.json", { id: q2.id, value: danger.index });
@@ -56,7 +56,7 @@ assert.equal(fs.readdirSync(path.join(dir, "rejected")).length >= 2, true);
 // back, then Quit → the menu task ends
 put("answer.json", { id: q2.id, value: q2.choices.length - 1 });
 const q3 = await until(() => { const q = state().question; return q && /What do you want to do/.test(q.message) && q.id !== q1.id ? q : null; }, "back at the main menu");
-put("answer.json", { id: q3.id, value: 6 });
+put("answer.json", { id: q3.id, value: 7 });
 await until(() => !state().busy && state().lastResult?.action === "menu", "menu closed");
 assert.match(state().lastResult.text, /Quit/);
 assert.ok(fs.readFileSync(path.join(dir, "transcript.txt"), "utf8").includes("? What do you want to do?"));

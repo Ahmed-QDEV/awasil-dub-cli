@@ -40,14 +40,14 @@ try {
   // (awasil_update is covered with a fake GitHub in v1_09: this test makes no network call)
 
   // the whole menu through MCP; the red entry is refused; Quit ends the task
-  s = await call("awasil_menu"); assert.equal(s.busy, true); assert.match(s.question.message, /What do you want to do/); assert.equal(s.question.choices[5].name, "Settings");
+  s = await call("awasil_menu"); assert.equal(s.busy, true); assert.match(s.question.message, /What do you want to do/); assert.equal(s.question.choices[6].name, "Settings");
   const refused = await call("awasil_get_settings"); assert.equal(refused.isError, true); assert.match(refused.error, /A task is running \(menu\)/);
-  s = await call("awasil_answer", { id: s.question.id, value: 5 }); assert.equal(s.question.message, "Settings");
+  s = await call("awasil_answer", { id: s.question.id, value: 6 }); assert.equal(s.question.message, "Settings");
   const danger = s.question.choices.find((c) => c.blocked); assert.match(danger.name, /^Destroy the tool/);
   const no = await call("awasil_answer", { id: s.question.id, value: danger.index }); assert.equal(no.isError, true); assert.match(no.error, /destroys the tool/);
   s = await call("awasil_status"); assert.equal(s.question.message, "Settings", "the question is still open");
   s = await call("awasil_answer", { id: s.question.id, value: s.question.choices.length - 1 }); assert.match(s.question.message, /What do you want to do/);
-  s = await call("awasil_answer", { id: s.question.id, value: 6 });
+  s = await call("awasil_answer", { id: s.question.id, value: 7 });
   for (let i = 0; i < 40 && s.busy; i++) { await new Promise((r) => setTimeout(r, 50)); s = await call("awasil_status"); }
   assert.equal(s.busy, false); assert.equal(s.lastResult.action, "menu");
 

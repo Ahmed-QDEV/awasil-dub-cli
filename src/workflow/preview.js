@@ -74,6 +74,7 @@ export async function runPreview(ctx) {
   if (videoFor) {
     await T("Putting the preview audio on the picture", () => muxDub({ video: videoFor, audio: mixWav, outPath: path.join(out, "preview.mp4") }));
     say.ok(`preview.mp4  →  ${say.path(path.join(out, "preview.mp4"))}`);
+    say.media(job.id, [{ path: path.join(out, "preview.mp4"), label: "Preview of the dub" }]); // v1.5.3: listen/watch right here, then answer the question below
   }
   const cut = bal.plan.filter((c) => c.status === "cut").length;
   const t = tierSummary(bal);

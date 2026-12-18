@@ -43,6 +43,12 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   (src/agent/protocol.js)   v1.5.1: the file protocol of the agent mode (pure): parseTask, planForTask, checkSettingsPatch, questionView, isBlockedAnswer, stateDoc; no action can destroy the tool
   (src/agent/runner.js)     v1.5.1: the loop: tick() reads answer.json / task.json (MOVED to answers|tasks|rejected under free names), runs one task at a time, writes state.json + transcript.txt
   (src/agent/start.js)      v1.5.1: wires the handlers to the real stages (dub = autopilot runPlan) and keeps the process alive; "menu" opens the normal menu through the same session as the web page
+  voiceCatalog.js           v1.5.3: PURE: the languages of every engine (LANGS, LOCAL_LANGS, API_MODELS with documented lists, AZURE_VOICE), supports/modelsForLanguage, pickerEntries/entryLabel (local first, then 🔑 API), languageLines, parseElevenModels/parseAzureVoices, planTargetChange (the settings patch + notices), targetSummary
+  textVoice.js              v1.5.3: PURE (+ ffmpeg runner as a parameter): splitText (paragraphs → pieces), toItems, gapsFor, joinArgs/joinAudio (groups of 40 inputs → one MP3)
+  (src/api/liveLanguages.js) v1.5.3: asks ElevenLabs (/v1/models) or Azure (voices/list) which languages a model speaks; never fatal, the key only in a header
+  (src/workflow/targetScreen.js) v1.5.3: Settings screens: chooseTarget (language → model → key → the service's list) and showModelLanguages
+  (src/workflow/textVoice.js) v1.5.3: the "Text to voice" main-menu entry (text → optional translation → local/API/own audio → one MP3)
+  (src/web/reveal.js)       v1.5.3: revealCommand/reveal — opens the folder with the file selected (explorer /select, open -R, xdg-open)
   (src/web/media.js)        v1.5.2: what the page may see of the results (output/ files of a job + the recorded original), strict names, Range parsing; server.js serves /api/results and /media with it
   (src/utils/updatePlan.js) v1.5.2: PURE: gitBlobSha, localShas (CRLF-tolerant), planUpdate (add/update/edited/skip/same, protected paths, removed upstream), describePlan, backupName
   (src/utils/updateRun.js)  v1.5.2: the partial update: latest release → commit → file hashes, base from .awasil-update.json or the installed version's tag, download + hash check into _update_tmp, apply with backup and rollback, record

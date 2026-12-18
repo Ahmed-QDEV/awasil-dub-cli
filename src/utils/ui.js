@@ -8,6 +8,8 @@ import inquirer from "inquirer";
 import { numberedSelect } from "./numberedMenu.js";
 import { scriptedPrompt } from "./scripted.js";
 import { hintLines } from "./friendlyErrors.js";
+import config from "../config.js";
+import { mediaItems } from "../web/media.js";
 
 // v1.1.0: with `--answers file.json` every question is answered from the file (see scripted.js) instead of the keyboard
 let scripted = null;
@@ -167,6 +169,12 @@ export const say = {
   /** v1.0.0: one command to type, indented, yellow. Several lines → each one. */
   cmd: (t) => String(t).split("\n").forEach((l) => emit("cmd", "  " + l, "  " + chalk.yellow(l))),
   path: (t) => chalk.underline(t),
+  /**
+   * v1.5.3: a result shown where it was made. On the web page: a player (the file and, when given, the original beside it to compare) with its path and the buttons
+   * "Show in folder" / "Copy path" / "Download". In the terminal and in the agent text it is only the path line(s), which the caller prints anyway: nothing is added there.
+   * specs: [{ path | original:true, label }] — files directly in the job's output folder only; anything else is left out. @returns {boolean} true when the page got it
+   */
+  media: (jobId, specs) => { if (!web || !jobId) return false; return !!web.media(mediaItems(config.jobs.dir, String(jobId), specs)); },
   /** v1.0.0: a clock line ("🕐 14:05:09 …") — the tool start, a step start, the end of every operation that took more than a minute. */
   clock: (t) => emit("clock", "🕐 " + t, chalk.gray("🕐 ") + chalk.gray(t)),
   /** v1.2.1: one line of the computer's hardware at start; each kind has its own colour (processor cyan, memory magenta, graphics green). */

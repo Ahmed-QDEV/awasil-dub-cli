@@ -10,7 +10,7 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 export const stripAnsi = (s) => String(s ?? "").replace(ANSI, "");
 export const MAX_LINES = 20000; // the oldest lines go first; a session that prints more than this is far beyond a normal run
 
-/** @typedef {{n:number, kind:string, text:string}} Entry */
+/** @typedef {{n:number, kind:string, text:string, media?:{items:{label:string, job:string, file:string, kind:string, name:string, path:string}[]}}} Entry */
 
 export function createSession({ now = () => new Date() } = {}) {
   /** @type {Entry[]} */ const entries = [];
@@ -21,8 +21,8 @@ export function createSession({ now = () => new Date() } = {}) {
   let askSeq = 0;
 
   const emit = (ev) => listeners.forEach((fn) => { try { fn(ev); } catch { /* a closed browser tab must never stop the tool */ } });
-  const push = (kind, text) => {
-    const e = { n: ++n, kind, text: stripAnsi(text) };
+  const push = (kind, text, extra = null) => {
+    const e = { n: ++n, kind, text: stripAnsi(text), ...(extra || {}) };
     entries.push(e);
     if (entries.length > MAX_LINES) entries.splice(0, entries.length - MAX_LINES);
     emit({ type: "line", entry: e });
@@ -49,6 +49,14 @@ export function createSession({ now = () => new Date() } = {}) {
   return {
     /** One printed line. `kind` decides the colour on the page: title info ok warn final-ok final-warn err hint plain cmd clock cpu ram gpu banner. */
     line: (kind, text) => push(kind, String(text ?? "")),
+    /**
+     * v1.5.3: a result shown where it was made — one item (a player) or two (side by side, to compare). Items come from media.js mediaItems(); the text form (the transcript,
+     * the agent state) is one line per item with the full path.
+     */
+    media(items) {
+      if (!Array.isArray(items) || !items.length) return null;
+      return push("media", items.map((i) => `▶ ${i.label}: ${i.path}`).join("\n"), { media: { items: items.slice(0, 2) } });
+    },
     status(text) { statusText = text ? stripAnsi(text) : null; emit({ type: "status", text: statusText }); },
 
     /**
@@ -88,6 +96,8 @@ export function createSession({ now = () => new Date() } = {}) {
       const done = pending; pending = null;
       push("answer", `> ${stripAnsi(shown)}`);
       emit({ type: "ask-closed", id: done.id });
+      // v1.5.3: an answer that starts something long must FEEL like it started: the loading line appears at once (the tool's own status text replaces it, the next question removes it)
+      statusText = spec.type === "secret" || spec.type === "pause" ? "Working …" : `Working — ${stripAnsi(shown).slice(0, 70)} …`; emit({ type: "status", text: statusText });
       done.resolve(value);
       return { ok: true };
     },

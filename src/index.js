@@ -29,7 +29,10 @@ import { planUninstall, planLines, executeUninstall, CONFIRM_WORD } from "./pipe
 import { ffmpeg, probeDuration } from "./utils/ffmpeg.js";
 import { askConfirm, cleanPath, useScriptedAnswers, agentMode, runInstall } from "./utils/ui.js";
 import { parseAnswers } from "./utils/scripted.js";
-import { TARGETS, targetFor, targetCodes, voiceFor, defaultVoice } from "./pipeline/targets.js";
+import { targetFor, voiceFor } from "./pipeline/targets.js";
+import { targetSummary } from "./pipeline/voiceCatalog.js";
+import { chooseTarget, showModelLanguages } from "./workflow/targetScreen.js";
+import { textToVoice } from "./workflow/textVoice.js";
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
@@ -347,7 +350,8 @@ function groupEntries(s, st) {
       { name: `Silence level: ${s.silenceAuto !== false ? "AUTOMATIC (fits each recording)" : s.silenceDb + " dB (fixed)"}`, value: "db" },
     ],
     translate: [
-      { name: `Language to dub INTO (target): ${targetFor(s.targetLang).name} [${s.targetLang}]${s.targetLang === "ur" ? "" : "  — not tested yet"}`, value: "targetlang" },
+      { name: `Language to dub INTO (target): ${targetSummary(s)}`, value: "targetlang" },
+      { name: `Languages the chosen voice model speaks (${s.targetEngine === "api" ? "asked from the service" : "free local engine"})`, value: "modellangs" },
       { name: "API automation: keys, translation & voice providers", value: "api" },
     ],
     voice: [
@@ -438,11 +442,8 @@ async function handleSetting(c, s, st) {
       saveSettings({ voiceRefFile: String(own || "").trim().replace(/^"(.*)"$/, "$1") });
     }
     if (c === "voice") saveSettings({ ttsVoice: await askMenu("Voice", targetFor(s.targetLang).edge) });
-    if (c === "targetlang") {
-      const code = await askMenu("Language to dub INTO (only Urdu has been tested; the others are supported by design)", targetCodes().map((k) => ({ name: `${TARGETS[k].name} [${k}]${k === "ur" ? "  (tested)" : "  (not tested yet)"}`, value: k })));
-      if (code === s.dubLang) say.warn(`${TARGETS[code].name} is also the language to translate. Change that one too, or pick another target.`);
-      else saveSettings({ targetLang: code, ttsVoice: defaultVoice(code), azureVoice: defaultVoice(code) });
-    }
+    if (c === "targetlang") await chooseTarget();
+    if (c === "modellangs") await showModelLanguages();
 }
 
 async function settingsGroup(id, st) {
@@ -500,6 +501,7 @@ export async function main(options = {}) {
       { name: `Transcribe a video  (${menuLangs()}, each in its own language)`, value: "1" },
       { name: "Review / edit the transcript  (then the translation request is built)", value: "2" },
       { name: "I have the Urdu translation → make the Urdu audio", value: "3" },
+      { name: "Text to voice  (speak any text — no video, no transcription needed)", value: "t" },
       { name: "Video editing  (lip-sync, captions, translated captions, short clips)", value: "4" },
       { name: "Do it all automatically  (set up once, then only the video — runs by itself when everything is ready)", value: "5" },
       { name: "Settings", value: "s" },
@@ -509,6 +511,7 @@ export async function main(options = {}) {
       if (c === "1") await step1();
       else if (c === "2") await step2();
       else if (c === "3") await step3();
+      else if (c === "t") await textToVoice();
       else if (c === "4") await videoEditing(options.captions);
       else if (c === "5") await autopilot();
       else if (c === "s") await settingsMenu();

@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.5.2)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.5.3)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -302,6 +302,13 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 
 - Command-line flag `--agent`. Folder `agent/` (next to `package.json`): `task.json` (one object: `{action, …}`; actions `dub`, `check`, `get-settings`, `set-settings`, `set-key`, `list-jobs`, `list-results`, `version-check`, `update`, `menu`), `answer.json` (`{id, value}`; a menu answer is the option's index), `state.json` (`{tool, version, mode:"agent", updated, busy, task, working, question:{id,type,message,choices:[{index,name,blocked?}],default,howToAnswer}|null, lastError, queuedTasks, lastResult, lastLines, files}`), `transcript.txt`, and the moved copies in `tasks/`, `answers/`, `rejected/`. A `set-key` task's value is stored as `********`.
 - New start file `Awasil Dub (agent).bat` and the assistant's manual `AGENT.md`.
+
+## v1.5.3 additions
+
+- Setting `targetEngine`: `"local"` (the free model on this computer; default) | `"api"` (the provider and model saved with the language: `ttsProvider` + `elevenlabsModel` / `fishModel`). `targetLang` accepts any code of `src/pipeline/voiceCatalog.js` (`LANGS`); `ignoreLang` is set to `"off"` when the target equals it.
+- Job field `kind: "text"` (a job made by Text to voice: status stays `created`; the video steps skip it). Files: `input.txt` (the text as given), `translation_request.txt` / `translation_ur.txt` (only for a hand translation), `tts/u0001.txt …` (the pieces), `output/voice_<lang>_<source>.mp3`.
+- Web session entry `kind: "media"`: `{ media: { items: [{ label, job, file, kind: "video"|"audio", name, path }] } }` (at most two items; only files directly in `Jobs/<job>/output/` or the recorded original). Route `POST /api/reveal?t=<key>` with `{ job, file }` (same-origin and key checked; the file must be allowed by the same rule) → `{ ok, path }`; it opens the folder with the file selected on the computer that runs the tool. `GET /api/results` and `GET|HEAD /media` are unchanged.
+- Live language lists: ElevenLabs `GET /v1/models` (`[{ model_id, languages:[{ language_id }] }]`) and Azure `GET https://<region>.tts.speech.microsoft.com/cognitiveservices/voices/list` (`[{ ShortName, Locale }]`), read leniently (`parseElevenModels`, `parseAzureVoices`).
 
 ## v1.5.2 additions
 

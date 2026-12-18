@@ -39,7 +39,7 @@ export function createMcpServer({ handlers, session, version, now = () => new Da
     current = task; result = null; lastError = null;
     Promise.resolve().then(() => handlers[task.action](task))
       .then((r) => { result = { action: task.action, ...r }; }, (e) => { result = { action: task.action, ok: false, text: `The task stopped: ${String(e.message).slice(0, 300)}` }; })
-      .finally(() => { current = null; });
+      .finally(() => { current = null; session.status(null); });
   }
 
   async function callTool(name, args) {

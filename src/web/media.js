@@ -92,6 +92,31 @@ export function resolveMedia(jobsDir, id, name) {
 }
 
 /**
+ * v1.5.3: the files to show for a result, as the page needs them. specs: { path?:string, original?:true, label:string }. A path counts only when it is a media file directly
+ * inside <jobs>/<jobId>/output/ (checked with resolveMedia, the same strict rule as for serving); `original` is the job's recorded source. Anything else is left out.
+ * @returns {{label:string, job:string, file:string, kind:string, name:string, path:string}[]}
+ */
+export function mediaItems(jobsDir, jobId, specs) {
+  const out = [];
+  for (const sp of specs || []) {
+    let file = null;
+    if (sp.original) file = ORIGINAL;
+    else if (typeof sp.path === "string") {
+      let real; try { real = fs.realpathSync(sp.path); } catch { continue; }
+      const out1 = path.join(jobsDir, jobId, "output");
+      let root; try { root = fs.realpathSync(out1); } catch { continue; }
+      if (path.dirname(real) !== root) continue;
+      file = path.basename(real);
+    }
+    if (!file) continue;
+    const m = resolveMedia(jobsDir, jobId, file);
+    if (!m) continue;
+    out.push({ label: String(sp.label || path.basename(m.file)), job: jobId, file, kind: mediaKind(m.file) || "video", name: path.basename(m.file), path: m.file });
+  }
+  return out;
+}
+
+/**
  * The HTTP Range header (browsers ask for pieces of a video to play and to jump around).
  * @returns {null | "invalid" | {start:number, end:number}}  null = no usable header (send everything)
  */

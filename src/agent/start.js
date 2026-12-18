@@ -57,7 +57,7 @@ export const makeHandlers = ({ runMenu }) => ({
     say.final({ ok: true, text: `${jobs.length} job(s).` }); return { ok: true, text: `${jobs.length} job(s).`, jobs };
   },
   async "list-results"() {
-    // the finished dubs of every job with their full paths (the person sees the same list in the web page: Results)
+    // the finished dubs of every job with their full paths (the web page shows each result where it is made)
     const jobs = listResults(config.jobs.dir).map((j) => ({ id: j.id, folder: path.join(config.jobs.dir, j.id, "output"), original: j.original?.name ?? null, results: j.results.map((r) => ({ file: r.name, path: path.join(config.jobs.dir, j.id, "output", r.name), what: r.label, kind: r.kind, bytes: r.size })) }));
     const n = jobs.reduce((a, j) => a + j.results.length, 0); say.final({ ok: true, text: `${n} result file(s) in ${jobs.length} job(s).` });
     return { ok: true, text: `${n} result file(s) in ${jobs.length} job(s).`, jobs };

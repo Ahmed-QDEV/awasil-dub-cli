@@ -16,6 +16,7 @@ const STATUS_NAMES = { created: "Created", transcribed: "Transcribed", reviewed:
  * `exists` is injectable for the test. Pure apart from that.
  */
 export function statusLabel(job, { exists = fs.existsSync } = {}) {
+  if (job.kind === "text") return "Text to voice"; // v1.5.3: a job made from a text, with no video
   const parts = [STATUS_NAMES[job.status] ?? String(job.status ?? "?")];
   if (job.status === "dubbed") {
     if (job.voiceCopy?.converted > 0) parts.push(`voice copied (${job.voiceCopy.engine === "meanvc2" ? "MeanVC2" : "Seed-VC"})`);
@@ -140,5 +141,5 @@ export function writeJson(job, name, data) {
  */
 export function findResumableJob(sourcePath, jobs = listJobs()) {
   const want = path.resolve(sourcePath);
-  return jobs.find((j) => j.status === "created" && path.resolve(j.sourcePath) === want) || null;
+  return jobs.find((j) => j.status === "created" && j.kind !== "text" && path.resolve(j.sourcePath) === want) || null;
 }

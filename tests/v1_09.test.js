@@ -88,11 +88,49 @@ await test("results list needs the key; a media file comes whole or in pieces (2
   const none = await V.startWebServer({ session: S.createSession(), token: "k" });
   try { assert.deepEqual(JSON.parse((await get(none.port, "/api/results?t=k")).body.toString()).jobs, []); assert.equal((await get(none.port, "/media?t=k&job=a&file=b.mp4")).status, 404); } finally { await none.close(); }
 });
-await test("the page has the Results panel (textContent only, no new syntax) and start.js hands the Jobs folder to the server", () => {
+await test("v1.5.3: no Results button — a result is a \"media\" entry of the session: items outside output/ are left out, two items = compare, the text form carries the full paths", () => {
+  const { jobs, out, original } = makeJobs(); const id = "2026-12-16_talk";
+  const items = M.mediaItems(jobs, id, [{ original: true, label: "Original" }, { path: path.join(out, "dub_ur_api_std.mp4"), label: "Dub" }, { path: path.join(out, "notes.txt"), label: "no" }, { path: path.join(out, "..", "..", "..", "secret.mp4"), label: "out" }, { path: path.join(out, "missing.mp4"), label: "gone" }, { label: "no path" }]);
+  assert.deepEqual(items.map((i) => [i.label, i.file, i.kind, i.name, i.path]), [["Original", "@original", "video", "talk.mp4", fs.realpathSync(original)], ["Dub", "dub_ur_api_std.mp4", "video", "dub_ur_api_std.mp4", fs.realpathSync(path.join(out, "dub_ur_api_std.mp4"))]]);
+  assert.deepEqual(M.mediaItems(jobs, "empty-job", [{ original: true, label: "x" }]), []);
+  const s = S.createSession(); assert.equal(s.media([]), null);
+  const e = s.media(items); assert.equal(e.kind, "media"); assert.equal(e.media.items.length, 2); assert.equal(s.snapshot().lines.at(-1).media.items[1].file, "dub_ur_api_std.mp4");
+  assert.match(s.transcriptText(), /▶ Original: .*talk\.mp4\n▶ Dub: .*dub_ur_api_std\.mp4/);
   const h = read("src/web/index.html");
-  for (const id of ["rbtn", "results", "rjob", "rlist", "rcmp"]) assert.ok(h.includes(`id="${id}"`), id);
-  assert.ok(!/innerHTML/.test(h)); assert.match(h, /Play both/); assert.match(h, /"\/media"/);
+  assert.ok(!/id="rbtn"|id="results"|Results<|loadResults/.test(h), "the overlay and its button are gone");
+  assert.ok(h.includes('e.kind === "media"') && /Show in folder/.test(h) && /Copy path/.test(h) && /"\/api\/reveal"/.test(h) && /Play both/.test(h) && !/innerHTML/.test(h));
   assert.match(read("src/web/start.js"), /jobsDir: config\.jobs\.dir/);
+  for (const f of ["src/workflow/stages.js", "src/workflow/preview.js"]) assert.match(read(f), /say\.media\(job\.id,/, `${f} shows its results in the page`);
+  assert.equal((read("src/workflow/stages.js").match(/say\.media\(job\.id,/g) || []).length, 4, "the dub (video, audio, audio-only) and the lip-synced video");
+});
+await test("an answer starts the loading line at once (\"Working — <the choice> …\"), the tool's own status replaces it, the next question or the end of a task removes it", async () => {
+  const s = S.createSession(); const events = []; s.subscribe((ev) => ev.type === "status" && events.push(ev.text));
+  const p = s.ask({ type: "menu", message: "Go?", choices: [{ name: "Make the dub", value: 1 }] }); s.answer(1, 0); await p;
+  assert.deepEqual(events.slice(-1), ["Working — Make the dub …"]); assert.equal(s.snapshot().status, "Working — Make the dub …");
+  s.status("Putting the audio on the video …"); assert.equal(s.snapshot().status, "Putting the audio on the video …");
+  const q = s.ask({ type: "secret", message: "Key?" }); assert.equal(s.snapshot().status, null, "a question removes it"); s.answer(2, "sk-1"); await q;
+  assert.equal(s.snapshot().status, "Working …", "a secret answer never shows in the line");
+  s.status(null); assert.equal(s.snapshot().status, null);
+});
+await test("Show in folder: the route needs the key and a file the page may show; the command is the right one per system", async () => {
+  const { jobs } = makeJobs(); const shown = [];
+  const srv = await V.startWebServer({ session: S.createSession(), token: "k", jobsDir: jobs, reveal: (f) => { shown.push(f); return true; } });
+  const post = (p, body, headers = {}) => new Promise((resolve, reject) => { const r = http.request({ host: "127.0.0.1", port: srv.port, path: p, method: "POST", headers: { host: `127.0.0.1:${srv.port}`, "content-type": "application/json", ...headers } }, (res) => { const b = []; res.on("data", (d) => b.push(d)); res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(b).toString() })); }); r.on("error", reject); r.end(JSON.stringify(body)); });
+  try {
+    const id = "2026-12-16_talk";
+    let r = await post("/api/reveal?t=k", { job: id, file: "dub_ur_api_std.mp4" }); assert.equal(r.status, 200); assert.equal(JSON.parse(r.body).ok, true); assert.equal(shown.length, 1); assert.ok(shown[0].endsWith("dub_ur_api_std.mp4"));
+    r = await post("/api/reveal?t=k", { job: id, file: "@original" }); assert.equal(r.status, 200);
+    for (const bad of [{ job: id, file: "../../secret.mp4" }, { job: id, file: "notes.txt" }, { job: "..", file: "x.mp4" }, {}]) assert.equal((await post("/api/reveal?t=k", bad)).status, 404, JSON.stringify(bad));
+    assert.equal((await post("/api/reveal", { job: id, file: "dub_ur_api_std.mp4" })).status, 403, "no key");
+    assert.equal((await post("/api/reveal?t=k", { job: id, file: "dub_ur_api_std.mp4" }, { origin: "http://evil.example" })).status, 403, "foreign origin");
+    assert.equal(shown.length, 2, "only the two good requests opened anything");
+  } finally { await srv.close(); }
+  const RV = await import("../src/web/reveal.js");
+  assert.deepEqual(RV.revealCommand("C:\\a b\\x.mp4", "win32"), { cmd: "explorer.exe", args: ['/select,"C:\\a b\\x.mp4"'], opts: { windowsVerbatimArguments: true } });
+  assert.deepEqual(RV.revealCommand("/a/b/x.mp4", "darwin"), { cmd: "open", args: ["-R", "/a/b/x.mp4"], opts: {} });
+  assert.deepEqual(RV.revealCommand("/a/b/x.mp4", "linux"), { cmd: "xdg-open", args: ["/a/b"], opts: {} });
+  const calls = []; assert.equal(RV.reveal("/a/b/x.mp4", { platform: "linux", spawnFn: (c, a, o) => { calls.push([c, a, o.detached, o.stdio]); return { on() {}, unref() {} }; } }), true); assert.deepEqual(calls, [["xdg-open", ["/a/b"], true, "ignore"]]);
+  assert.equal(RV.reveal("/x", { spawnFn: () => { throw new Error("no"); } }), false);
 });
 
 console.log("updatePlan.js / updateRun.js — the partial update");

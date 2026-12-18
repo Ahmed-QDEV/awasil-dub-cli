@@ -37,7 +37,7 @@ export function createRunner({ dir, session, handlers, version, now = () => new 
   const start = (task) => {
     current = task; result = null; lastError = null;
     Promise.resolve().then(() => handlers[task.action](task)).then((r) => { result = { action: task.action, ...r }; }, (e) => { result = { action: task.action, ok: false, text: `The task stopped: ${String(e.message).slice(0, 300)}` }; })
-      .finally(() => { current = null; dirty = true; });
+      .finally(() => { current = null; dirty = true; session.status(null); }); // v1.5.3: the "Working …" line that an answer starts ends with the task
   };
 
   return {

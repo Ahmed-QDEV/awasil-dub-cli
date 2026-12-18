@@ -6,6 +6,7 @@
 //
 // v1.3.0: the same settings give the same name, but a file is NEVER replaced: a name that is taken gets " (2)", " (3)" (safeNames.js); different choices make a different name.
 import { TARGET } from "./languages.js";
+import { langKnown, langName } from "./voiceCatalog.js";
 export const SOURCE_TAGS = { local: "local", api: "api", blocks: "blocks", manual: "own" };
 const CODES = ["ur", "fa", "ru", "en"];
 const CODE_NAMES = { ur: "Urdu", fa: "Persian", ru: "Russian", en: "English" };
@@ -32,5 +33,5 @@ export function describeDub(stem0) {
   const stem = String(stem0).replace(/ \(\d+\)/g, "");
   const bits = stem.split("_").slice(1).filter((b) => b !== "ur" && !CODES.includes(b)).map((b) => WORDS[b]).filter(Boolean);
   const code = stem.split("_")[1];
-  return [`${CODE_NAMES[code] || "Urdu"} dub`, ...bits].join(" · ") + nums.map((n) => ` (${n})`).join("");
+  return [`${CODE_NAMES[code] || (langKnown(code) ? langName(code) : "Urdu")} dub`, ...bits].join(" · ") + nums.map((n) => ` (${n})`).join("");
 }
