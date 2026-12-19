@@ -8,7 +8,7 @@ import { createRunner } from "./runner.js";
 import { checkSettingsPatch, planForTask } from "./protocol.js";
 import { useWebFrontend, setAgentMode, say } from "../utils/ui.js";
 import config from "../config.js";
-import { getSettings, saveSettings } from "../settings.js";
+import { getSettings, saveSettings, redactSettings } from "../settings.js";
 import { setKey, hasKey, KEY_PROVIDERS, maskKey } from "../api/keys.js";
 import { listJobs, statusLabel } from "../jobs.js";
 import { listResults } from "../web/media.js";
@@ -39,13 +39,13 @@ export const makeHandlers = ({ runMenu }) => ({
   },
   async "get-settings"() {
     const keys = Object.fromEntries(KEY_PROVIDERS.map((k) => [k, hasKey(k)])); // only whether a key is saved — never the key
-    say.ok("Settings read."); return { ok: true, text: "Current settings.", settings: getSettings(), keysSaved: keys };
+    say.ok("Settings read."); return { ok: true, text: "Current settings.", settings: redactSettings(getSettings()), keysSaved: keys };
   },
   async "set-settings"(task) {
     const c = checkSettingsPatch(task.settings, config.defaults);
     if (!c.ok) { say.final({ ok: false, text: `Not changed: ${c.errors.join("; ")}.` }); return { ok: false, text: `Not changed: ${c.errors.join("; ")}.` }; }
     saveSettings(c.clean); say.final({ ok: true, text: `Saved: ${Object.keys(c.clean).join(", ") || "nothing"}.` });
-    return { ok: true, text: `Saved: ${Object.keys(c.clean).join(", ")}.`, settings: getSettings() };
+    return { ok: true, text: `Saved: ${Object.keys(c.clean).join(", ")}.`, settings: redactSettings(getSettings()) };
   },
   async "set-key"(task) {
     if (!KEY_PROVIDERS.includes(task.provider)) { const t = `Unknown provider "${task.provider}". Known: ${KEY_PROVIDERS.join(", ")}.`; say.final({ ok: false, text: t }); return { ok: false, text: t }; }

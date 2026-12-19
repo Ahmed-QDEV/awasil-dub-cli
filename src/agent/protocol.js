@@ -1,4 +1,6 @@
 // protocol.js — v1.5.1: the file protocol of the AGENT MODE (pure functions; no screen, no network).
+import { PRIVATE_TEXT } from "../settings.js";
+
 // An AI assistant that can read and write files in the tool's folder (a filesystem connector, or a coding agent) controls the tool through the folder `agent/`:
 //   agent/task.json     ← the assistant writes ONE task here (the tool picks it up and moves it to agent/tasks/)
 //   agent/answer.json   ← the assistant answers the question that is waiting (the tool moves it to agent/answers/)
@@ -30,7 +32,8 @@ export function parseTask(text) {
 }
 
 /** The copy of a task that is kept in agent/tasks/: a typed key is never stored. */
-export const redactTask = (t) => (t && t.action === "set-key" ? { ...t, value: "********" } : t);
+export const redactTask = (t) => (t && t.action === "set-key" ? { ...t, value: "********" } : t && t.action === "set-settings" && t.settings && typeof t.settings === "object"
+  ? { ...t, settings: Object.fromEntries(Object.entries(t.settings).map(([k, v]) => [k, PRIVATE_TEXT.includes(k) && typeof v === "string" && v ? "********" : v])) } : t);
 
 /** The plan for a "dub" task: the task's own choices over the saved automatic plan. @returns {{ok:true, plan:object}|{ok:false, error:string}} */
 export function planForTask(task, saved) {

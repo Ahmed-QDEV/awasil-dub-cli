@@ -2,7 +2,7 @@
 import { banner, say, askMenu, askNumber, askText, askSecret, pause, gray } from "./utils/ui.js";
 import { clockText } from "./utils/opClock.js";
 import { MIX_STYLES, normaliseMixStyle } from "./pipeline/natgeo.js";
-import { KEY_PROVIDERS, hasKey, getKey, setKey, maskKey, assertNotOpenAi, keysPath } from "./api/keys.js";
+import { KEY_PROVIDERS, hasKey, getKey, setKey, maskKey, assertNotOpenAi, protectionNote } from "./api/keys.js";
 import { TRANSLATE_PROVIDERS } from "./api/aiProviders.js";
 import { TTS_PROVIDERS, FISH_MODELS } from "./api/ttsProviders.js";
 import { suggestCommands, downloadFishModel, resolveDir, LICENCE_NOTE, FISH_LINKS } from "./utils/fishLocal.js";
@@ -63,7 +63,7 @@ async function apiMenu() {
         const p = await askMenu("Which key?", [...KEY_PROVIDERS.map((k) => ({ name: `${k}   ${hasKey(k) ? maskKey(getKey(k)) : "(not set)"}`, value: k })), { name: "← Back", value: null }]);
         if (p) {
           setKey(p, await askSecret(`Paste the ${p} key:`));
-          say.ok(`Saved (${keysPath()}). Environment variables, if set, take priority.`);
+          say.ok(`Saved — ${protectionNote()}. Environment variables, if set, take priority.`);
         }
       } else if (c === "tp") {
         const v = await askMenu("Translation provider", [...Object.entries(TRANSLATE_PROVIDERS).map(([k, p]) => ({ name: p.label, value: k })), { name: "Ask each time", value: null }]);

@@ -48,6 +48,9 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   (src/api/liveLanguages.js) v1.5.3: asks ElevenLabs (/v1/models) or Azure (voices/list) which languages a model speaks; never fatal, the key only in a header
   (src/workflow/targetScreen.js) v1.5.3: Settings screens: chooseTarget (language → model → key → the service's list) and showModelLanguages
   (src/workflow/textVoice.js) v1.5.3: the "Text to voice" main-menu entry (text → optional translation → local/API/own audio → one MP3)
+  (src/utils/vault.js)      v1.5.4: AES-256-GCM seal/open, the data key (Windows account via DPAPI/PowerShell, else a 0600 key file), openStore (atomic write, unreadable file moved aside)
+  (src/utils/secretStore.js) v1.5.4: the paths of the keys store, the per-copy text store and the key record; one opened store per file
+  (autopilotCore.planMap)   v1.5.4: the map of steps printed by autopilot.js printMap() right before the last confirmation
   (src/web/reveal.js)       v1.5.3: revealCommand/reveal — opens the folder with the file selected (explorer /select, open -R, xdg-open)
   (src/web/media.js)        v1.5.2: what the page may see of the results (output/ files of a job + the recorded original), strict names, Range parsing; server.js serves /api/results and /media with it
   (src/utils/updatePlan.js) v1.5.2: PURE: gitBlobSha, localShas (CRLF-tolerant), planUpdate (add/update/edited/skip/same, protected paths, removed upstream), describePlan, backupName
@@ -89,7 +92,7 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   blocks.js                 big-block mode: grouping, Urdu normalisation, word alignment, cut finding, cuts file (pure)
   blockRun.js               big-block mode I/O: block texts, block audio lookup, split into tts/uXXXX.wav
 src/api/                    optional automation
-  keys.js                   env → ~/.awasil-cli-settings.json "apiKeys"; OpenAI guard
+  keys.js                   env → encrypted keys store (migrates a readable "apiKeys" of older versions); OpenAI guard; protectionNote()
   http.js                   timeout, retry/back-off, credential redaction
   ttsProviders.js           elevenlabs · fishaudio · azure   (one text → one mp3; each also: check · identity · voiceLabel · restore)
   voiceLock.js              tts/_voice.json: the voice fingerprint, compare, restore, stale all audio
@@ -218,7 +221,7 @@ Add a voice provider: entry in `TTS_PROVIDERS` (`label`, `note`, `keyName`, `che
 | `tests/v0_13.test.js` | v0.13.0: language table and pair rules · role mapping (en+ar unchanged, es+ar, en+ru, off) · review file with other tags · AI instructions (default byte-identical, other pairs, off) · step 1 with a fake engine for es+ar, off, es+fr · saved voices (names, save/list/remove safety, reference priority, fingerprint) |
 | `tests/v0_15.test.js` | v0.15.0: pauses (wanted pause by speeding up; floor and `tight`; pause after the recitation; between sentences; 200 random layouts never closer than the floor; defaults and settings version 4; the report) · languages (18 at ≤ 10 %, Arabic only for ignore, `checkPair`) · Seed-VC list filter (`filterRequirements`, `applyPrepare`, `commandText`) · `listDubbedVideos` |
 | `tests/captions/*.test.js` (`node --test`) | Video editing: `core` (SRT, transcript model, settings store + migration, fonts/themes, ASS, English-only messages: every used key exists, none unused) · `ai` (LLM client, JSON contract, translation chunks, clips) · `fontentries` (locked/user fonts, names, validation) · `safearea` (real ffmpeg pixel check of the 20 % margin with Amiri) · `io` (marker lines, the prompt adapter) · `whisper` (engine located like step 1, arguments, cache) · `wizard` (whole flow in test mode incl. files only under `Captions/`; dubbed list; lip-sync hook with/without the job; the shared key store, a refused key) |
-| `tests/smoke-captions.test.js` | v0.15.0: main menu → 4 → styles/themes/fonts → settings: the key lands in the shared key file, not in settings.json → start/cancel → back |
+| `tests/smoke-captions.test.js` | v0.15.0: main menu → 4 → styles/themes/fonts → settings: the key lands in the shared encrypted key store, not in settings.json → start/cancel → back |
 | `tests/fallback.test.js` | engine without a language field → per-language scoring, `?` marks, warning |
 | `tests/smoke-vc.test.js` | the menu flow with the Seed-VC step answered Yes: question → reference cut from the video → ONE trial sentence → the rest → assembly uses the converted audio → second run converts nothing |
 | `tests/smoke-settings.test.js` | v0.13.0: Settings → the two language options (off, refused pairs, mixed-split note) → saved voices (rights confirm, cleaned name, mono 24 kHz, default). `smoke-vc` also covers: save offer after the trial · "Whose voice?" → saved voice → nothing converted again |
@@ -239,7 +242,7 @@ Whisper transcribes **Urdu** speech; real provider servers; Windows; real inquir
 4. **No re-listening for mixed English/Arabic lines** (it wastes time): split from the text, this speaker's pace and the audio's own pauses.
 5. **API voice = sentence by sentence, assembled automatically.** Blocks are only for the manual route.
 6. **OpenAI/ChatGPT is never used** (`assertNotOpenAi`, tested).
-7. **Never write a secret into the repo, tests, docs or a zip.** Keys live in `~/.awasil-cli-settings.json` or environment variables. A key that was exposed anywhere is treated as compromised: revoke it.
+7. **Never write a secret into the repo, tests, docs or a zip.** Keys live in the encrypted store (`src/utils/vault.js`) or environment variables; text settings that are private go to the same kind of store (`settings.js` → `PRIVATE_TEXT`). A key that was exposed anywhere is treated as compromised: revoke it.
 8. **Fish Audio: only documented model names are sent** (anything else makes the server use the paid model); the free model is `s2.1-pro-free`.
 9. **Lip-sync touches only the Urdu stretches**; kept speech keeps its real lips.
 10. **One voice for every sentence (v0.9.0).** Every request of a run carries the same voice id and the same explicit parameters (Fish: `reference_id`, never an inline `references`); the settings are read once per run; a Fish cloud request without a voice id is refused before it is sent; `tts/_voice.json` makes a later run with another voice stop and ask (regenerate all → old audio to `_stale`, or go back).

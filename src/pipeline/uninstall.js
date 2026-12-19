@@ -64,7 +64,11 @@ export function planUninstall(settings, {
   // 2. the per-user data folder (everything the tool keeps outside its own folder)
   add("data", "The tool's per-user data folder", dataDir);
   // 3. the saved keys and settings outside the tool's folder
-  add("keys", "Saved API keys and shared settings (your home folder)", env.AWASIL_SETTINGS_PATH || path.join(home, ".awasil-cli-settings.json"), { force: true });
+  const sharedSettings = env.AWASIL_SETTINGS_PATH || path.join(home, ".awasil-cli-settings.json");
+  add("keys", "Saved API keys and shared settings (your home folder)", sharedSettings, { force: true });
+  // v1.5.4: the keys are kept encrypted next to it (the store and the record of its key); both go together or the leftover would be useless
+  add("keys-store", "Saved API keys (encrypted, your home folder)", path.join(path.dirname(sharedSettings), ".awasil-cli-vault"), { force: true });
+  add("keys-record", "The protection record of the saved keys (your home folder)", path.join(path.dirname(sharedSettings), ".awasil-cli-vault-key"), { force: true });
   // 4. work folders configured to live outside the tool's folder
   for (const [id, label, p] of [["jobs", "Your jobs (transcripts, translations, dubbed files)", config.jobs?.dir], ["voices", "Saved voices", config.voices?.dir]]) if (p && !inside(p, root)) add(id, label, p);
   // 5. the tool itself — LAST. Everything inside it (Jobs, voices, logs, settings, node_modules, the models of older versions) goes with it.

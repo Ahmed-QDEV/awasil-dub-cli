@@ -50,8 +50,9 @@ assert.match(out, /Starting colors for new fonts/);
 assert.match(out, /Amiri/, "the fonts that ship with the tool are listed");
 assert.match(out, /Video editing · part 1 of 4/);
 
-const keys = JSON.parse(fs.readFileSync(process.env.AWASIL_SETTINGS_PATH, "utf8"));
-assert.equal(keys.apiKeys.claude, KEY, "the key is in the tool's shared key file (the same one steps 2–3 use for translation)");
+const { getKey } = await import(pathToFileURL(path.join(proj, "src", "api", "keys.js")).href);
+assert.equal(getKey("claude"), KEY, "the key is in the tool's shared encrypted key store (the same one steps 2–3 use for translation)");
+for (const n of fs.readdirSync(path.dirname(process.env.AWASIL_SETTINGS_PATH))) { const f = path.join(path.dirname(process.env.AWASIL_SETTINGS_PATH), n); if (fs.statSync(f).isFile()) assert.ok(!fs.readFileSync(f, "utf8").includes(KEY), `${n} holds the key as readable text`); }
 const settingsText = fs.readFileSync(process.env.DUB_SETTINGS_PATH, "utf8");
 assert.ok(!settingsText.includes(KEY), "the key is not in settings.json");
 assert.ok(!out.includes(KEY), "the key is not shown on screen");

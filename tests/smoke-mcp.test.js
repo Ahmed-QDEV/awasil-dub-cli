@@ -1,7 +1,7 @@
 // v1.5.2: the MCP server end to end — the real tool (stubbed chalk/inquirer) started as a process with --mcp and spoken to over its standard input/output like an assistant would.
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +32,10 @@ try {
   s = await call("awasil_set_settings", { settings: { mixStyle: "news" } }); assert.equal(s.lastResult.ok, true);
   s = await call("awasil_set_settings", { settings: { nonsense: 1 } }); assert.equal(s.isError, true); assert.match(s.lastResult.text, /unknown setting/);
   s = await call("awasil_set_key", { provider: "deepseek", value: "sk-test-1234567890" }); assert.equal(s.lastResult.ok, true, JSON.stringify(s.lastResult));
-  assert.equal(JSON.parse(fs.readFileSync(keys, "utf8")).apiKeys.deepseek, "sk-test-1234567890");
+  process.env.AWASIL_SETTINGS_PATH = keys;
+  const { getKey } = await import(pathToFileURL(path.join(proj, "src", "api", "keys.js")).href);
+  assert.equal(getKey("deepseek"), "sk-test-1234567890");
+  for (const n of fs.readdirSync(tmp)) if (fs.statSync(path.join(tmp, n)).isFile()) assert.ok(!fs.readFileSync(path.join(tmp, n), "utf8").includes("sk-test-1234567890"), `${n} holds the key as readable text`);
   assert.ok(!JSON.stringify(await call("awasil_status")).includes("sk-test-1234567890") && !JSON.stringify(await call("awasil_transcript", { lines: 500 })).includes("sk-test-1234567890"), "the key is nowhere in what the assistant reads");
   s = await call("awasil_list_jobs"); assert.deepEqual(s.lastResult.jobs, []);
   s = await call("awasil_list_results"); assert.equal(s.lastResult.ok, true); assert.deepEqual(s.lastResult.jobs, []);

@@ -34,7 +34,9 @@ r = await run({ action: "set-settings", settings: { nonsense: 1 } }); assert.equ
 
 // a key: saved, never written to the task copy, the transcript or state.json
 r = await run({ action: "set-key", provider: "deepseek", value: "sk-test-1234567890" }); assert.equal(r.ok, true, r.text);
-assert.ok(JSON.parse(fs.readFileSync(process.env.AWASIL_SETTINGS_PATH, "utf8")).apiKeys.deepseek === "sk-test-1234567890");
+const { getKey } = await import(pathToFileURL(path.join(proj, "src", "api", "keys.js")).href);
+assert.equal(getKey("deepseek"), "sk-test-1234567890");
+for (const n of fs.readdirSync(tmp)) if (fs.statSync(path.join(tmp, n)).isFile()) assert.ok(!fs.readFileSync(path.join(tmp, n), "utf8").includes("sk-test-1234567890"), `${n} holds the key as readable text`);
 for (const f of [...fs.readdirSync(path.join(dir, "tasks")).map((x) => path.join(dir, "tasks", x)), path.join(dir, "transcript.txt"), path.join(dir, "state.json")]) assert.ok(!fs.readFileSync(f, "utf8").includes("sk-test-1234567890"), f);
 r = await run({ action: "get-settings" }); assert.equal(r.keysSaved.deepseek, true);
 r = await run({ action: "list-jobs" }); assert.equal(r.ok, true); assert.deepEqual(r.jobs, []);

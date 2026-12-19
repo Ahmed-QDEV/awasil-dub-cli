@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.5.3)
+# Awasil Dub CLI — User Guide (v1.5.4)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -163,7 +163,7 @@ This is the complete **Awasil Captions** tool with all its rules (from its versi
 3. **Caption look.** The **style** (full sentence / highlight / Pop / circle / capsule) and the **frame** (original / vertical) and the **font**, then a preview (`Captions/preview.png`). **All the look settings are inside the "font file"** (size, colours, frame, shadow, box, line height, position, number of words, verse font). The default fonts (shown `(locked)`) are locked and cannot be edited; **to customise anything** choose add a new font → a new name → the base font → starting colours (a theme) → edit what you want, and you can edit or delete it later. No part of the caption appears within **20%** of the left, right and bottom of the video whatever the settings. The two Amiri fonts are included in `fonts/` (OFL licence: keep the two `OFL-*.txt` files with them).
 4. **Export.** A full video with the caption · short clips chosen by the AI (Shorts) · an SRT file optionally · **or "Lip-sync the dubbed video"** (see the lip-sync section below).
 
-**Where are the files?** `Captions/` = what you take (`<name>_captioned.mp4`, the Shorts clips, the SRT files and `preview.png`). `Captions/operations/` = internal, do not open it. This stage's settings are in `settings.json` under `captionsTool`, while the **AI keys** are in the shared keys file `~/.awasil-cli-settings.json` (one key serves all the stages).
+**Where are the files?** `Captions/` = what you take (`<name>_captioned.mp4`, the Shorts clips, the SRT files and `preview.png`). `Captions/operations/` = internal, do not open it. This stage's settings are in `settings.json` under `captionsTool`, while the **AI keys** are kept encrypted and shared (one key serves all the stages).
 
 **The best order of work:** stage 3 (the dubbed video) → [optional] lip-sync → **then the caption on the last video**. Because lip-sync makes a new video (`<dub name>_lipsync.mp4`) that does not carry a caption made earlier; and after it, it appears in the list of part 1 for you to choose.
 
@@ -217,7 +217,7 @@ From **Settings → API automation**. Everything is off by default.
 |---|---|
 | Translation (stage 2) | Claude · DeepSeek · Kimi · local Ollama |
 | The Urdu audio (stage 3) | **ElevenLabs** (`eleven_v3` — the only one of theirs that supports Urdu) · **Fish Audio** (`s2-pro`) · **Azure Speech** (`ur-PK` voices) |
-- **The keys:** as plain text in `~/.awasil-cli-settings.json` (only `apiKeys` in it is touched) or with environment variables (`ELEVENLABS_API_KEY`, `FISH_API_KEY`, `AZURE_SPEECH_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `KIMI_API_KEY`), which take precedence over the file.
+- **The keys:** stored encrypted (see *Encrypted variables* below), or given with environment variables (`ELEVENLABS_API_KEY`, `FISH_API_KEY`, `AZURE_SPEECH_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `KIMI_API_KEY`), which take precedence over the saved ones.
 - **Automatic translation** checks every reply and asks again for **the failed lines only** (up to three attempts). And if all of them fail it does not touch your translation file.
 - **Automatic audio** shows the number of passages and characters **and the voice used** (`Voice: <id> · model: …`) before sending and suggests **trying the first passage**, and it resumes without repeating what was done, and stops immediately if the key is rejected.
 - **Voice consistency:** every sentence in the run carries **the same id and the same parameters**, and the settings are read once at the start of the run. **Cloud Fish Audio needs the id of your cloned voice (`reference_id`)**: copy it from the voice page in the Fish dashboard (not its name or description); without it the tool refuses to send because the server might choose a different voice for each sentence. The local server works without an id. The tool never sends a reference voice inside the request. And a fingerprint of the voice is recorded in `tts/_voice.json` at the first generation; if you change the voice, the model or the provider and run again while the old audio exists, the tool stops and asks you: **regenerate everything** (the old goes to `tts/_stale`) or **go back to the old setting**, because the sentences would sound with different voices.
@@ -344,3 +344,17 @@ Assistants that support MCP (Claude Desktop, Claude Code and others) can use the
 2. Paste it into the assistant's MCP settings (in Claude Desktop: Settings → Developer → Edit Config; add the `awasil-dub` entry to `mcpServers`), then restart the assistant.
 3. Ask it, for example, to check that everything is ready and dub a video. A long dub runs in the background; it follows it with `awasil_status`.
 The same rules hold as for the file way: total deletion of the tool is not possible through MCP, results are never deleted or replaced, and a saved API key never appears in what the assistant reads. The MCP server runs on your own computer; assistants on a phone cannot reach it.
+
+## Encrypted variables (new in 1.5.4)
+
+- **What is encrypted:** every API key, and every text value you type or paste in Settings: voice ids, reference ids, the folders and addresses of the optional tools, the vocabulary and keep-phrases, the Ollama address. Choices from a fixed list (models, voices of a list, mixing style …) are not secrets and stay in `settings.json`, which you can still read and edit.
+- **How:** AES-256-GCM, with a random key made on first use. On **Windows** that key is protected by your Windows account (the same protection Windows gives to saved passwords), so the values open only for you on this computer. Elsewhere it is kept in a file only you can read.
+- **Updating is safe:** the values live outside the tool's folder (in your user profile), so **updating the tool, or unpacking a newer zip over it, never touches your keys**. The settings of one copy of the tool stay beside its `settings.json`; "Update" never replaces them.
+- **Older versions:** a key or text value saved as readable text by an older version is moved into the encrypted storage the first time the new version starts, checked by reading it back, and only then removed from the old place. If that cannot be done, the old value stays and keeps working, and the move is tried again next time.
+- **What an assistant sees:** the agent folder and the MCP server show a private value only as `(set — kept encrypted)`, and never write it to the task copies or the transcript.
+- **Moving to another computer or Windows account:** the encrypted values do not open there. Enter the keys again (or use the environment variables). If the storage ever cannot be opened, the tool keeps the unreadable file under another name and never deletes it.
+- **Erase everything** (Settings) lists the encrypted storage together with the keys, and asks as before.
+
+## The map of the automatic mode (new in 1.5.4)
+
+Main menu → **Do it all automatically** → *Run now*: after you choose the video, the tool prints **the plan as a map** — each step with a short name, in order, and a **🔑** beside every step that is sent to an online service (translation, an API voice, a lip-sync service) and so needs your key. Steps done on this computer carry no key. The **last confirmation comes immediately under the map**, so you see exactly what will run before you say yes.

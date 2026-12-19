@@ -9,7 +9,11 @@ import { TRANSLATE_PROVIDERS } from "../api/aiProviders.js";
 import { TTS_PROVIDERS } from "../api/ttsProviders.js";
 import { jobPath } from "../jobs.js";
 import { step1, autoReview, step3, lipSyncAuto } from "./stages.js";
-import { describePlan, makePlan, lipsyncChoices, planProblems, fetchModels, runPlan, settingsForPlan } from "./autopilotCore.js";
+import { describePlan, makePlan, lipsyncChoices, planProblems, fetchModels, runPlan, settingsForPlan, planMap } from "./autopilotCore.js";
+import { targetFor } from "../pipeline/targets.js";
+import { resolveLangs, OFF } from "../pipeline/languages.js";
+import { apiModel } from "../pipeline/voiceCatalog.js";
+import path from "node:path";
 
 const labels = () => ({ ...Object.fromEntries(Object.entries(TRANSLATE_PROVIDERS).map(([k, p]) => [k, p.label])), ...Object.fromEntries(Object.entries(TTS_PROVIDERS).map(([k, p]) => [k, p.label])), syncso: "sync.so" });
 
@@ -58,6 +62,22 @@ export const realDeps = () => ({
   dubFile: (job) => (fs.existsSync(jobPath(job, "output", `${job.dubBase}.mp4`)) ? `${job.dubBase}.mp4` : `${job.dubBase}.mp3`),
 });
 
+/** v1.5.4: the map of the run (short labels, a key next to every online step), printed right before the last question. */
+function printMap(file, plan, s, L) {
+  const tr = TRANSLATE_PROVIDERS[plan.translateProvider];
+  const vp = TTS_PROVIDERS[plan.voiceProvider];
+  const model = plan.voiceProvider === "elevenlabs" ? s.elevenlabsModel : plan.voiceProvider === "fishaudio" ? s.fishModel : "neural";
+  const modelLabel = apiModel(plan.voiceProvider, model)?.label;
+  planMap({
+    fileName: path.basename(file),
+    from: resolveLangs(s.dubLang, OFF).dubName,
+    to: targetFor(s.targetLang).name,
+    translate: { label: L[plan.translateProvider] || plan.translateProvider, api: Boolean(tr?.keyName) },
+    voice: { label: `${L[plan.voiceProvider] || plan.voiceProvider}${modelLabel ? ` · ${modelLabel}` : ""}`, api: Boolean(vp?.keyName) && !vp.keyOptional?.(s) },
+    lipsync: plan.lipsync === "none" ? null : plan.lipsync === "wav2lip" ? { label: "Wav2Lip", api: false } : { label: L[plan.lipsyncProvider] || plan.lipsyncProvider, api: true },
+  }).forEach((l) => say.plain(l));
+}
+
 /** The main-menu entry. */
 export async function autopilot() {
   for (;;) {
@@ -82,6 +102,7 @@ export async function autopilot() {
     }
     const file = await askFile("Video or audio path? (drag the file here, empty = back):", { extensions: config.audio.extensions });
     if (!file) continue;
+    printMap(file, plan, s, L);
     if (!(await askConfirm("Start? It runs by itself from here — transcribe, translate, Urdu voice, dub" + (plan.lipsync !== "none" ? ", lip-sync" : "") + ". Nothing already made is replaced.", true))) continue;
     await runPlan({ file, plan, say, deps: realDeps() });
   }

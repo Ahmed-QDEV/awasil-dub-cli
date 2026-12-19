@@ -22,6 +22,33 @@ export function describePlan(plan, labels = {}) {
   return `translate with ${L(plan.translateProvider)} · voice from ${L(plan.voiceProvider)} · ${lip}`;
 }
 
+/**
+ * v1.5.4: the map shown right before the last confirmation: every step in the order it runs, with a short label, and a key icon next to every step that is sent to an online
+ * service (an API). Plain text so the terminal and the web page show the same. Pure.
+ * @param {{fileName:string, from?:string, to?:string, translate:{label:string, api:boolean}, voice:{label:string, api:boolean}, lipsync?:{label:string, api:boolean}|null}} m
+ * @returns {string[]}
+ */
+export function planMap(m) {
+  const key = "🔑";
+  const where = (x) => (x.api ? `${key} ${x.label}` : `${x.label} · this computer`);
+  const steps = [
+    ["Transcribe", "Whisper · this computer"],
+    ["Review", "accepted as it is"],
+    ["Translate", where(m.translate)],
+    ["Voice", where(m.voice)],
+    ["Dub", "mix + video · this computer"],
+    ...(m.lipsync ? [["Lip-sync", where(m.lipsync)]] : []),
+  ];
+  const w = Math.max(...steps.map(([n]) => n.length));
+  const lines = [`THE PLAN — ${m.fileName}${m.from && m.to ? `  (${m.from} → ${m.to})` : ""}`, ""];
+  steps.forEach(([name, what], i) => {
+    lines.push(`  ● ${i + 1} ${name.padEnd(w)}  ${what}`);
+    lines.push(i < steps.length - 1 ? "  │" : "  ▼");
+  });
+  lines.push("  ■ Result  the job's output folder", "", `  ${key} = sent to an online service (it needs your key)`);
+  return lines;
+}
+
 /** A plan from the person's choices. Pure. */
 export function makePlan({ translateProvider, voiceProvider, lipsync = "none", lipsyncProvider = null }) {
   return { translateProvider, voiceProvider, lipsync, lipsyncProvider: lipsync === "service" ? lipsyncProvider : null };

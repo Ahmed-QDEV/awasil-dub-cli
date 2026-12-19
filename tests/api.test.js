@@ -31,12 +31,13 @@ const mock = (handler) => { calls.length = 0; globalThis.fetch = async (url, ini
 const settings = { ...config.defaults, elevenlabsVoiceId: "VOICE1", azureRegion: "westeurope", fishReferenceId: "REF1" };
 
 console.log("keys");
-await test("setKey keeps the other settings in the shared file; env wins; bad keys rejected", () => {
+await test("setKey keeps the other settings in the shared file and never writes a key as readable text; env wins; bad keys rejected", () => {
   fs.writeFileSync(K.keysPath(), JSON.stringify({ r2: { accountId: "keep-me" }, apiKeys: { claude: "claude-key-12345" } }));
   K.setKey("elevenlabs", "el-key-12345678");
   const f = JSON.parse(fs.readFileSync(K.keysPath(), "utf8"));
-  assert.equal(f.r2.accountId, "keep-me"); assert.equal(f.apiKeys.claude, "claude-key-12345"); assert.equal(f.apiKeys.elevenlabs, "el-key-12345678");
-  assert.equal(K.getKey("claude"), "claude-key-12345");
+  assert.equal(f.r2.accountId, "keep-me"); assert.equal(f.apiKeys, undefined, "an older readable copy is moved into the encrypted store and removed from the file");
+  assert.equal(K.getKey("claude"), "claude-key-12345"); assert.equal(K.getKey("elevenlabs"), "el-key-12345678");
+  for (const n of fs.readdirSync(path.dirname(K.keysPath()))) assert.ok(!fs.readFileSync(path.join(path.dirname(K.keysPath()), n), "utf8").includes("el-key-12345678"), `${n} holds the key as readable text`);
   process.env.ANTHROPIC_API_KEY = "env-key-123456789";
   assert.equal(K.getKey("claude"), "env-key-123456789");
   delete process.env.ANTHROPIC_API_KEY;

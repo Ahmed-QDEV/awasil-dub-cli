@@ -1,5 +1,5 @@
 // Captions settings. v0.15.0: inside Awasil Dub CLI they live in the tool's own settings.json under "captionsTool", and the API keys are NOT stored there:
-// they use the tool's shared key store (environment variables first, then ~/.awasil-cli-settings.json → "apiKeys"), so a key entered once works everywhere.
+// they use the tool's shared key store (environment variables first, then the encrypted keys store of src/api/keys.js), so a key entered once works everywhere.
 // (createSettingsStore — a stand-alone file — is kept for tests and for running the module alone.)
 import fs from "node:fs/promises";
 import os from "node:os";

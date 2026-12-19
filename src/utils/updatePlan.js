@@ -15,7 +15,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 
 /** Paths that belong to the person (or to the tool's own run), never to a release. Folder prefixes end with "/". */
-export const PROTECTED = ["settings.json", "Jobs/", "models/", "voices/", "logs/", "Captions/", "agent/", "node_modules/", "_backup/", "_update_tmp/", ".awasil-update.json", ".git/"];
+export const PROTECTED = ["settings.json", "settings.vault", "Jobs/", "models/", "voices/", "logs/", "Captions/", "agent/", "node_modules/", "_backup/", "_update_tmp/", ".awasil-update.json", ".git/"];
 export const isProtected = (p) => PROTECTED.some((x) => (x.endsWith("/") ? p === x.slice(0, -1) || p.startsWith(x) : p === x));
 /** A path from the repository listing must stay inside the tool's folder. */
 export const isSafePath = (p) => typeof p === "string" && p.length > 0 && p.length < 400 && !p.startsWith("/") && !/^[A-Za-z]:/.test(p) && !p.includes("\\") && !p.split("/").some((s) => s === ".." || s === "." || s === "") && !p.includes("\0");

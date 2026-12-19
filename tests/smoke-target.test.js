@@ -134,7 +134,9 @@ assert.equal(s.ttsVoice, "ur-PK-AsadNeural"); assert.equal(s.azureVoice, "ur-PK-
 assert.match(out, /The free local engine speaks: Urdu, Persian, Russian, English, Arabic/);
 // the key reached the service only in the header, and was saved on this computer
 assert.ok(fetched.length >= 2 && fetched.every((f) => f.key === "xi-test-key-0123456789"), JSON.stringify(fetched));
-assert.equal(JSON.parse(fs.readFileSync(process.env.AWASIL_SETTINGS_PATH, "utf8")).apiKeys.elevenlabs, "xi-test-key-0123456789");
+const keysModule = await import(pathToFileURL(path.join(proj, "src", "api", "keys.js")).href);
+assert.equal(keysModule.getKey("elevenlabs"), "xi-test-key-0123456789", "the key is saved and readable by the tool");
+for (const f of fs.readdirSync(tmp, { withFileTypes: true }).filter((e) => e.isFile())) assert.ok(!fs.readFileSync(path.join(tmp, f.name), "utf8").includes("xi-test-key-0123456789"), `${f.name} holds the key as readable text`);
 assert.ok(!out.includes("xi-test-key-0123456789"), "the key is never printed");
 // text to voice
 const files = fs.readdirSync(path.join(jobDir(), "output"));
