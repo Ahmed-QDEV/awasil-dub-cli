@@ -211,12 +211,13 @@ print(n, diff)
 });
 
 console.log("numberedMenuCore.js — the destroy entry is red");
-await test("a danger item is drawn red; settings are grouped by step; the main menu has the automatic mode FIFTH", () => {
+await test("a danger item is drawn red; settings are sorted by topic (since 1.5.5 headings in one open list); the main menu has the automatic mode FIFTH", () => {
   assert.equal(M.isDanger({ name: "x", value: "d", danger: true }), true); assert.equal(M.isDanger({ name: "x" }), false);
   const lines = M.menuLines({ message: "m", items: [{ name: "Back", value: "b" }, { name: "Destroy", value: "d", danger: true }], cursor: 0, style: { red: (t) => `<red>${t}</red>`, cursor: (t) => t, number: (t) => t, dim: (t) => t, bold: (t) => t } });
   assert.ok(lines.join("\n").includes("<red>"), lines.join("\n"));
   const idx = read("src/index.js");
-  for (const g of ["Step 1 — Transcribe", "Step 2 — Translate", "Step 3 — Urdu audio", "Step 4 — Lip-sync"]) assert.ok(idx.includes(g), g);
+  const layout = read("src/pipeline/settingsLayout.js");
+  for (const g of ["Languages", "Online services", "Voice and dubbing style", "Transcription", "Lip-sync", "The tool"]) assert.ok(layout.includes(`heading: "${g}`), g);
   assert.match(idx, /value: "destroy", danger: true/);
   const main = idx.slice(idx.indexOf('"What do you want to do?"'));
   const order = ["Transcribe a video", "Review / edit", "I have the Urdu translation", "Video editing", "Do it all automatically", "Settings", "Quit"].map((t) => main.indexOf(t));

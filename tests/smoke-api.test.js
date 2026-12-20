@@ -28,7 +28,7 @@ const speechBytes = fs.readFileSync(speech);
 process.env.WHISPER_BIN = path.join(here, "fake-whisper.js");
 process.env.JOBS_DIR = path.join(tmp, "Jobs");
 process.env.DUB_SETTINGS_PATH = path.join(tmp, "settings.json");
-fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ videoSlow: false })); // v1.1.0: the picture slow-down is a setting (the test used to answer "no")
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ videoSlow: false, welcomeDone: true })); // v1.1.0: the picture slow-down is a setting (the test used to answer "no")
 process.env.AWASIL_SETTINGS_PATH = path.join(tmp, "keys.json");
 process.env.ANTHROPIC_API_KEY = "test-claude-key-123";
 process.env.ELEVENLABS_API_KEY = "test-eleven-key-123";

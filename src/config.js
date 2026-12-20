@@ -85,6 +85,8 @@ const config = {
     targetEngine: "local", // v1.5.3: "local" (the free model on this computer, no key) | "api" (the voice provider/model chosen together with the language; needs a key)
     dubLang: "en", // v0.13.0: the language that is translated and dubbed (the language of the speech to replace)
     ignoreLang: "ar", // the language that is left exactly as recorded; "off" = nothing is ignored, the whole recording is dubbed
+    welcomeDone: false, // v1.5.5: the three language questions at the start were answered (or skipped)
+    ignoreQuran: false, // v1.5.5: Quranic verses (recognised from their text) are kept as recorded and the rest is dubbed — used when no language is ignored
     // Spelling hint given to Whisper for the ENGLISH pass only (Islamic terms it otherwise mishears: ayah → "eye"/"air"). Empty = off.
     vocabulary: "Quran, ayah, ayat, surah, tajweed, Allah, Prophet Muhammad, sunnah, waqf, madd, ghunnah, ikhfa, idgham, qalqalah, mushrikeen, Iblis, Jahannam, Assalamu alaikum wa rahmatullahi wa barakatuh.",
     lipsyncPadSec: 0.25, // extra picture before/after each Urdu stretch sent to a lip-sync service

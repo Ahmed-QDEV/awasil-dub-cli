@@ -56,7 +56,7 @@ When the tool needs a choice, `state.json` → `question` appears:
 
 ```json
 { "id": 7, "type": "menu", "message": "What do you want to do?",
-  "choices": [ { "index": 0, "name": "Transcribe a video …" }, { "index": 5, "name": "Settings" } ],
+  "choices": [ { "index": 0, "name": "Transcribe a video …" }, { "index": 5, "name": "Settings" } ],   // a choice may carry "section": the heading above it (Settings is one list with headings); "index" counts options only
   "howToAnswer": "write agent/answer.json: {\"id\": <id>, \"value\": <index of the option>}" }
 ```
 

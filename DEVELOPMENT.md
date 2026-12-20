@@ -48,6 +48,12 @@ src/pipeline/               pure/mostly-pure logic — no prompts, no chalk
   (src/api/liveLanguages.js) v1.5.3: asks ElevenLabs (/v1/models) or Azure (voices/list) which languages a model speaks; never fatal, the key only in a header
   (src/workflow/targetScreen.js) v1.5.3: Settings screens: chooseTarget (language → model → key → the service's list) and showModelLanguages
   (src/workflow/textVoice.js) v1.5.3: the "Text to voice" main-menu entry (text → optional translation → local/API/own audio → one MP3)
+  quran.js                  v1.5.5: PURE: the Tanzil Quran text (src/data/quran-uthmani.txt, never changed): parseTanzil, reduceWord/wordSim, buildIndex/loadQuran (memoized), matchQuran (seeds vote for a place, local word alignment, up to 3 pieces, limits in LIMITS), markVerses, releaseNonVerses, refMark/readRefMark, versesText
+  langQuestions.js          v1.5.5: PURE: the three start questions — choices (audioLanguageChoices, keepChoices), wording, keepPatch/keepValueOf/keepSummary/keepProblem
+  settingsLayout.js         v1.5.5: PURE: the Settings list — SECTIONS (heading + the entries under it, most-changed first), layoutSettings(entries, {tail}); an entry nobody placed goes under "More"
+  (src/workflow/languageScreens.js) v1.5.5: the screens of the three questions (askAudioLanguage, askTargetLanguage = targetScreen.chooseTarget, askKeep) and welcomeQuestions() — called once from main() unless an assistant or an answers file runs the tool
+  (languages.js engineLangs) v1.5.5: the pair the speech engine works with — Arabic is also searched for when only the verses are kept
+  (numberedMenuCore.withHeadings) v1.5.5: `{heading}` entries become a `heading` on the next option; menuLines prints them (and "(continued)" at a page break); session.js/protocol.js pass them on
   (src/utils/vault.js)      v1.5.4: AES-256-GCM seal/open, the data key (Windows account via DPAPI/PowerShell, else a 0600 key file), openStore (atomic write, unreadable file moved aside)
   (src/utils/secretStore.js) v1.5.4: the paths of the keys store, the per-copy text store and the key record; one opened store per file
   (autopilotCore.planMap)   v1.5.4: the map of steps printed by autopilot.js printMap() right before the last confirmation
@@ -309,3 +315,9 @@ Order suggested: (3) first — it is only files; then (1) the platform switches;
 - `api/elevenVoices.js`: `GET /v1/voices` and `POST /v1/voices/add` (multipart, header `xi-api-key`); picker `pickElevenVoice` in stages.js; setting `elevenlabsVoiceChosen`. Written from the API description; never run against the service.
 - `api/fishVoices.js`: `GET /model` (self, title, language, page_size, page_number) and `POST /model` (multipart, private, train_mode fast). Written from the docs; never run against the service.
 - Sources for the style: UN-style voice-over practice (original at full level 1–2 s, then ducked), AES papers on ducking (≥ 7 LU for voice over voice; about 15 LU over ambience).
+
+## v1.5.5 notes
+- **Never edit `src/data/quran-uthmani.txt`.** The Tanzil terms allow verbatim copies only. `tests/v1_12.test.js` hashes it (line endings normalised); a change fails the test. To update it, download the file from tanzil.net (Uthmani, text format with the pause marks, "txt-2") and replace it as is.
+- **The matcher's limits** (`LIMITS` in `quran.js`) were calibrated on perturbed verses (a wrong letter, a dropped word, spelling without marks: ≥ 95 % found, the rest are phrases that occur in several places) and on ordinary Arabic prose and hadith (no false match). Change them only together with the tests that pin the behaviour. A match always replaces the unit text with the exact verses, so a wrong match would put a wrong text into the review file: prefer "no match" when in doubt.
+- **Settings is one flat list** laid out by `settingsLayout.js`; to add a setting, add its entry in `settingsEntries` (or `apiEntries` / `fittingEntries`) AND its value to one section of `SECTIONS` (a test fails otherwise), then handle it in `handleSetting`.
+- **Smoke tests** that call `main()` seed `welcomeDone: true` in `settings.json` (the welcome questions are asked once, and not in `--answers` runs).

@@ -26,6 +26,7 @@ ff(["-f", "lavfi", "-i", "sine=f=300:d=3", "-f", "lavfi", "-i", "anullsrc=r=4800
 process.env.WHISPER_BIN = path.join(here, "fake-whisper.js");
 process.env.JOBS_DIR = path.join(tmp, "Jobs");
 process.env.DUB_SETTINGS_PATH = path.join(tmp, "settings.json");
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ welcomeDone: true })); // v1.5.5: the three welcome questions were answered already (they are asked once)
 process.env.AWASIL_SETTINGS_PATH = path.join(tmp, "keys.json"); // never read the real key file
 for (const k of ["ELEVENLABS_API_KEY", "FISH_API_KEY", "AZURE_SPEECH_KEY", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY", "KIMI_API_KEY"]) delete process.env[k];
 

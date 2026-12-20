@@ -17,6 +17,7 @@ fs.cpSync(path.join(here, "stubs"), path.join(proj, "node_modules"), { recursive
 fs.writeFileSync(path.join(proj, "package.json"), JSON.stringify({ type: "module" }));
 process.env.JOBS_DIR = path.join(tmp, "Jobs");
 process.env.DUB_SETTINGS_PATH = path.join(tmp, "settings.json");
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ welcomeDone: true })); // v1.5.5: the three welcome questions were answered already (they are asked once)
 process.env.AWASIL_SETTINGS_PATH = path.join(tmp, "keys.json");
 for (const k of ["ELEVENLABS_API_KEY", "FISH_API_KEY", "FISH_AUDIO_API_KEY", "AZURE_SPEECH_KEY", "ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "DEEPSEEK_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY"]) delete process.env[k];
 fs.writeFileSync(process.env.AWASIL_SETTINGS_PATH, "{}");
@@ -41,33 +42,31 @@ const jobDir = (part = "lesson") => path.join(process.env.JOBS_DIR, fs.readdirSy
 
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "s" },
-  { match: /^Settings$/, value: "translate" },
   // the engine of the free local language first: Persian
-  { match: /^Settings — Step 2/, value: "targetlang" },
+  { match: /^Settings$/, value: "targetlang" },
   { match: /Language to dub INTO — free local/, value: "local:fa" },
   // an API language: Arabic → model (Eleven v3 first) → key → the service's own list
-  { match: /^Settings — Step 2/, value: "targetlang" },
+  { match: /^Settings$/, value: "targetlang" },
   { match: /Language to dub INTO — free local/, value: "api:ar" },
   { match: /Voice model for Arabic/, value: 0 },
   { match: /Paste your ElevenLabs API key/, value: "xi-test-key-0123456789" },
-  { match: /^Settings — Step 2/, value: "modellangs" },
+  { match: /^Settings$/, value: "modellangs" },
   // Bengali is not in the service's list for Eleven v3 → warned, refused when the person says no
-  { match: /^Settings — Step 2/, value: "targetlang" },
+  { match: /^Settings$/, value: "targetlang" },
   { match: /Language to dub INTO — free local/, value: "api:bn" },
   { match: /Voice model for Bengali/, value: 0 },
   { match: /Use it anyway\?/, value: false },
   // Hindi (a language with no free local model): the key is saved already, so no key question
-  { match: /^Settings — Step 2/, value: "targetlang" },
+  { match: /^Settings$/, value: "targetlang" },
   { match: /Language to dub INTO — free local/, value: "api:hi" },
   { match: /Voice model for Hindi/, value: 0 },
   // English is the language to translate → refused
-  { match: /^Settings — Step 2/, value: "targetlang" },
+  { match: /^Settings$/, value: "targetlang" },
   { match: /Language to dub INTO — free local/, value: "local:en" },
   // back to the tested language, free
-  { match: /^Settings — Step 2/, value: "targetlang" },
+  { match: /^Settings$/, value: "targetlang" },
   { match: /Language to dub INTO — free local/, value: "local:ur" },
-  { match: /^Settings — Step 2/, value: "modellangs" },
-  { match: /^Settings — Step 2/, value: "back" },
+  { match: /^Settings$/, value: "modellangs" },
   { match: /^Settings$/, value: "back" },
   // ---- the steps can be started in any order: step 2 and step 3 with nothing ready do not stop, they offer what is missing
   { match: /What do you want to do/, value: "2" },

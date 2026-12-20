@@ -64,6 +64,7 @@ import { TTS_PROVIDERS, isFishCloud, checkFishReferenceId } from "../api/ttsProv
 import { checkVoiceLock, writeVoiceLock, restoreVoice, staleAllAudio, voiceIdentity } from "../api/voiceLock.js";
 import { createLineSplitter } from "../utils/lineSplit.js";
 import * as FL from "../pipeline/finalLine.js";
+import { QURAN_CREDIT } from "../pipeline/quran.js";
 import { generateTts, planTts } from "../api/ttsRun.js";
 import { buildBlocks } from "../pipeline/blocks.js";
 import { exportBlocks, findBlockAudio, splitBlock } from "../pipeline/blockRun.js";
@@ -170,8 +171,12 @@ export async function step1(auto = null) {
     status(null);
     try { saveSettings({ speedHints: speeds }); } catch (e) { log(`could not save speedHints: ${e.message}`); } // a first estimate for the next run
     for (const w of warnings) say.warn(w);
+    if (stats.quran) {
+      say.info(`Quranic verses recognised: ${stats.quranRefs.slice(0, 12).join(" · ")}${stats.quranRefs.length > 12 ? " …" : ""}. Their text in the review file is the exact text of the Quran, and they stay in the original voice.`);
+      say.info(QURAN_CREDIT);
+    }
     say.plain(`Review file: ${say.path(jobPath(job, "review.txt"))}`);
-    say.final(FL.transcribeDone({ units: stats.units, en: stats.en, ar: stats.ar, uncertain: stats.uncertain, dubName: L1.dubName, ignoreName: L1.ignoreName, off: L1.off }));
+    say.final(FL.transcribeDone({ units: stats.units, en: stats.en, ar: stats.ar, uncertain: stats.uncertain, dubName: L1.dubName, ignoreName: L1.ignoreName, off: L1.off, quran: stats.quran || 0 }));
     return job;
   } catch (e) {
     status(null);

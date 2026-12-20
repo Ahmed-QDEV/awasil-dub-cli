@@ -30,6 +30,7 @@
   #prompt { background:var(--panel); border-top:1px solid var(--line); padding:12px 16px; max-height:55vh; overflow:auto; display:none; }
   #prompt .q { font-weight:700; margin-bottom:8px; white-space:pre-wrap; }
   .opts { display:flex; flex-direction:column; gap:4px; }
+  .hd { margin:12px 0 2px; font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); font-weight:600; } .hd:first-child { margin-top:0; }
   .opt { text-align:left; display:flex; gap:10px; width:100%; background:#1d242e; }
   .opt .n { color:var(--dim); min-width:2.2em; text-align:right; } .opt.sel { border-color:var(--accent); background:#223049; }
   .opt.danger { color:var(--red); border-color:#5a2c2c; } .opt.danger.sel { background:#3a2226; border-color:var(--red); }
@@ -103,6 +104,7 @@ function openAsk(a) {
   if (a.type === "menu") {
     const box = document.createElement("div"); box.className = "opts";
     a.choices.forEach((c, i) => {
+      if (c.heading) { const h = document.createElement("div"); h.className = "hd"; h.textContent = c.heading; box.appendChild(h); }
       const b = document.createElement("button"); b.className = "opt" + (c.danger ? " danger" : "") + (i === sel ? " sel" : ""); b.dataset.i = i;
       const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + "."; const t = document.createElement("span"); t.textContent = c.name;
       b.append(n, t); b.onclick = () => send(i); box.appendChild(b);

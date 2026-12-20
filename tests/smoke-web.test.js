@@ -55,6 +55,15 @@ let seen = 0;
 const nextAsk = async () => { const e = await until(() => events.slice(seen).find((x) => x.ev === "ask" || (x.ev === "snapshot" && x.data.pending)), "a question"); seen = events.indexOf(e) + 1; return e.ev === "ask" ? e.data.ask : e.data.pending; };
 const reply = async (id, value) => (await fetch(`${base}/api/answer?t=${T}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, value }) })).json();
 
+// v1.5.5: the first start asks the three language questions in the page too (each can be skipped; nothing is saved by skipping)
+const w1 = await nextAsk(); assert.equal(w1.type, "menu"); assert.match(w1.message, /^1 of 3 — Which language is spoken/);
+assert.match(w1.choices.at(-1).name, /^Skip/);
+await reply(w1.id, w1.choices.length - 1);
+const w2 = await nextAsk(); assert.match(w2.message, /^Language to dub INTO/); assert.match(w2.choices.at(-1).name, /Cancel/);
+await reply(w2.id, w2.choices.length - 1);
+const w3 = await nextAsk(); assert.match(w3.message, /^3 of 3 — Is there anything/); assert.match(w3.choices[0].name, /^Quranic verses/);
+await reply(w3.id, w3.choices.length - 1);
+
 const main1 = await nextAsk();
 assert.equal(main1.type, "menu"); assert.match(main1.message, /What do you want to do/);
 assert.deepEqual(main1.choices.map((c) => c.name.split(/\s/)[0]), ["Transcribe", "Review", "I", "Text", "Video", "Do", "Settings", "Quit"]);
@@ -64,20 +73,26 @@ assert.ok(main1.choices.every((c) => !("value" in c)), "the page never gets the 
 assert.equal((await reply(main1.id, 99)).ok, false);
 assert.equal((await reply(main1.id + 5, 0)).ok, false, "an answer to a question that is not open is refused");
 
-// Settings → the groups, with the destroy entry red (danger) and outside the groups
+// Settings → one open list: sections with a heading (shown above their first option), the three language questions first, the red destroy entry last but one
 assert.equal((await reply(main1.id, 6)).ok, true);
 const set1 = await nextAsk(); assert.equal(set1.message, "Settings");
 assert.equal(set1.choices.at(-2).danger, true); assert.match(set1.choices.at(-2).name, /^Destroy the tool/);
 assert.ok(set1.choices.slice(0, 5).every((c) => !c.danger));
-// into "Step 3" → a menu → back → back → Quit
-await reply(set1.id, 2); const g3 = await nextAsk(); assert.match(g3.message, /^Settings — Step 3/);
+assert.deepEqual(set1.choices.slice(0, 3).map((c) => c.name.split(":")[0]), ["Language of the recording (translated and dubbed)", "Language to dub INTO (target)", "Kept exactly as recorded, not dubbed"]);
+assert.match(set1.choices[0].heading, /^Languages/, "the first option carries the heading of its section");
+assert.ok(!("heading" in set1.choices[1]), "only the first option of a section carries the heading");
+const headings = set1.choices.filter((c) => c.heading).map((c) => c.heading);
+assert.ok(headings.length >= 4 && new Set(headings).size === headings.length, headings.join(" | "));
+// an entry opens its own screen directly (no group to open first) → back → back → Quit
+const vi = set1.choices.findIndex((c) => /^Saved voices for the voice copy/.test(c.name)); assert.ok(vi >= 0, "a saved-voices entry exists");
+await reply(set1.id, vi); const g3 = await nextAsk(); assert.match(g3.message, /Saved voices/);
 await reply(g3.id, g3.choices.length - 1); const set2 = await nextAsk(); assert.equal(set2.message, "Settings");
 await reply(set2.id, set2.choices.length - 1); const main2 = await nextAsk(); assert.match(main2.message, /What do you want to do/);
 
 // the full transcript (what the corner button copies): lines, questions AND answers, in order
 const txt = await (await fetch(`${base}/api/log?t=${T}`)).text();
-for (const part of ["AWASIL DUB CLI", "The tool started at", "? What do you want to do?", "> Settings", "? Settings — Step 3", "> ← Back"]) assert.ok(txt.includes(part), part + "\n" + txt.slice(0, 600));
-assert.ok(txt.indexOf("> Settings") < txt.indexOf("? Settings — Step 3"));
+for (const part of ["AWASIL DUB CLI", "The tool started at", "? What do you want to do?", "Welcome — three quick questions", "? 1 of 3 — Which language is spoken", "> Settings", "? Saved voices", "> ← Back"]) assert.ok(txt.includes(part), part + "\n" + txt.slice(0, 600));
+assert.ok(txt.indexOf("> Settings") < txt.indexOf("? Saved voices"));
 
 // the file chooser lists folders and only the accepted files; the page cannot read file contents
 fs.mkdirSync(path.join(tmp, "Videos")); fs.writeFileSync(path.join(tmp, "Videos", "a.mp4"), "x"); fs.writeFileSync(path.join(tmp, "Videos", "notes.txt"), "x"); fs.writeFileSync(path.join(tmp, "Videos", ".hidden.mp4"), "x");
@@ -96,4 +111,4 @@ await done;
 ctl.abort();
 await assert.rejects(() => fetch(`${base}/api/log?t=${T}`), "the server is stopped after Quit");
 assert.ok(!/Unscripted/.test(JSON.stringify(globalThis.__LOG || [])));
-console.log("smoke-web test passed — keyed local server (bad key / foreign host refused) → page questions by index (no values leaked) → settings groups with the red destroy entry → full transcript with answers → file chooser → reload snapshot → Quit stops the server");
+console.log("smoke-web test passed — keyed local server (bad key / foreign host refused) → the three welcome questions (skipped) → page questions by index (no values leaked) → open settings list with headings and the red destroy entry → full transcript with answers → file chooser → reload snapshot → Quit stops the server");

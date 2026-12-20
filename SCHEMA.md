@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.5.4)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.5.5)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -41,7 +41,7 @@ Code: every path goes through `jobPath(job, name, …)` (`src/jobs.js`): the nam
 ## 2. review.txt
 One line per stretch: `[mm:ss.mmm - mm:ss.mmm] LANG[?] | text`
 - times: `mm:ss.mmm` or `h:mm:ss.mmm` or plain seconds; minutes may exceed 59. `end > start`; lines may not overlap (an overlap with an `AR` line is an error).
-- `LANG` ∈ the two-letter tag of the **language to dub** (default `EN`; e.g. `ES` for Spanish — replaced by Urdu) · the tag of the **language to ignore** (default `AR`; kept untouched; absent when `ignoreLang` is `off`) · `UR` (kept untouched). The header of each review file explains the tags of that job. Inside the tool the roles stay `en` (dubbed) and `ar` (ignored) — see `job.json` → `langs`.
+- `LANG` ∈ the two-letter tag of the **language to dub** (default `EN`; e.g. `ES` for Spanish — replaced by Urdu) · the tag of the **language to ignore** (default `AR`; kept untouched; absent when `ignoreLang` is `off`) · `UR` (kept untouched) · `QR` (v1.5.5: a recognised Quranic verse, kept untouched, text shown — see "v1.5.5 additions"). The header of each review file explains the tags of that job. Inside the tool the roles stay `en` (dubbed) and `ar` (ignored) — see `job.json` → `langs`.
 - `?` = the tool is unsure. It survives a rewrite of the file; the user removes it after checking.
 - **v1.0.0:** the text of the ignored language is NEVER printed: every run of letters in its script (Arabic, Han, Hangul, Devanagari, Cyrillic, Thai) becomes `…` — in confident lines, in `?` lines and inside a dubbed-language line; letters typed or pasted there later become `…` too (`maskIgnoredScript`). `…` reads back as an empty text. The repair of mixed lines reads the text unmasked (`mask:false`) because it must SEE the Arabic letters inside a dubbed-language line.
 - `EN` text `???` is an **error** (a line added for uncovered sound that was not filled in). An empty `EN` text is ignored with a warning.
@@ -108,6 +108,8 @@ Results go to `lipsync/done/seg_NNN.mp4` (the same names as a by-hand return).
 | `speedHints` | object | `{}` |
 | `dubLang` | string | `"en"` |
 | `ignoreLang` | string | `"ar"` |
+| `ignoreQuran` | boolean | `false` |
+| `welcomeDone` | boolean | `false` |
 | `voiceProfile` | string | `""` |
 | `vocabulary` | string | `"Quran, ayah, ayat, surah, tajweed, Allah, Prophet Muhammad, sunnah, waqf, madd, ghunn…"` |
 | `lipsyncPadSec` | number | `0.25` |
@@ -328,3 +330,13 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 - **Redaction:** `redactSettings` replaces private values with `(set — kept encrypted)` in agent/MCP `get-settings` and `set-settings` answers; archived `set-settings` tasks show `********` for private values (as for `set-key`).
 - **Update and uninstall:** `settings.vault` is a protected file for the updater; the uninstall plan lists the keys store and the key record next to the keys file.
 - **Automatic mode map:** `planMap({fileName, from, to, translate:{label,api}, voice:{label,api}, lipsync:{label,api}|null})` returns the lines printed before the final confirmation (pure; `src/workflow/autopilotCore.js`).
+
+## v1.5.5 additions
+
+- **Quran text** `src/data/quran-uthmani.txt`: the Tanzil Quran text (Uthmani, version 1.0.2, Creative Commons Attribution 3.0), byte for byte as distributed (CRLF line endings; `.gitattributes` marks it `-text`). Its own copyright block (`#` lines) stays in the file; the terms forbid changing the text. Lines: `sura|aya|text`; 6236 verses. In this file the Basmala is part of the text of verse 1 of every sura except 1 and 9. Read by `src/pipeline/quran.js` (`parseTanzil`, `loadQuran`); nothing writes to it.
+- **Settings:** `ignoreQuran` (boolean, default `false`) — only meaningful with `ignoreLang: "off"`: the Quranic verses are the only thing kept as recorded. `welcomeDone` (boolean, default `false`) — the three start questions were asked. Both are booleans, so they stay in `settings.json` (not in the encrypted stores).
+- **`job.json` → `langs`:** `{ dub, ignore }` as before, plus `quran: true` **only** when `ignoreQuran` was set for that job (the key is absent otherwise, so older jobs and tests are unchanged).
+- **Unit field `quran`** (in `units` while step 1/2 run): `{ ref, partial, coverage, sim }` on a unit whose role is `ar` that was recognised as a verse. `ref` = `sura:aya`, a range `sura:aya-aya` (or `sura:aya-sura:aya`), or several pieces joined with ` + `; `partial` = the passage starts or ends inside a verse (the Basmala in front of verse 1 does not count as inside); `coverage` = the share of the passage's words inside the accepted pieces (≥ 0.8); `sim` = the mean similarity of the matched words. The unit's `text` is replaced by the exact Quran text of the pieces; `uncertain` stays only when `partial`, `coverage < 0.9` or `sim < 0.8`.
+- **review.txt, tag `QR`:** `[start - end] QR[?] | ﴿ref﴾ <exact Quran text>`. Same role as `AR` (kept untouched; may not overlap EN lines), but its text is **not masked**. The reference in `﴿ ﴾` (or typed in round brackets) is read back as `quran: {ref}`; a `QR` line without a reference is a kept Arabic unit without a recognised verse (text `…`). When a file has at least one verse line, the last line is a comment `# Quran text: Tanzil Project (https://tanzil.net), Creative Commons Attribution 3.0 — used unmodified.` (`QURAN_CREDIT`). `AR` and `QR` are both read as `ar`; `EN` text that is only Arabic letters stays an error/warning as before.
+- **Roles with only the verses kept** (`ignoreLang: "off"` and `ignoreQuran`): the speech engine works with the pair (dubbed language, `ar`) (`engineLangs`), the passages recognised as verses keep role `ar` and tag `QR`, and every other Arabic unit with text goes back to role `en`, `uncertain: true` (`releaseNonVerses`), with a warning. `job.stats` gains `quran` (count), `quranRefs` (list) and `quranBack` (count of passages sent back).
+- **Menu choices** may carry a `heading` (`{ heading }` entries, no name and no value, are folded into the next option by `withHeadings`; numbering and answers count real options only). The web page receives `heading` on the first option of a section; `agent/state.json` → `question.choices[].section` carries the same text for assistants. `index` always counts real options.

@@ -103,13 +103,15 @@ export const countScript = (text, script) => (String(text || "").match(SCRIPT_RE
 
 /** The pair of languages one job works with. Unit tags inside the tool stay "en" (= the language that is dubbed) and "ar" (= the one that is ignored) — ROLE tags kept for
  *  compatibility; only the edges (Whisper, the review file, the AI request, messages) use the real languages. */
-export function resolveLangs(dub = "en", ignore = "ar") {
+export function resolveLangs(dub = "en", ignore = "ar", quran = false) {
   const d = String(dub || "en").toLowerCase();
   const i = String(ignore ?? "ar").toLowerCase();
   const off = i === OFF || i === "";
   const ign = off ? OFF : i;
   return {
     dub: d, ignore: ign, off,
+    /** v1.5.5: Quranic verses are kept as recorded too (recognised from their text, quran.js), whatever the ignored language is */
+    quran: Boolean(quran),
     dubName: langName(d), ignoreName: off ? "" : langName(ign),
     dubScript: scriptOf(d), ignoreScript: off ? "unknown" : scriptOf(ign),
     labels: { en: d.toUpperCase(), ar: off ? "AR" : ign.toUpperCase() }, // role → tag shown in review.txt
@@ -123,8 +125,13 @@ export function resolveLangs(dub = "en", ignore = "ar") {
     scripts: { dub: scriptOf(d), ignore: off ? "unknown" : scriptOf(ign) },
   };
 }
-export const jobLangs = (job) => resolveLangs(job?.langs?.dub ?? "en", job?.langs?.ignore ?? "ar");
-export const settingsLangs = (s) => resolveLangs(s?.dubLang ?? "en", s?.ignoreLang ?? "ar");
+export const jobLangs = (job) => resolveLangs(job?.langs?.dub ?? "en", job?.langs?.ignore ?? "ar", job?.langs?.quran);
+export const settingsLangs = (s) => resolveLangs(s?.dubLang ?? "en", s?.ignoreLang ?? "ar", s?.ignoreQuran);
+/**
+ * v1.5.5: the pair the SPEECH ENGINE works with. When only the Quranic verses are to be kept (no ignored language), Arabic recitation still has to be found and transcribed in Arabic, so the
+ * engine works with the pair (dubbed language, Arabic); afterwards the Arabic that is not a verse goes back to the dubbed role (transcribe.js). Otherwise it is the pair of the settings.
+ */
+export const engineLangs = (L) => (L.quran && L.off && L.dub !== "ar" ? { ...resolveLangs(L.dub, "ar", true) } : L);
 
 /** A problem with a chosen pair, or null. */
 export function checkPair(dub, ignore) {

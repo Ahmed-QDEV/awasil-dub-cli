@@ -6,6 +6,7 @@ import path from "node:path";
 import chalk from "chalk";
 import inquirer from "inquirer";
 import { numberedSelect } from "./numberedMenu.js";
+import { withHeadings } from "./numberedMenuCore.js";
 import { scriptedPrompt } from "./scripted.js";
 import { hintLines } from "./friendlyErrors.js";
 import config from "../config.js";
@@ -14,6 +15,8 @@ import { mediaItems } from "../web/media.js";
 // v1.1.0: with `--answers file.json` every question is answered from the file (see scripted.js) instead of the keyboard
 let scripted = null;
 export function useScriptedAnswers(script, log) { scripted = script ? scriptedPrompt(script, log) : null; }
+/** v1.5.5: is this run answered from a file (--answers)? Nobody is there to answer the welcome questions. */
+export const scriptedRun = () => Boolean(scripted);
 const prompt = (qs) => (scripted ? scripted(qs) : inquirer.prompt(qs));
 // v1.5.0: with the web frontend on (src/web/session.js), every line and every question goes to the browser page instead of the terminal.
 let web = null;
@@ -190,7 +193,8 @@ export function banner() {
 }
 
 /** `def` (v0.15.0, optional) = the value or the index the arrow starts on. */
-export async function askMenu(message, choices, def) {
+export async function askMenu(message, rawChoices, def) {
+  const choices = withHeadings(rawChoices); // v1.5.5: `{ heading }` entries become section titles above the option that follows
   status(null); // Batch v0.9.0: the animation must never run under a question
   if (web) return web.ask({ type: "menu", message, choices, def });
   const q = { type: "list", name: "v", message, choices: choices.map((c) => (c && c.danger ? { ...c, name: chalk.red(c.name) } : c)), pageSize: 12 };

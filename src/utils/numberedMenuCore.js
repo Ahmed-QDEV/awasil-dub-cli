@@ -11,6 +11,27 @@ export const itemName = (c) => (typeof c === "string" ? c : String(c?.name ?? c?
 export const isDanger = (c) => typeof c === "object" && !!c?.danger;
 export const itemValue = (c) => (typeof c === "string" ? c : c?.value !== undefined ? c.value : c?.name);
 
+/**
+ * v1.5.5: section headings. A menu may hold `{ heading: "LANGUAGES" }` entries (no name, no value): they are NOT options. This turns them into a `heading` on the option that follows,
+ * so every later step (numbering, the arrow, the page, the assistant's view) sees only real options and the numbers never count a heading. Pure.
+ */
+export function withHeadings(choices) {
+  const out = [];
+  let pending = null;
+  for (const c of choices || []) {
+    if (c && typeof c === "object" && c.heading !== undefined && c.name === undefined && c.value === undefined) { pending = pending ? `${pending} · ${c.heading}` : String(c.heading); continue; }
+    if (c === undefined || c === null) continue;
+    out.push(pending ? { ...(typeof c === "string" ? { name: c, value: c } : c), heading: pending } : c);
+    pending = null;
+  }
+  return out;
+}
+/** The heading in force at option `i` (the nearest one at or before it), or null. Pure. */
+export function headingAt(items, i) {
+  for (let k = Math.min(i, items.length - 1); k >= 0; k--) if (items[k]?.heading) return items[k].heading;
+  return null;
+}
+
 /** The width the number column needs ("1." → 2, "10." → 3) plus the gap. Pure. */
 export const numberWidth = (count) => String(count).length + 1;
 
@@ -76,6 +97,9 @@ export function menuLines({ message, items, cursor, pageSize = 12, style = {}, c
   const lines = [`${green("?")} ${bold(message)} ${gray("(↑↓ or type a number, Enter)")}`];
   if (start > 0) lines.push(gray(`  ${start} more above`));
   for (let i = start; i < end; i++) {
+    // v1.5.5: a section heading stands above its first option; when the window starts inside a section, that section's heading is repeated so the list is never read without it
+    const head = items[i]?.heading || (i === start && start > 0 ? headingAt(items, i) : null);
+    if (head) lines.push(bold(cyan(fit(`  ${items[i]?.heading ? "" : "(continued) "}${String(head).toUpperCase()}`, columns - 1))));
     const on = i === cursor;
     const mark = on ? "❯".padEnd(w) : `${i + 1}.`.padEnd(w);
     const danger = isDanger(items[i]);

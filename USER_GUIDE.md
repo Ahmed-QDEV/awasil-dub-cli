@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.5.4)
+# Awasil Dub CLI — User Guide (v1.5.5)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -44,6 +44,7 @@ The original video's audio is the timeline, and nothing in it moves:
 ```
 - `EN` English: **this part of the original sound is replaced by Urdu** (the line's timing = what is muted).
 - `AR` Arabic and `UR` original Urdu: **they stay as they are** and are not touched. **The text of the ignored language never appears (1.0.0): all its letters become `…`** (Arabic, or any other language you choose in its place in Settings, by its script: Chinese, Korean, Hindi, Russian, Thai) in all lines, even those marked `?`, and anything of it that you type or paste later becomes `…` as well. Listening to the passage is enough to know it.
+- `QR` (1.5.5) a **Quranic verse**: kept exactly as recorded, like `AR`, but its text is **shown** — the exact text of the Quran with the verse number in front, `﴿2:255﴾ …` — so you can see what was recognised. If it is wrong, change the tag to `EN` (it is dubbed) or fix the number. See "Quranic verses" below.
 - `?` after the language: the tool is not sure; check the line and then delete the mark. The mark stays if the file is rewritten.
 - **Set the timing of the EN lines on the speech alone**; what is outside them, silences and background, is not touched. To split a line, copy it and give each copy its timing.
 
@@ -267,10 +268,10 @@ From Settings choose "Language to dub INTO" (see "Choosing the target language a
 - **Main menu, fifth entry: “Do it all automatically”.** First time: *Set it up (once)*. The tool checks every translation and voice service live and lets you pick among the ones that answered; you also choose lip-sync (none / Wav2Lip on this computer / a lip-sync service that is ready). The plan is saved. Afterwards: *Run now* asks for the video path and one confirmation. Before it starts it checks everything again; if a local model is missing it downloads it first; it prints **“Everything is ready”** or the ⚠ lines that say what to fix — and then runs by itself. A service whose key cannot be proven (for example one with no free test call) is not accepted. A lip-sync service is used only when its price is known and at most `autoMaxUsd` (default 10). Lines marked `?` are counted at the end: nobody reviewed them. The automatic mode uses an API voice; a local voice model is not part of it.
 - **Nothing is replaced or deleted.** See the README. The “Put the lip-synced clips back” question is gone; the result is built automatically and never overwrites another video.
 - **Lip-sync again.** Same settings → the tool says the same result is expected and asks before repeating. Changed settings → a new version is made at once. The earlier version stays.
-- **Settings by step.** Each step has its own group. The red entry at the bottom destroys the tool.
+- **Settings by step.** (Since 1.5.5 one open list with headings — see below.) The red entry at the end destroys the tool.
 - **Face enhancement (GFPGAN) is off by default.** Wav2Lip's picture quality default is *maximum*.
-- **News style.** Settings → Step 3 → Dubbing style → News.
-- **Check everything / Update the tool.** Settings → The tool (see "Updating the tool").
+- **News style.** Settings → *Dubbing style* → News.
+- **Check everything / Update the tool.** Settings (see "Updating the tool").
 
 
 ## Installing on Windows (new in 1.4.0)
@@ -279,7 +280,7 @@ From Settings choose "Language to dub INTO" (see "Choosing the target language a
 2. Double-click **`Awasil Dub.bat`** (the first time it runs the installer by itself; **`Install.bat`** does the same and can be started directly). Windows may ask for permission (winget installs Node.js, Python, FFmpeg and Git only if they are missing). It can take several minutes.
 3. The last line says ✔ (done) or ⚠ (what is still missing). If it says ⚠, fix that and run `Install.bat` again — it only does what is still missing.
 4. Start the tool with the **Awasil Dub** shortcut on the desktop (or `Awasil Dub.bat`).
-5. First visit: Settings → The tool → *Check everything*.
+5. First visit: Settings → *Check everything*.
 
 If a new program was just installed and the tool says it cannot find it, close the window and open the shortcut again (Windows only updates the program list for new windows).
 
@@ -308,10 +309,10 @@ A finished dub or voice is shown **in the page, between the questions, right whe
 
 ## Choosing the target language and its voice (new in 1.5.3)
 
-Settings → Step 2 → **Language to dub INTO** opens one list. **Free local** languages come first (Urdu, Persian, Russian, English, Arabic) and show no key. Then come the **API languages**, each with a 🔑; a language can be in both groups.
+Settings → **Language to dub INTO** (the second entry of the list; also the second welcome question) opens one list. **Free local** languages come first (Urdu, Persian, Russian, English, Arabic) and show no key. Then come the **API languages**, each with a 🔑; a language can be in both groups.
 - **Local:** the language is saved and the free model on this computer is used (only Urdu has been tried end to end).
 - **API:** after the language you choose the **model** (ElevenLabs Eleven v3 / Multilingual v2 / Flash v2.5, Fish Audio s2.1-pro-free / s2.1-pro / s2-pro / s1, Azure Speech neural voices); only models that speak the language are listed, with "key saved" or "not saved yet". Then the key is asked (only when none is saved), and the tool **asks the service which languages that model speaks** (ElevenLabs model list, Azure voice list of your region) and prints them. If the service says the model does not speak your language, you are asked before it is saved. Fish Audio has no list to ask for: the documented list is shown (it may be shorter than the real one, and the tool says so).
-- **Settings → Step 2 → Languages the chosen voice model speaks** prints that list again at any time.
+- **Settings → Languages the chosen voice model speaks** prints that list again at any time.
 - Choosing **Arabic** as the target switches "language to keep as recorded" off (Arabic was its default), because the target cannot also be the ignored language.
 - In step 3 the audio sources list the API voice first when the target was chosen with one; a language with no free local model has no local entry. If the model is known not to speak the target language, step 3 says so before anything is sent.
 
@@ -329,7 +330,7 @@ No step has to be started in a fixed order. A step that finds nothing ready asks
 
 ## Updating the tool (new in 1.5.2)
 
-Settings → The tool → **Update the tool**.
+Settings → **Update the tool**.
 1. The tool asks GitHub for the newest release and shows what would change: how many files are replaced, added, or kept because you edited them.
 2. If you answer Yes, only the changed files are downloaded and each one is checked against the hash GitHub lists. If anything is wrong the folder stays exactly as it was.
 3. Every replaced file is first moved to `_backup/<old version>-to-<new version>/`. A file you edited by hand is **not** replaced: the release's version is saved next to it as `<name>.new`. Nothing is deleted. Your settings, keys, jobs, results, models and voices are never part of an update.
@@ -358,3 +359,35 @@ The same rules hold as for the file way: total deletion of the tool is not possi
 ## The map of the automatic mode (new in 1.5.4)
 
 Main menu → **Do it all automatically** → *Run now*: after you choose the video, the tool prints **the plan as a map** — each step with a short name, in order, and a **🔑** beside every step that is sent to an online service (translation, an API voice, a lip-sync service) and so needs your key. Steps done on this computer carry no key. The **last confirmation comes immediately under the map**, so you see exactly what will run before you say yes.
+
+## The three questions at the start (new in 1.5.5)
+
+The first time the tool starts it asks three short questions (each can be skipped; nothing is asked again afterwards):
+1. **Which language is spoken** in the videos or audio you will upload? This is the language that is translated and dubbed (English by default).
+2. **Which language do you want to reach?** (the target language picker described above; Urdu by default).
+3. **Is there anything you want to leave exactly as it is, not dubbed?** The choices are the **Quranic verses**, **nothing**, or one language (Arabic by default; the languages that cannot be told apart from the dubbed one are not offered).
+
+The same three questions are the **first three entries of Settings**, so you can change any of them at any time. A change applies to the videos you transcribe from then on; a video that was already transcribed keeps the languages it was transcribed with. When the tool is run by an assistant (agent or MCP) or from an answers file, the questions are not asked.
+
+## Quranic verses (new in 1.5.5)
+
+**Why they are kept.** In this tool the verses come out badly when they are dubbed: the wording is stiff and the pronunciation is not correct. So the voice that recites the verses is left exactly as recorded, and the speech around it is cut out and dubbed.
+
+**How a verse is recognised.** The tool carries the text of the Quran (Tanzil Project, unmodified; see the README). Each passage the speech engine wrote as Arabic is looked up there **by its words**, ignoring marks and the different shapes of alef, ya, ta marbuta and hamza. The place in the Quran is found from the rarer words, then the passage is aligned word by word, so **a wrong letter, a missing word or an extra word does not hide a verse**. A passage is accepted only when most of its words really match; ordinary Arabic is never turned into a verse (it was tried on prose and on hadith). A recognised passage is written in the review file as a **`QR`** line with the exact text of the Quran and the number: `[00:05.500 - 00:20.000] QR | ﴿2:255﴾ …`. If the passage stops before the end of the verse or the match is not perfect, the line keeps the `?` mark, so listen to it.
+
+**Two ways to use it.**
+- **Arabic is kept** (the default): all Arabic stays as recorded, and the verses among it are shown with their exact text and number.
+- **Only the Quranic verses are kept** (question 3 → *Quranic verses*): the speech engine also listens for Arabic, the passages that are verses stay as recorded (`QR`), and **any other Arabic goes back to the dubbed language and is marked `?`** with a warning, so you can listen and decide. To keep such a passage as recorded after all, change its tag to `QR`.
+
+**Limits.** A verse is looked up as a whole passage: a verse said inside a long sentence that has other words in it is not cut out (the passage is not recognised); and two verses from different places spoken without any word between them may not be recognised — split the line in step 2 (copy it and give each copy its own times). The recognition was tested on changed verses and on ordinary Arabic; it has not been tried on a long real recitation. The text file was copied from a public mirror of the Tanzil download; compare it with tanzil.net if you want the original.
+ 
+## Settings: one open list (changed in 1.5.5)
+
+Settings is **one list**; nothing is hidden behind a group button. Every entry stands under a **heading in capital letters** that says what it belongs to, and the list is ordered by how likely you are to change an entry:
+1. **Languages** — the three questions above, then the languages the chosen voice model speaks.
+2. **Online services (optional)** — keys, translation provider, voice provider.
+3. **Voice and dubbing style** — copying the speaker's voice, saved voices, dubbing style, pauses, speed-up cap and the fitting options, the voice-copy engine, the blocks.
+4. **Transcription** — vocabulary, phrases to keep, silence level, the speech models.
+5. **Lip-sync** — picture quality and face enhancement.
+6. **The tool** — check everything, update, downloads and disk space, the recommended computer.
+At the end: the red *Destroy the tool completely* entry and *← Back*. When the list is longer than the screen, the heading is repeated as "(continued)" at the top of the next page. In the web page the headings are shown between the buttons.

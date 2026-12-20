@@ -55,8 +55,8 @@ export function composeDone({ file, lipsynced, kept = 0 }) {
 }
 
 /** Step 1. */
-export function transcribeDone({ units, en, ar, uncertain = 0, dubName, ignoreName, off = false }) {
-  const parts = `${en} ${dubName}${off ? "" : `, ${ar} ${ignoreName}`}`;
+export function transcribeDone({ units, en, ar, uncertain = 0, dubName, ignoreName, off = false, quran = 0 }) {
+  const parts = `${en} ${dubName}${off ? "" : `, ${ar} ${ignoreName}`}${quran ? `, ${quran} Quranic ${quran === 1 ? "verse passage" : "verse passages"} kept (QR)` : ""}`;
   return uncertain
     ? { ok: false, text: `Step 1 done: ${units} segments (${parts}); ${uncertain} marked "?" — listen to them in step 2 and fix what is wrong.` }
     : { ok: true, text: `Step 1 done: ${units} segments (${parts}) — next: step 2, review the text.` };

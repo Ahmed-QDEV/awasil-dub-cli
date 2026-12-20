@@ -33,7 +33,7 @@ for (const f of files) {
   // v0.13.0: FAKE_LOW_LANG / FAKE_HIGH_LANG let a test pretend that the low tone is Spanish, the high tone Hebrew, …
   const trueLang = hz > 600 ? process.env.FAKE_HIGH_LANG || "ar" : process.env.FAKE_LOW_LANG || "en";
   const lang = forced || trueLang;
-  const text = lang === "ar" ? "الحمد لله" : lang === "en" ? `This is English sentence ${++k}.` : lang === "ur" ? "اردو" : `Esta es la frase ${lang} ${++k}.`;
+  const text = lang === "ar" ? process.env.FAKE_AR_TEXT || "الحمد لله" : lang === "en" ? `This is English sentence ${++k}.` : lang === "ur" ? "اردو" : `Esta es la frase ${lang} ${++k}.`;
   const dur = fs.statSync(f).size / 32000;
   // like the real engine: forcing the wrong language gives a poor-confidence result
   const logprob = forced && forced !== trueLang ? -1.6 : -0.2;

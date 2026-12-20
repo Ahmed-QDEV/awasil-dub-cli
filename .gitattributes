@@ -5,3 +5,4 @@
 *.ps1 -text
 *.ico binary
 *.png binary
+src/data/quran-uthmani.txt -text

@@ -34,7 +34,7 @@ process.env.PYTHONPATH = path.join(here, "fake-seedvc", "pystubs");
 process.env.FAKE_DEVICE = "cuda";
 process.env.FAKE_VC_GAIN = "0.5";
 process.env.FAKE_VC_LOG = path.join(tmp, "vc-calls.log");
-fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ seedVcDir: path.join(here, "fake-seedvc"), voiceConvert: "ask", voiceCheck: "listen" })); // v1.1.0: the one-sentence trial is a setting now, not a question
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ seedVcDir: path.join(here, "fake-seedvc"), voiceConvert: "ask", voiceCheck: "listen", welcomeDone: true })); // v1.1.0: the one-sentence trial is a setting now, not a question
 globalThis.__LOG = [];
 const jobsDir = process.env.JOBS_DIR;
 const theJob = () => fs.readdirSync(jobsDir)[0];

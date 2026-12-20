@@ -15,6 +15,7 @@ fs.cpSync(path.join(here, "stubs"), path.join(proj, "node_modules"), { recursive
 fs.writeFileSync(path.join(proj, "package.json"), JSON.stringify({ type: "module" }));
 process.env.JOBS_DIR = path.join(tmp, "Jobs");
 process.env.DUB_SETTINGS_PATH = path.join(tmp, "settings.json");
+fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ welcomeDone: true })); // v1.5.5: the three welcome questions were answered already (they are asked once)
 process.env.AWASIL_SETTINGS_PATH = path.join(tmp, "keys.json");
 delete process.env.VOICES_DIR;
 fs.writeFileSync(process.env.AWASIL_SETTINGS_PATH, "{}"); // something the destroy list can show
@@ -27,22 +28,19 @@ const voices = path.join(proj, "voices");
 
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "s" },
-  // the two language options (Settings → Step 1)
-  { match: /^Settings$/, value: "transcribe" },
-  { match: /^Settings — Step 1/, value: "dublang" },
-  { match: /Language to translate and dub/, value: "es" },
-  { match: /^Settings — Step 1/, value: "ignorelang" },
-  { match: /Language to IGNORE/, value: "off" },
-  { match: /^Settings — Step 1/, value: "ignorelang" },
-  { match: /Language to IGNORE/, value: "es" },      // same as the dubbed one → refused, nothing changed
-  { match: /^Settings — Step 1/, value: "dublang" },
-  { match: /Language to translate and dub/, value: "ur" }, // not offered as dubbed … typed through "other" is refused by the pair check
-  { match: /^Settings — Step 1/, value: "ignorelang" },
-  { match: /Language to IGNORE/, value: "ru" },
-  { match: /^Settings — Step 1/, value: "back" },
-  // saved voices (Settings → Step 3)
-  { match: /^Settings$/, value: "voice" },
-  { match: /^Settings — Step 3/, value: "voices" },
+  // the language questions are the first entries of one open Settings list (no groups to open)
+  { match: /^Settings$/, value: "dublang" },
+  { match: /Which language is spoken/, value: "es" },
+  { match: /^Settings$/, value: "ignorelang" },
+  { match: /leave exactly as it is/, value: "none" },
+  { match: /^Settings$/, value: "ignorelang" },
+  { match: /leave exactly as it is/, value: "es" },     // the same as the dubbed one → refused, nothing changed
+  { match: /^Settings$/, value: "ignorelang" },
+  { match: /leave exactly as it is/, value: "quran" },  // the Quranic verses are kept (Quranic recitation stays, the rest is dubbed)
+  { match: /^Settings$/, value: "ignorelang" },
+  { match: /leave exactly as it is/, value: "ru" },
+  // saved voices
+  { match: /^Settings$/, value: "voices" },
   { match: /Saved voices: 0/, value: "default" },     // nothing saved yet → told so, menu again
   { match: /Saved voices: 0/, value: "add" },
   { match: /Recording path/, value: rec },
@@ -54,31 +52,24 @@ globalThis.__ANSWERS = [
   { match: /Saved voices: 1/, value: "default" },
   { match: /Which voice\?/, value: "Ahmad Lesson 1" },
   { match: /Saved voices: 1/, value: "back" },
-  // v1.0.0: dubbing style, picture slow-down, silence borrowing, short lines
-  { match: /^Settings — Step 3/, value: "fitting" },
-  { match: /Dubbing style and fitting/, value: "style" },
+  // v1.0.0: dubbing style, picture slow-down, silence borrowing, short lines (each is its own entry of the list)
+  { match: /^Settings$/, value: "fit-style" },
   { match: /^Dubbing style$/, value: "natgeo" },
-  { match: /Dubbing style and fitting/, value: "natgeo" },
+  { match: /^Settings$/, value: "fit-natgeo" },
   { match: /How many LU quieter/, value: 10 },
   { match: /Final loudness of the whole mix/, value: -23 },
   { match: /True-peak ceiling/, value: -1.5 },
-  { match: /Dubbing style and fitting/, value: "slow" },
+  { match: /^Settings$/, value: "fit-slow" },
   { match: /Slow the picture where needed/, value: true },
   { match: /Slowest speed of the picture/, value: 0.8 },
-  { match: /Dubbing style and fitting/, value: "borrow" },
+  { match: /^Settings$/, value: "fit-borrow" },
   { match: /Borrow silence as the last resort\?/, value: false },
-  { match: /Dubbing style and fitting/, value: "short" },
+  { match: /^Settings$/, value: "fit-short" },
   { match: /marked SHORT for the AI/, value: 0.6 },
   { match: /Two lines may be merged only if/, value: 1.2 },
-  { match: /Dubbing style and fitting/, value: "back" },
-  { match: /^Settings — Step 3/, value: "back" },
   // v1.3.0: the news style is one of the choices of the dubbing style
-  { match: /^Settings$/, value: "voice" },
-  { match: /^Settings — Step 3/, value: "fitting" },
-  { match: /Dubbing style and fitting/, value: "style" },
+  { match: /^Settings$/, value: "fit-style" },
   { match: /^Dubbing style$/, value: "news" },
-  { match: /Dubbing style and fitting/, value: "back" },
-  { match: /^Settings — Step 3/, value: "back" },
   // v1.2.0: "Destroy the tool completely" — a wrong word cancels, and so does a "no" at the last question; nothing is erased either time
   { match: /^Settings$/, value: "destroy" },
   { match: /type DELETE/, value: "yes please" },
@@ -99,15 +90,17 @@ if (globalThis.__ANSWERS.length) console.error(out.slice(-2000));
 assert.equal(globalThis.__ANSWERS.length, 0, `unused answers: ${globalThis.__ANSWERS.map((a) => a.match)}`);
 assert.ok(!/Unscripted/.test(out), out.match(/.*Unscripted.*/)?.[0]);
 const s = settings();
-// es + off, then "ignore es" refused (same as dub), then dub "ur" refused, then ignore ru
+// dub es, keep nothing, then "keep es" refused (same as dub), then the Quranic verses, then ru
 assert.equal(s.dubLang, "es"); assert.equal(s.ignoreLang, "ru");
 assert.equal(s.mixStyle, "news"); assert.equal(s.natgeoBackgroundLu, 10); assert.equal(s.natgeoTargetLufs, -23); assert.equal(s.natgeoTruePeakDb, -1.5);
 assert.equal(s.videoSlow, true); assert.equal(s.videoSlowMin, 0.8); assert.equal(s.silenceBorrow, false);
 assert.equal(s.shortLineSec, 0.6); assert.equal(s.mergeMaxGapSec, 1.2);
-assert.match(out, /Spanish is translated and dubbed into Urdu; nothing is ignored/);
+assert.match(out, /Spanish is translated and dubbed; nothing is kept as recorded/);
 assert.match(out, /must be different/);
-assert.match(out, /INTO Urdu/);
+assert.match(out, /only the Quranic verses are kept exactly as recorded/);
 assert.match(out, /Russian is kept exactly as recorded/);
+assert.match(out, /Quranic verses/, "the Quranic explanation is shown with the question");
+assert.equal(s.ignoreQuran, false, "choosing a language after the Quranic verses replaces the Quranic choice");
 assert.doesNotMatch(out, /written in the same letters/, "Spanish + Russian: the letters differ, so the mixed-line split applies (any two scripts)");
 assert.match(out, /There is no saved voice yet/);
 assert.match(out, /Use only voices you have the right to use/);
@@ -122,4 +115,4 @@ assert.equal(info, "24000,1", "the saved reference is mono 24 kHz");
 assert.ok(fs.existsSync(path.join(proj, "src", "index.js")) && fs.existsSync(voices), "cancelled destroy erased nothing");
 assert.ok(fs.existsSync(process.env.AWASIL_SETTINGS_PATH), "the keys file is still there");
 assert.equal((out.match(/Cancelled — nothing was erased/g) || []).length, 2);
-console.log("smoke-settings test passed — two language options (incl. off and refused pairs) → saved voices: add (rights confirm) → default → destroy cancelled twice");
+console.log("smoke-settings test passed — language questions (nothing / a refused pair / Quranic verses / a language) → saved voices: add (rights confirm) → default → destroy cancelled twice");
