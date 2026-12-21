@@ -30,9 +30,11 @@ const TABLE = [
   ["sl", "Slovenian", 23.1, "latin"], ["az", "Azerbaijani", 23.4, "latin"], ["he", "Hebrew", 27.1, "hebrew"], ["lt", "Lithuanian", 28.1, "latin"],
 ];
 export const LISTED_MAX_ERROR = 10;
+/** v1.6.0: languages offered as the language to translate and dub although their error is above the limit, because they are needed (Arabic lectures). The label says so; step 2 is where the transcript is checked. */
+export const DUB_EXCEPTIONS = new Set(["ar"]);
 const ALL = TABLE.map(([code, name, wer, script]) => ({ code, name, wer, script })).sort((a, b) => a.name.localeCompare(b.name));
-/** Languages offered to translate and dub: error at or under LISTED_MAX_ERROR. */
-export const LANGUAGES = ALL.filter((l) => l.wer <= LISTED_MAX_ERROR);
+/** Languages offered to translate and dub: error at or under LISTED_MAX_ERROR, plus the exceptions. */
+export const LANGUAGES = ALL.filter((l) => l.wer <= LISTED_MAX_ERROR || DUB_EXCEPTIONS.has(l.code));
 const BY_CODE = new Map(ALL.map((l) => [l.code, l])); // names/scripts of every table language (also those not offered)
 const DUBBABLE = new Set(LANGUAGES.map((l) => l.code));
 
@@ -80,6 +82,7 @@ export function accuracyLabel(code, { ignore = false, dub = "en" } = {}) {
   const unit = l.script === "han" || l.script === "thai" ? "CER" : "WER";
   const ok = `${successRate(code).toFixed(1)}% transcribed correctly`;
   if (l.wer > LISTED_MAX_ERROR) {
+    if (!ignore && DUB_EXCEPTIONS.has(code)) return `${ok} (${unit} ${l.wer}%) — offered although above the ${LISTED_MAX_ERROR}% limit, because it is needed: check the transcript in step 2 carefully`;
     if (ignore && isIgnorable(code, dub)) return `${ok} (${unit} ${l.wer}%) — fine here: it is never translated and its letters differ from ${langName(dub)}'s`;
     return `${ok} (${unit} ${l.wer}%) — above the ${LISTED_MAX_ERROR}% limit`;
   }
@@ -106,7 +109,7 @@ export const countScript = (text, script) => (String(text || "").match(SCRIPT_RE
 export function resolveLangs(dub = "en", ignore = "ar", quran = false) {
   const d = String(dub || "en").toLowerCase();
   const i = String(ignore ?? "ar").toLowerCase();
-  const off = i === OFF || i === "";
+  const off = i === OFF || i === "" || i === d; // v1.6.0: a language cannot be ignored next to itself (Arabic dubbed from an Arabic recording) → nothing is ignored
   const ign = off ? OFF : i;
   return {
     dub: d, ignore: ign, off,

@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.5.5)
+# Awasil Dub CLI — User Guide (v1.6.0)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -44,7 +44,7 @@ The original video's audio is the timeline, and nothing in it moves:
 ```
 - `EN` English: **this part of the original sound is replaced by Urdu** (the line's timing = what is muted).
 - `AR` Arabic and `UR` original Urdu: **they stay as they are** and are not touched. **The text of the ignored language never appears (1.0.0): all its letters become `…`** (Arabic, or any other language you choose in its place in Settings, by its script: Chinese, Korean, Hindi, Russian, Thai) in all lines, even those marked `?`, and anything of it that you type or paste later becomes `…` as well. Listening to the passage is enough to know it.
-- `QR` (1.5.5) a **Quranic verse**: kept exactly as recorded, like `AR`, but its text is **shown** — the exact text of the Quran with the verse number in front, `﴿2:255﴾ …` — so you can see what was recognised. If it is wrong, change the tag to `EN` (it is dubbed) or fix the number. See "Quranic verses" below.
+- `QR` (1.5.5) **Quranic recitation**: kept exactly as recorded, like `AR`, but its text is **shown** — the exact text of the Quran for **the words that are spoken** (never the whole verse, and no verse number, since 1.6.0). If it is wrong, change the tag to the tag of the dubbed language (it is dubbed) or fix the times. See "Quranic verses" below.
 - `?` after the language: the tool is not sure; check the line and then delete the mark. The mark stays if the file is rewritten.
 - **Set the timing of the EN lines on the speech alone**; what is outside them, silences and background, is not touched. To split a line, copy it and give each copy its timing.
 
@@ -369,18 +369,32 @@ The first time the tool starts it asks three short questions (each can be skippe
 
 The same three questions are the **first three entries of Settings**, so you can change any of them at any time. A change applies to the videos you transcribe from then on; a video that was already transcribed keeps the languages it was transcribed with. When the tool is run by an assistant (agent or MCP) or from an answers file, the questions are not asked.
 
-## Quranic verses (new in 1.5.5)
+## Quranic verses (1.5.5, extended in 1.6.0)
 
 **Why they are kept.** In this tool the verses come out badly when they are dubbed: the wording is stiff and the pronunciation is not correct. So the voice that recites the verses is left exactly as recorded, and the speech around it is cut out and dubbed.
 
-**How a verse is recognised.** The tool carries the text of the Quran (Tanzil Project, unmodified; see the README). Each passage the speech engine wrote as Arabic is looked up there **by its words**, ignoring marks and the different shapes of alef, ya, ta marbuta and hamza. The place in the Quran is found from the rarer words, then the passage is aligned word by word, so **a wrong letter, a missing word or an extra word does not hide a verse**. A passage is accepted only when most of its words really match; ordinary Arabic is never turned into a verse (it was tried on prose and on hadith). A recognised passage is written in the review file as a **`QR`** line with the exact text of the Quran and the number: `[00:05.500 - 00:20.000] QR | ﴿2:255﴾ …`. If the passage stops before the end of the verse or the match is not perfect, the line keeps the `?` mark, so listen to it.
+**How a verse is recognised.** The tool carries the text of the Quran (Tanzil Project, unmodified; see the README). Each passage the speech engine wrote is looked up there **by its words**, ignoring marks and the different shapes of alef, ya, ta marbuta and hamza. The place in the Quran is found from the rarer words, then the passage is aligned word by word, so **a wrong letter, a missing word or an extra word does not hide a verse**. A passage is accepted only when most of its words really match; ordinary Arabic is never turned into a verse (it was tried on prose and on hadith), and short phrases such as the takbir, the tawhid or the tasbih are not turned into verses either.
 
-**Two ways to use it.**
-- **Arabic is kept** (the default): all Arabic stays as recorded, and the verses among it are shown with their exact text and number.
-- **Only the Quranic verses are kept** (question 3 → *Quranic verses*): the speech engine also listens for Arabic, the passages that are verses stay as recorded (`QR`), and **any other Arabic goes back to the dubbed language and is marked `?`** with a warning, so you can listen and decide. To keep such a passage as recorded after all, change its tag to `QR`.
+**What you see.** A recognised passage is a **`QR`** line in the review file, for example `[00:05.500 - 00:20.000] QR | <the exact words>`, holding **only the words that are spoken**, written exactly as in the Quran text. **The tool never shows a verse number** and never shows the rest of a verse that was not recited. Every recognition that is not complete or not perfect (words missing, a loose match) keeps the **`?`** mark: listen to it, then delete the mark.
 
-**Limits.** A verse is looked up as a whole passage: a verse said inside a long sentence that has other words in it is not cut out (the passage is not recognised); and two verses from different places spoken without any word between them may not be recognised — split the line in step 2 (copy it and give each copy its own times). The recognition was tested on changed verses and on ordinary Arabic; it has not been tried on a long real recitation. The text file was copied from a public mirror of the Tanzil download; compare it with tanzil.net if you want the original.
- 
+**Three kinds of passage.**
+- **A recitation on its own** (one verse, part of a verse, or several verses one after the other, also from different places): the whole line stays as recorded.
+- **A verse inside a longer sentence** ("Allah says: … this means …", needs at least five matching words): the verse is **cut out** of the line; the words before and after it are dubbed. The cut times are an **estimate** — from the text, the speaker's own pace and the pauses in the sound — so these lines are marked `?`; listen to them and move the times if needed.
+- **Anything else** is an ordinary line and is dubbed.
+
+**Ways to use it.**
+- **Arabic is kept** (Arabic is the language to ignore): all Arabic stays as recorded; the verses among it are shown with their exact text.
+- **Only the Quranic verses are kept** (question 3 → *Quranic verses*): the speech engine also listens for Arabic, the verses stay as recorded (`QR`), and **any other Arabic goes back to the dubbed language and is marked `?`** with a warning, so you can listen and decide. To keep such a passage as recorded after all, change its tag to `QR`.
+- **Arabic is the language to dub** (see below).
+
+**Nothing can hang.** A very long passage is looked at in windows, a recited loop (the same phrase over and over) is never matched, each passage has a time limit and the whole check has a budget; if a line is skipped, step 1 says how many.
+
+**Limits.** The recognition was tested on changed verses and on ordinary Arabic; it has not been tried on a long real recitation. A verse shorter than five words that is said inside a sentence is not cut out. A verse found inside a sentence is cut from the text and the pauses, not from listening, so the cut can be a little early or late. Readings other than the one in the shipped text (Hafs) may not be recognised. The text file was copied from a public mirror of the Tanzil download; compare it with tanzil.net if you want the original.
+
+## Arabic lectures (new in 1.6.0)
+
+To dub a lecture that is given **in Arabic**, choose **Arabic** in question 1 (or in Settings → Languages → language of the recording). Arabic is offered although its recognition error is above the 10 % limit, because lectures are given in it; the list says so, so **check the transcript carefully in step 2**. Question 3 then offers *Quranic verses* (recommended: the recitation stays in the original voice) or *Nothing*; Arabic itself cannot be kept when it is the language that is dubbed, and if Arabic was kept before, the tool tells you the setting was changed. In the review file the dubbed lines carry the tag `AR`, and the kept recitation carries `QR`. The words around a verse said inside a sentence are cut from it and dubbed (see above).
+
 ## Settings: one open list (changed in 1.5.5)
 
 Settings is **one list**; nothing is hidden behind a group button. Every entry stands under a **heading in capital letters** that says what it belongs to, and the list is ordered by how likely you are to change an entry:

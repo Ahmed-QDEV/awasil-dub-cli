@@ -13,6 +13,7 @@ import { parseSilences, buildChunks } from "./chunker.js";
 import { mapDetectedRoles, isUncertain, mergeUnits, pickByScore } from "./langPick.js";
 import { settingsLangs, engineLangs } from "./languages.js";
 import { markVerses, releaseNonVerses } from "./quran.js";
+import { splitEmbedded } from "./verseSplit.js";
 import { transcribeFiles, mainPassArgs, skippedFlags, resetHelpCache, splitFinished } from "./stt.js";
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
@@ -221,15 +222,33 @@ export async function transcribeJob({ job, settings, onStatus = () => {}, onLine
     log(`auto repair failed: ${e.message}`);
     warnings.push(`The automatic split of mixed ${L.dubName}/${L.ignoreName} lines failed; step 2 will offer it again.`);
   }
-  // v1.5.5: Quranic verses. Arabic speech that is kept is looked up in the text of the Quran; a recognised passage gets its exact text and a reference (tag QR). When no language is ignored and
-  // only the verses are kept, the Arabic that is NOT a verse goes back to the dubbed role (marked "?"), so that only the verses stay in the original voice.
-  let quranFound = [];
+  // v1.5.5: Quranic verses. Arabic speech that is kept is looked up in the text of the Quran; a recognised passage gets its exact text (tag QR). When no language is ignored and only
+  // the verses are kept, the Arabic that is NOT a verse goes back to the dubbed role (marked "?"), so that only the verses stay in the original voice.
+  // v1.6.0: when Arabic itself is dubbed (a lecture), every line is a candidate; a verse recited INSIDE a longer sentence is cut out of it (verseSplit.js) and kept, the words around it are dubbed.
+  let quranFound = 0;
   let quranBack = 0;
+  let quranSplit = 0;
+  let quranSkipped = 0;
   if (Lset.quran || L.ignore === "ar") {
-    const r = markVerses(units, { isCandidate: (u) => u.lang === "ar" });
+    const dubbedIsArabic = Lset.dub === "ar";
+    const r = markVerses(units, { isCandidate: (u) => u.lang === (dubbedIsArabic ? "en" : "ar") });
     units = r.units;
-    quranFound = r.found;
-    if (Lset.quran && Lset.off) {
+    quranFound = r.found.length;
+    quranSkipped = r.skipped || 0;
+    if (r.embedded.length && Lset.quran && Lset.off) {
+      try {
+        const sp = await splitEmbedded({ job, units, embedded: r.embedded, settings: { ...settings, silenceDb }, onStatus });
+        units = sp.units;
+        quranSplit = sp.split;
+        quranFound += sp.verses;
+        if (sp.split) warnings.push(`${sp.split} line(s) held a Quranic verse inside a longer sentence. The verse was cut out and is kept in the original voice; the words around it are dubbed. The cut times are an estimate (from the text and the pauses) — those lines are marked "?": listen to them in step 2.`);
+      } catch (e) {
+        log(`verse split failed: ${e.message}`);
+        warnings.push(`The cutting of verses out of longer sentences failed (${e.message.split("\n")[0]}); those lines stay whole, as the dubbed language.`);
+      }
+    }
+    if (quranSkipped) warnings.push(`${quranSkipped} line(s) were not checked for Quranic verses (the check is limited in time so that nothing hangs). Verses in them stay as the dubbed language — listen to long recitations in step 2.`);
+    if (Lset.quran && Lset.off && !dubbedIsArabic) {
       ({ units, back: quranBack } = releaseNonVerses(units));
       if (quranBack) warnings.push(`${quranBack} Arabic passage(s) are not Quranic verses, so they are NOT kept: they stay with the dubbed language and are marked "?". Listen to them in step 2 — to keep one in the original voice, change its tag to QR.`);
     }
@@ -242,7 +261,7 @@ export async function transcribeJob({ job, settings, onStatus = () => {}, onLine
   job.stats = {
     units: units.length, en: units.filter((u) => u.lang === "en").length, ar: units.filter((u) => u.lang === "ar").length,
     uncertain: units.filter((u) => u.uncertain).length, fixedMixed: nFixed, uncovered: nUncovered, silenceDb,
-    quran: quranFound.length, quranRefs: quranFound.map((f) => f.ref), quranBack,
+    quran: quranFound, quranSplit, quranSkipped, quranBack,
   };
   saveJob(job);
   return { units, warnings, stats: job.stats, speeds: tracker.speeds }; // speeds: measured per model — saved by the caller as a first estimate for the next run

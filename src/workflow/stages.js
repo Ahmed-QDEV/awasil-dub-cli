@@ -172,7 +172,7 @@ export async function step1(auto = null) {
     try { saveSettings({ speedHints: speeds }); } catch (e) { log(`could not save speedHints: ${e.message}`); } // a first estimate for the next run
     for (const w of warnings) say.warn(w);
     if (stats.quran) {
-      say.info(`Quranic verses recognised: ${stats.quranRefs.slice(0, 12).join(" · ")}${stats.quranRefs.length > 12 ? " …" : ""}. Their text in the review file is the exact text of the Quran, and they stay in the original voice.`);
+      say.info(`Quranic recitation recognised in ${stats.quran} place${stats.quran === 1 ? "" : "s"}${stats.quranSplit ? ` (${stats.quranSplit} cut out of a longer sentence)` : ""}. In the review file only the words that are spoken are shown, as the exact text of the Quran, and they stay in the original voice. Lines marked "?" are estimates — listen to them.`);
       say.info(QURAN_CREDIT);
     }
     say.plain(`Review file: ${say.path(jobPath(job, "review.txt"))}`);

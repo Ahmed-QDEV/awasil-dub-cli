@@ -2,8 +2,8 @@
 // What each choice means lives in pipeline/langQuestions.js (pure); this file only asks and prints.
 import { say, askMenu } from "../utils/ui.js";
 import { getSettings, saveSettings } from "../settings.js";
-import { settingsLangs, checkPair } from "../pipeline/languages.js";
-import { Q1_TEXT, Q3_TEXT, QURAN_EXPLAIN, KEEP_QURAN, audioLanguageChoices, keepChoices, keepPatch, keepValueOf, keepProblem } from "../pipeline/langQuestions.js";
+import { settingsLangs, checkPair, langName } from "../pipeline/languages.js";
+import { Q1_TEXT, Q3_TEXT, quranExplain, keepAfterClash, KEEP_QURAN, audioLanguageChoices, keepChoices, keepPatch, keepValueOf, keepProblem } from "../pipeline/langQuestions.js";
 import { chooseTarget } from "./targetScreen.js";
 
 /** What the saved pair means, in one sentence after a change. */
@@ -20,11 +20,12 @@ export async function askAudioLanguage({ welcome = false } = {}) {
   const code = await askMenu(`${welcome ? "1 of 3 — " : ""}${Q1_TEXT}`, [...audioLanguageChoices(), { name: welcome ? "Skip — keep the current setting" : "← Cancel", value: null }], s.dubLang);
   if (!code) return false;
   const keep = keepValueOf(s);
-  const problem = checkPair(code, keepPatch(keep).ignoreLang);
+  const problem = keep === code ? `${langName(code)} is now the language that is dubbed, so it can no longer also be kept as recorded.` : checkPair(code, keepPatch(keep).ignoreLang);
   if (problem) {
-    // the language kept as recorded does not fit the new one (same letters, or it is the new language itself): it is switched off, and the person is told
-    saveSettings({ dubLang: code, ...keepPatch("none") });
-    say.warn(`${problem} "Kept as recorded" was switched off — choose it again below.`);
+    // the language kept as recorded does not fit the new one (same letters, or it is the new language itself): it is replaced, and the person is told
+    const instead = keepAfterClash(code);
+    saveSettings({ dubLang: code, ...keepPatch(instead) });
+    say.warn(`${problem} "Kept as recorded" was changed to ${instead === KEEP_QURAN ? "the Quranic verses" : "nothing"} — change it below if you want something else.`);
   } else saveSettings({ dubLang: code });
   saidPair(getSettings());
   return true;
@@ -33,7 +34,7 @@ export async function askAudioLanguage({ welcome = false } = {}) {
 /** Question 3 — what is kept exactly as recorded. */
 export async function askKeep({ welcome = false } = {}) {
   const s = getSettings(); // (getSettings also sets the live target, which decides which languages can be kept)
-  QURAN_EXPLAIN.forEach((l, i) => (i === 0 ? say.info(l) : say.plain(`  ${l}`)));
+  quranExplain(s.dubLang).forEach((l, i) => (i === 0 ? say.info(l) : say.plain(`  ${l}`)));
   const choices = keepChoices(s.dubLang, [s.targetLang]);
   const v = await askMenu(`${welcome ? "3 of 3 — " : ""}${Q3_TEXT}`, [...choices, { name: welcome ? "Skip — keep the current setting" : "← Cancel", value: null }], keepValueOf(s));
   if (v === null || v === undefined) return false;

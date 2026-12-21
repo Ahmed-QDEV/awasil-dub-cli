@@ -95,12 +95,12 @@ await test("the timing report counts the 'tight' ones and says what to do", () =
 
 console.log("languages (error rate ≤ 10 %)");
 const L = await import("../src/pipeline/languages.js");
-await test("every language offered for dubbing has a measured error of at most 10 % — Arabic is the one deliberate exception, and only for the ignore list", () => {
+await test("every language offered for dubbing has a measured error of at most 10 % — Arabic is the one deliberate exception (v1.6.0: also to dub, for lectures), and it is labelled as such", () => {
   assert.equal(L.LISTED_MAX_ERROR, 10);
-  assert.equal(L.LANGUAGES.length, 18);
-  for (const l of L.LANGUAGES) assert.ok(L.languageError(l.code).wer <= 10, `${l.code} ${L.languageError(l.code).wer}`);
+  assert.equal(L.LANGUAGES.length, 19);
+  for (const l of L.LANGUAGES) assert.ok(L.languageError(l.code).wer <= 10 || L.DUB_EXCEPTIONS.has(l.code), `${l.code} ${L.languageError(l.code).wer}`);
   assert.ok(L.LANGUAGES.some((l) => l.code === "en"));
-  assert.equal(L.isListed("ar"), false, "Arabic (16 %) cannot be chosen as the language to dub");
+  assert.equal(L.isListed("ar"), true, "Arabic (16 %) can be chosen as the language to dub: the deliberate exception of v1.6.0");
   assert.equal(L.isIgnorable("ar"), true, "but it can be the ignored one: ignored speech is never translated");
   assert.ok(L.IGNORE_LANGUAGES.length > L.LANGUAGES.length);
   for (const l of L.IGNORE_LANGUAGES) assert.ok(L.isIgnorable(l.code), l.code);
@@ -110,7 +110,7 @@ await test("every language offered for dubbing has a measured error of at most 1
 await test("checkPair refuses a source language above the limit and a pair that names the same language twice", () => {
   assert.equal(L.checkPair("en", "ar"), null);
   assert.equal(L.checkPair("en", "off"), null);
-  assert.match(L.checkPair("ar", "en"), /Arabic is not offered: its speech-recognition error is above 10%/);
+  assert.match(L.checkPair("hi", "en"), /Hindi is not offered: its speech-recognition error is above 10%/); assert.equal(L.checkPair("ar", "en"), null, "Arabic may be dubbed (v1.6.0)");
   assert.match(L.checkPair("en", "en"), /must be different/);
   assert.equal(L.checkPair("en", "hi"), null);
   assert.match(L.checkPair("ur", "ar"), /Urdu is the target language/);

@@ -2,16 +2,16 @@
 //
 //   [00:05.120 - 00:09.800] EN  | Welcome to this lesson on tajweed.
 //   [00:10.300 - 00:12.050] AR? | الحمد لله
-//   [00:12.800 - 00:31.200] QR  | ﴿2:255﴾ ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ …      (v1.5.5: a Quranic verse — its EXACT text, kept as recorded)
+//   [00:12.800 - 00:31.200] QR  | ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ      (a recognised Quranic recitation — only the words that are spoken, in the exact text, kept as recorded)
 //
 // EN = English → REPLACED by Urdu speech. AR / UR = Arabic or Urdu speech → KEPT untouched from the original audio
 // (the text is only for you and for the AI's context).  "?" = the tool is unsure.
 import { formatTime, parseTime } from "../utils/time.js";
 import { scriptRegex } from "./languages.js";
-import { refMark, readRefMark, QURAN_CREDIT } from "./quran.js";
+import { stripVerseNumber, QURAN_CREDIT } from "./quran.js";
 
 export const LANG_LABEL = { en: "EN", ar: "AR", ur: "UR" };
-/** v1.5.5: the tag of a recognised Quranic verse. It is the "kept" role (never dubbed, never touched) and its text is the exact Quran text, shown in full. */
+/** v1.5.5: the tag of a recognised Quranic recitation. It is the "kept" role (never dubbed, never touched); its text is the exact Quran text of the words that are spoken (v1.6.0: never the whole verse, never a verse number). */
 export const QURAN_TAG = "QR";
 // v0.13.0: the tag is the language code (EN, ES, AR …); `L` (resolveLangs) says which code is the dubbed language ("en" role) and which the ignored one ("ar" role). Without `L` it is EN / AR / UR as before.
 const LINE_RE = /^\[\s*([\d:.]+)\s*[-–—]\s*([\d:.]+)\s*\]\s*([A-Za-z]{2,3})\s*(\?)?\s*\|\s?(.*)$/i;
@@ -55,7 +55,7 @@ export function renderReview(units, meta = {}) {
     `#   ${lab.en} = ${dubName} → this part of the ORIGINAL audio is replaced by Urdu speech (the times below = what is muted)`,
     ...(L && L.off ? [] : [`#   ${lab.ar} = ${ignName}  → kept exactly as in the original audio (never touched). Its text is always hidden (…): it is never translated and you can hear what it is.`]),
     ...(L && L.ignore === "ur" ? [] : ["#   UR = already Urdu → kept exactly as in the original audio (never touched)"]),
-    ...(units.some((u) => u.quran?.ref) || (L && L.quran) ? [`#   ${QURAN_TAG} = a Quranic verse (recognised from its words) → kept exactly as in the original audio; its text is the exact text of the Quran, with the verse numbers in ﴿ ﴾.`] : []),
+    ...(units.some((u) => u.quran) || (L && L.quran) ? [`#   ${QURAN_TAG} = Quranic recitation (recognised from its words) → kept exactly as in the original audio; its text is the exact text of the Quran for the words that are spoken.`] : []),
     `#   Everything outside the ${lab.en} lines (pauses, music, any other sound) is also kept as it is.`,
     `#   A '?' after the language (e.g. ${lab.ar}?) means the tool was not sure — check it, then remove the '?'.`,
     "#",
@@ -67,14 +67,14 @@ export function renderReview(units, meta = {}) {
     "",
   ];
   const body = units.map((u) => {
-    if (u.quran?.ref) return `[${formatTime(u.start)} - ${formatTime(u.end)}] ${QURAN_TAG}${u.uncertain ? "?" : " "} | ${refMark(u.quran.ref)} ${String(u.text || "").replace(/\s+/g, " ").trim()}`.trimEnd();
+    if (u.quran) return `[${formatTime(u.start)} - ${formatTime(u.end)}] ${QURAN_TAG}${u.uncertain ? "?" : " "} | ${String(u.text || "").replace(/\s+/g, " ").trim()}`.trimEnd();
     const plain = String(u.text || "").replace(/\s+/g, " ").trim();
     const t = u.lang === "ur" ? plain : maskIgnoredScript(plain, L); // already-Urdu lines (Urdu is written in Arabic letters) are not hidden
     // with no ignored language only the verses are kept: a kept passage that is not a recognised verse (no words to look up) carries the same tag, with its text hidden
     const tag = u.lang === "ar" && L && L.off ? QURAN_TAG : lab[u.lang] ?? lab.ar;
     return `[${formatTime(u.start)} - ${formatTime(u.end)}] ${tag}${u.uncertain ? "?" : " "} | ${u.lang === "ar" && (!t || t === HIDDEN) ? HIDDEN : t || HIDDEN}`;
   });
-  const credit = units.some((u) => u.quran?.ref) ? ["", `# ${QURAN_CREDIT}`] : [];
+  const credit = units.some((u) => u.quran) ? ["", `# ${QURAN_CREDIT}`] : [];
   return head.concat(body, credit).join("\n") + "\n";
 }
 
@@ -102,8 +102,7 @@ export function parseReview(text, { duration, L = null, mask = true } = {}) {
       return;
     }
     const isQuran = m[3].toUpperCase() === QURAN_TAG;
-    const ref = isQuran ? readRefMark(m[5]) : null;
-    let body = isQuran ? (ref ? ref.rest : m[5]).trim() : mask && lang !== "ur" ? maskIgnoredScript(m[5].trim(), L) : m[5].trim(); // letters of the ignored language typed or pasted here become "…" too (a Quranic verse keeps its text: it is the exact text)
+    let body = isQuran ? stripVerseNumber(m[5]).trim() : mask && lang !== "ur" ? maskIgnoredScript(m[5].trim(), L) : m[5].trim(); // letters of the ignored language typed or pasted here become "…" too (a recognised recitation keeps its text: it is the exact text)
     if (lang !== "ar" && (!L || !L.off) && body === HIDDEN) {
       // a line of the dubbed language that holds nothing but ignored-language letters is really ignored speech → kept, not dubbed
       issues.push({ line: ln, level: "warn", message: "Only Arabic letters under the dubbed-language tag — treated as the ignored language (kept in the original voice)." });
@@ -130,7 +129,7 @@ export function parseReview(text, { duration, L = null, mask = true } = {}) {
       issues.push({ line: ln, level: "warn", message: "Empty text on a non-Arabic line — line ignored." });
       return;
     }
-    units.push({ lang, start, end: duration ? Math.min(end, duration) : end, text: body, _line: ln, _unsure: Boolean(m[4]), ...(isQuran && ref ? { quran: { ref: ref.ref } } : {}) });
+    units.push({ lang, start, end: duration ? Math.min(end, duration) : end, text: body, _line: ln, _unsure: Boolean(m[4]), ...(isQuran && body && body !== HIDDEN ? { quran: {} } : {}) });
   });
 
   units.sort((a, b) => a.start - b.start);

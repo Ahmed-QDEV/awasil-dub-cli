@@ -29,13 +29,15 @@ let passed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ ${name}`); } catch (e) { console.log(`  ✗ ${name}\n    ${e.stack}`); process.exit(1); } }
 
 console.log("the language table");
-await test("v0.15.0: only languages at or under 10 % error are offered to dub (18); Arabic alone may be ignored although it is above; no typed codes", () => {
+await test("v0.15.0: only languages at or under 10 % error are offered to dub (18) — v1.6.0: plus Arabic, the one deliberate exception; no typed codes", () => {
   assert.equal(L.LISTED_MAX_ERROR, 10);
-  assert.equal(L.LANGUAGES.length, 18);
-  assert.equal(new Set(L.LANGUAGES.map((l) => l.code)).size, 18);
-  assert.ok(L.LANGUAGES.every((l) => l.wer <= 10 && /^[a-z]{2}$/.test(l.code)));
+  assert.equal(L.LANGUAGES.length, 19, "18 at or under the limit + Arabic (v1.6.0, DUB_EXCEPTIONS)");
+  assert.equal(new Set(L.LANGUAGES.map((l) => l.code)).size, 19);
+  assert.ok(L.LANGUAGES.every((l) => (l.wer <= 10 || L.DUB_EXCEPTIONS.has(l.code)) && /^[a-z]{2}$/.test(l.code)));
+  assert.deepEqual(L.LANGUAGES.filter((l) => l.wer > 10).map((l) => l.code), ["ar"], "Arabic is the only language above the limit that is offered");
   for (const c of ["en", "es", "ru", "ja", "tr", "fr", "de", "id"]) assert.ok(L.isListed(c), c);
-  for (const c of ["ar", "ur", "hi", "zh", "ko", "he", "fa", "vi", "th", "ha"]) assert.ok(!L.isListed(c), `${c} is above the limit`);
+  for (const c of ["ur", "hi", "zh", "ko", "he", "fa", "vi", "th", "ha"]) assert.ok(!L.isListed(c), `${c} is above the limit`);
+  assert.ok(L.isListed("ar"), "Arabic is the exception: lectures are given in it");
   assert.equal(L.IGNORE_LANGUAGES.length, 27, "18 offered + the languages whose letters differ from English's");
   assert.deepEqual(L.IGNORE_LANGUAGES.filter((l) => l.wer > 10).map((l) => l.code).sort(), ["ar", "bg", "el", "he", "hi", "ko", "mk", "ta", "th", "zh"], "above 10% but a different script");
   assert.ok(L.isIgnorable("ar") && L.isIgnorable("es") && !L.isIgnorable("ur") && L.isIgnorable("he") && L.isIgnorable("zh") && L.isIgnorable("hi"));
@@ -53,7 +55,7 @@ await test("checkPair: the dubbed language must be offered (≤ 10 %), cannot be
   assert.equal(L.checkPair("fr", "ru"), null);
   assert.match(L.checkPair("en", "ur"), /cannot be the language to ignore/);
   assert.match(L.checkPair("hi", "off"), /Hindi is not offered: its speech-recognition error is above 10%/);
-  assert.match(L.checkPair("ar", "off"), /Arabic is not offered/);
+  assert.equal(L.checkPair("ar", "off"), null, "Arabic is the deliberate exception (v1.6.0)"); assert.equal(L.checkPair("ar", "ar") !== null, true, "never the same language twice");
   assert.equal(L.checkPair("en", "zh"), null, "a different script: fine to ignore");
   assert.match(L.checkPair("ur", "off"), /Urdu is the target language/);
   assert.match(L.checkPair("en", "en"), /must be different/);

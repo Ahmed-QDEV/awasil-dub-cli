@@ -17,6 +17,13 @@ export const QURAN_EXPLAIN = [
   "The verses are recognised from their words and checked against the text of the Quran; the review file then shows their exact text.",
 ];
 
+/** v1.6.0: an Arabic recording holds the verses INSIDE the speech, so they are found there and split from the words around them. */
+export const QURAN_EXPLAIN_ARABIC = "In an Arabic recording a verse said inside a sentence is split from the words around it; the cut times are an estimate (marked \"?\"): listen to those lines in step 2.";
+/** The explanation shown with question 3 for the dubbed language `dub`. */
+export const quranExplain = (dub = "en") => (String(dub) === "ar" ? [...QURAN_EXPLAIN, QURAN_EXPLAIN_ARABIC] : QURAN_EXPLAIN);
+/** What replaces "kept as recorded" when the dubbed language changes to the very language that was kept: for Arabic, the Quranic verses (the natural choice for an Arabic lecture); otherwise nothing. */
+export const keepAfterClash = (newDub) => (String(newDub) === "ar" ? KEEP_QURAN : KEEP_NOTHING);
+
 /** The menu of question 1: every language that can be translated and dubbed (within the accuracy limit). */
 export const audioLanguageChoices = () => LANGUAGES.map((l) => ({ name: `${l.name} (${l.code}) — ${accuracyLabel(l.code, { dub: l.code })}`, value: l.code }));
 

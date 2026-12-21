@@ -122,7 +122,7 @@ await test("versesText gives the text of whole verses by number, null when there
   assert.equal(Q.versesText(112, 2, 2, idx), verse(112, 2)); assert.equal(Q.versesText(999, 1, 1, idx), null);
   assert.equal(Q.versesText(112, 1, 2, idx), `${Q.versesText(112, 1, 1, idx)} ${Q.versesText(112, 2, 2, idx)}`);
 });
-await test("markVerses: only candidates are looked at; a verse gets its exact text and its reference, everything else is returned untouched; a sure match clears the doubt, a partial one keeps it", () => {
+await test("markVerses: only candidates are looked at; a verse gets its exact text (only the spoken part), everything else is returned untouched; a sure match clears the doubt, a partial one keeps it", () => {
   const units = [
     { id: "u001", lang: "en", text: "قل هو الله احد", uncertain: false }, // not a candidate (dubbed language)
     { id: "u002", lang: "ar", text: "قل هو الله احد", uncertain: true },
@@ -131,22 +131,21 @@ await test("markVerses: only candidates are looked at; a verse gets its exact te
     { id: "u005", lang: "ar", text: "", uncertain: true },
   ];
   const r = Q.markVerses(units, { idx });
-  assert.equal(r.checked, 3); assert.deepEqual(r.found.map((f) => `${f.id}=${f.ref}`), ["u002=112:1", "u003=2:255"]);
+  assert.equal(r.checked, 3); assert.deepEqual(r.found.map((f) => f.id), ["u002", "u003"]);
   assert.equal(r.units[0], units[0]); assert.equal(r.units[3], units[3]); assert.equal(r.units[4], units[4]);
-  assert.equal(r.units[1].text, noBasmala(verse(112, 1))); assert.equal(r.units[1].quran.ref, "112:1"); assert.equal(r.units[1].uncertain, false);
+  assert.equal(r.units[1].text, noBasmala(verse(112, 1))); assert.ok(r.units[1].quran && !("ref" in r.units[1].quran), "no verse number is stored in the unit"); assert.equal(r.units[1].uncertain, false);
   assert.equal(r.units[2].quran.partial, true); assert.equal(r.units[2].uncertain, true);
   assert.equal(units[1].text, "قل هو الله احد", "the input is not changed");
 });
 await test("releaseNonVerses (only the verses are kept): Arabic that is not a verse goes back to the dubbed language, marked uncertain; verses and empty Arabic stay", () => {
-  const units = [{ id: "a", lang: "ar", text: "كلام عادي", quran: undefined }, { id: "b", lang: "ar", text: "قُلْ", quran: { ref: "112:1" } }, { id: "c", lang: "ar", text: "" }, { id: "d", lang: "en", text: "x" }];
+  const units = [{ id: "a", lang: "ar", text: "كلام عادي", quran: undefined }, { id: "b", lang: "ar", text: "قُلْ", quran: { partial: false } }, { id: "c", lang: "ar", text: "" }, { id: "d", lang: "en", text: "x" }];
   const r = Q.releaseNonVerses(units);
   assert.equal(r.back, 1); assert.deepEqual(r.units.map((u) => u.lang), ["en", "ar", "ar", "en"]); assert.equal(r.units[0].uncertain, true);
 });
-await test("refMark / readRefMark: ﴿ref﴾ round trip, ranges and pieces, brackets typed by hand, no mark → null", () => {
-  assert.equal(Q.refMark("2:255"), "\ufd3f2:255\ufd3e");
-  assert.deepEqual(Q.readRefMark(`${Q.refMark("2:255")} نص`), { ref: "2:255", rest: "نص" });
-  assert.equal(Q.readRefMark("﴿1:2-4﴾ x").ref, "1:2-4"); assert.equal(Q.readRefMark("﴿1:1 + 112:1﴾ x").ref, "1:1+112:1"); assert.equal(Q.readRefMark("(2:255) text").ref, "2:255");
-  assert.equal(Q.readRefMark("no mark here"), null); assert.equal(Q.readRefMark("﴿abc﴾ x"), null); assert.equal(Q.readRefMark(undefined), null);
+await test("stripVerseNumber: a verse number typed by hand or written by an older file is dropped; nothing else is touched", () => {
+  assert.equal(Q.stripVerseNumber("\ufd3f2:255\ufd3e نص"), "نص"); assert.equal(Q.stripVerseNumber("﴿1:2-4﴾ x"), "x"); assert.equal(Q.stripVerseNumber("﴿1:1 + 112:1﴾ x"), "x"); assert.equal(Q.stripVerseNumber("(2:255) text"), "text");
+  assert.equal(Q.stripVerseNumber("no mark here"), "no mark here"); assert.equal(Q.stripVerseNumber("﴿abc﴾ x"), "﴿abc﴾ x"); assert.equal(Q.stripVerseNumber(undefined), "");
+  assert.equal(Q.refMark, undefined, "verse numbers are never written"); assert.equal(Q.readRefMark, undefined);
 });
 
 // ---- the languages -------------------------------------------------------------------------------
@@ -171,14 +170,14 @@ const sample = () => [
   { id: "u004", lang: "ar", start: 26, end: 27, text: "", uncertain: true },
 ];
 for (const [label, Lx] of [["a language is ignored (Arabic)", L.resolveLangs("en", "ar")], ["only the verses are kept", L.resolveLangs("en", "off", true)]]) {
-  await test(`${label}: a verse is written as QR with ﴿ref﴾ and its exact text, the credit line is added, the file parses back to the same units and renders identically`, () => {
+  await test(`${label}: a verse is written as QR with its exact spoken text and NO number, the credit line is added, the file parses back to the same units and renders identically`, () => {
     const units = Q.markVerses(sample(), { idx }).units;
     const text = RV.renderReview(units, meta(Lx));
-    assert.ok(text.includes(`] QR? | ﴿2:255﴾ ${units[1].text}`), text); assert.equal(units[1].text.split(" ")[0], verse(2, 255).split(" ")[0]);
-    assert.match(text, /^#   QR = a Quranic verse/m); assert.ok(text.includes(`# ${Q.QURAN_CREDIT}`));
+    assert.ok(text.includes(`] QR? | ${units[1].text}`), text); assert.ok(!/[\ufd3e\ufd3f]|\|[^\n]*\d+:\d+/.test(text.split("\n").filter((l) => !l.startsWith("#")).join("\n")), "no verse number in the file"); assert.equal(units[1].text.split(" ")[0], verse(2, 255).split(" ")[0]);
+    assert.match(text, /^#   QR = Quranic recitation/m); assert.ok(!text.includes("verse numbers")); assert.ok(text.includes(`# ${Q.QURAN_CREDIT}`));
     const back = RV.parseReview(text, { duration: 40, L: Lx });
     assert.deepEqual(back.issues, [], JSON.stringify(back.issues));
-    assert.deepEqual(back.units.map((u) => `${u.id}:${u.lang}:${u.quran?.ref || "-"}`), ["u001:en:-", "u002:ar:2:255", "u003:en:-", "u004:ar:-"]);
+    assert.deepEqual(back.units.map((u) => `${u.id}:${u.lang}:${u.quran ? "Q" : "-"}`), ["u001:en:-", "u002:ar:Q", "u003:en:-", "u004:ar:-"]);
     assert.equal(back.units[1].text, units[1].text, "the Quran text is not masked and not changed by the round trip");
     assert.equal(RV.renderReview(back.units, meta(Lx)), text);
   });
@@ -193,9 +192,9 @@ await test("without any verse there is no credit line and no ﴿ ﴾; a person m
 });
 await test("the text of a verse is NEVER masked, while other kept Arabic still is (…)", () => {
   const Lx = L.resolveLangs("en", "ar");
-  const units = [{ id: "u001", lang: "ar", start: 0, end: 3, text: "كلام عادي هنا", uncertain: false }, { id: "u002", lang: "ar", start: 4, end: 8, text: noBasmala(verse(112, 1)), quran: { ref: "112:1" }, uncertain: false }];
+  const units = [{ id: "u001", lang: "ar", start: 0, end: 3, text: "كلام عادي هنا", uncertain: false }, { id: "u002", lang: "ar", start: 4, end: 8, text: noBasmala(verse(112, 1)), quran: { partial: false }, uncertain: false }];
   const text = RV.renderReview(units, meta(Lx));
-  assert.match(text, /\] AR\s*\| …/); assert.ok(text.includes(`] QR  | ﴿112:1﴾ ${noBasmala(verse(112, 1))}`), text);
+  assert.match(text, /\] AR\s*\| …/); assert.ok(text.includes(`] QR  | ${noBasmala(verse(112, 1))}`), text);
 });
 
 // ---- step 1 with the fake engine --------------------------------------------------------------------
@@ -215,9 +214,9 @@ await test("Arabic ignored: the recitation in the high tone becomes a QR line wi
   await withArabic("قل هو الله احد", async () => {
     const job = jobsMod.createJob(makeSource("a1.wav"));
     const r = await transcribeJob({ job, settings: sett({ dubLang: "en", ignoreLang: "ar" }) });
-    assert.deepEqual(job.langs, { dub: "en", ignore: "ar" }); assert.equal(r.stats.quran, 1); assert.deepEqual(r.stats.quranRefs, ["112:1"]); assert.equal(r.stats.quranBack, 0);
+    assert.deepEqual(job.langs, { dub: "en", ignore: "ar" }); assert.equal(r.stats.quran, 1); assert.equal(r.stats.quranRefs, undefined, "no verse numbers in the statistics"); assert.equal(r.stats.quranBack, 0);
     const review = fs.readFileSync(jobsMod.jobPath(job, "review.txt"), "utf8");
-    assert.ok(review.includes(`﴿112:1﴾ ${noBasmala(verse(112, 1))}`), review); assert.ok(review.includes(Q.QURAN_CREDIT));
+    assert.ok(review.includes(`QR  | ${noBasmala(verse(112, 1))}`) || review.includes(`QR? | ${noBasmala(verse(112, 1))}`), review); assert.ok(review.includes(Q.QURAN_CREDIT));
     assert.ok(!r.warnings.some((w) => /NOT kept/.test(w)));
   });
 });
@@ -237,7 +236,7 @@ await test("only the verses are kept (nothing else ignored): the engine still li
       const r = await transcribeJob({ job, settings: sett({ dubLang: "en", ignoreLang: "off", ignoreQuran: true }) });
       assert.deepEqual(job.langs, { dub: "en", ignore: "off", quran: true }); assert.equal(r.stats.quran, 1); assert.equal(r.stats.quranBack, 0);
       const review = fs.readFileSync(jobsMod.jobPath(job, "review.txt"), "utf8");
-      assert.match(review, /\] QR\??\s*\| ﴿112:1﴾/); assert.match(review, /\] EN\s*\| This is English/);
+      assert.match(review, /\] QR\??\s*\| قُلْ هُوَ/); assert.match(review, /\] EN\s*\| This is English/);
       const langs = fs.readFileSync(argsLog, "utf8").trim().split("\n").map((l) => JSON.parse(l)).map((a) => a[a.indexOf("--language") + 1]).filter(Boolean);
       assert.ok(langs.includes("ar") && langs.includes("en"), `passes were forced to: ${langs}`);
     });
@@ -257,7 +256,7 @@ await test("the step-1 report and the final line mention the verses", () => {
   assert.match(FL.transcribeDone({ ...base, quran: 2 }).text, /2 Quranic verse passages kept \(QR\)/); assert.match(FL.transcribeDone({ ...base, quran: 1 }).text, /1 Quranic verse passage kept \(QR\)/);
   assert.doesNotMatch(FL.transcribeDone(base).text, /Quranic/);
   const stages = read("src", "workflow", "stages.js");
-  assert.match(stages, /Quranic verses recognised/); assert.match(stages, /QURAN_CREDIT/);
+  assert.match(stages, /Quranic recitation recognised/); assert.doesNotMatch(stages, /quranRefs/); assert.match(stages, /QURAN_CREDIT/);
 });
 
 // ---- the three language questions -------------------------------------------------------------------
@@ -265,7 +264,7 @@ console.log("the three language questions");
 await test("question 1 lists the languages that can be dubbed (each with its accuracy), and nothing else", () => {
   const c = LQ.audioLanguageChoices();
   assert.deepEqual(c.map((x) => x.value), L.LANGUAGES.map((l) => l.code)); assert.ok(c.every((x) => /\(\w+\) — /.test(x.name)));
-  assert.ok(c.some((x) => x.value === "en")); assert.ok(!c.some((x) => x.value === "ar"), "Arabic is not offered as a dubbed language (its recognition error is above the limit)");
+  assert.ok(c.some((x) => x.value === "en")); assert.ok(c.some((x) => x.value === "ar"), "Arabic is offered as a language to dub (it is needed for lectures), with a warning about its error rate");
 });
 await test("question 3 lists the Quranic verses first, then nothing, then the languages that can be kept; the target (and the dubbed language) are never offered", () => {
   const c = LQ.keepChoices("en", ["ur"]);

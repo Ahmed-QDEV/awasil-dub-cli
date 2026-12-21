@@ -118,7 +118,10 @@ export function instructionsFor(L = null) {
   if (L) {
     t = t.replaceAll("English", L.dubName);
     const marker = recordingMarker(L);
-    if (L.off) {
+    if (L.off && L.quran) {
+      // v1.6.0: nothing is ignored, but the recognised Quranic recitation stays in the video as recorded and is shown to the AI between the lines (it also covers Arabic that is itself dubbed)
+      t = t.replace('">>> ARABIC RECITATION". That is a recording of Arabic that stays', `">>> ${marker}". That is a recording of the Quran being recited that stays`).replace("(with the Arabic recording, if one follows)", "(with the Quranic recitation, if one follows)");
+    } else if (L.off) {
       t = t.replace(/Between some lines you will see[^\n]*\n\n/, "").replace(" (with the Arabic recording, if one follows)", "").replace(' Never output the ">>>" lines.', "");
     } else {
       t = t.replace('">>> ARABIC RECITATION". That is a recording of Arabic that stays', `">>> ${marker}". That is a recording in ${L.ignoreName} that stays`).replace("(with the Arabic recording, if one follows)", `(with the ${L.ignoreName} recording, if one follows)`);
@@ -127,7 +130,7 @@ export function instructionsFor(L = null) {
   return fillTarget(t, target);
 }
 /** The label shown to the AI in place of a kept recording. */
-export const recordingMarker = (L) => (!L || (L.dub === "en" && L.ignore === "ar") ? "ARABIC RECITATION" : `${String(L.ignoreName).toUpperCase()} SPEECH`);
+export const recordingMarker = (L) => (!L || (L.dub === "en" && L.ignore === "ar") ? "ARABIC RECITATION" : L.off ? "QURANIC RECITATION" : `${String(L.ignoreName).toUpperCase()} SPEECH`);
 
 export function renderRequest(partItems, { partIndex = 1, partCount = 1, L = null, shortSec = 0 } = {}) {
   const out = [instructionsFor(L), ""];
