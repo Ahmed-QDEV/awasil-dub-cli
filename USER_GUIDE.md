@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.6.0)
+# Awasil Dub CLI — User Guide (v1.6.1)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -179,7 +179,7 @@ This is the complete **Awasil Captions** tool with all its rules (from its versi
 - *Arabic appears cut up/reversed in the terminal*: it is only the terminal's display; the resulting video is sound.
 
 ## Lip-sync (the first option in the stage 4 menu — Video editing; optional)
-Lip-sync services charge by the minute and redraw the mouth; Urdu alone needs that. In the main menu → 4 (Video editing) choose the **first option "Lip-sync a dubbed video"** (1.0.0; it used to be hidden at the end of part 4 so you did not find it, and it is still available there too) and choose the finished dub from the job list, and then there are the options: **lip-sync on this computer, free (Wav2Lip)** · **send automatically to a service (API)** · **export for manual sending** · **put the clips back into the video**.
+Lip-sync services charge by the minute and redraw the mouth; Urdu alone needs that. In the main menu → Video editing choose the **first option "Lip-sync a dubbed video"** (1.0.0; it used to be hidden at the end of part 4 so you did not find it, and it is still available there too) and choose the finished dub from the job list, and then there are the options: **lip-sync on this computer, free (Wav2Lip)** · **send automatically to a service (API)** · **export for manual sending** · **put the clips back into the video**.
 
 ### Wav2Lip on this computer (free)
 Wav2Lip is not an online service: the tool installs it on your computer and runs it, and nothing is uploaded (its code, a separate Python environment, its packages and its weights with a check of their fingerprint, then the clips are put back into the video). On a processor without a graphics card it is slow (the speed was not measured, so the first clip is the test). Its licence limits commercial use.
@@ -265,7 +265,7 @@ From Settings choose "Language to dub INTO" (see "Choosing the target language a
 
 ## New in 1.3.0
 
-- **Main menu, fifth entry: “Do it all automatically”.** First time: *Set it up (once)*. The tool checks every translation and voice service live and lets you pick among the ones that answered; you also choose lip-sync (none / Wav2Lip on this computer / a lip-sync service that is ready). The plan is saved. Afterwards: *Run now* asks for the video path and one confirmation. Before it starts it checks everything again; if a local model is missing it downloads it first; it prints **“Everything is ready”** or the ⚠ lines that say what to fix — and then runs by itself. A service whose key cannot be proven (for example one with no free test call) is not accepted. A lip-sync service is used only when its price is known and at most `autoMaxUsd` (default 10). Lines marked `?` are counted at the end: nobody reviewed them. The automatic mode uses an API voice; a local voice model is not part of it.
+- **Main menu, first entry: “Do everything automatically”.** First time: *Set it up (once)*. The tool checks every translation and voice service live and lets you pick among the ones that answered; you also choose lip-sync (none / Wav2Lip on this computer / a lip-sync service that is ready). The plan is saved. Afterwards: *Run now* asks for the video path and one confirmation. Before it starts it checks everything again; if a local model is missing it downloads it first; it prints **“Everything is ready”** or the ⚠ lines that say what to fix — and then runs by itself. A service whose key cannot be proven (for example one with no free test call) is not accepted. A lip-sync service is used only when its price is known and at most `autoMaxUsd` (default 10). Lines marked `?` are counted at the end: nobody reviewed them. The automatic mode uses an API voice; a local voice model is not part of it.
 - **Nothing is replaced or deleted.** See the README. The “Put the lip-synced clips back” question is gone; the result is built automatically and never overwrites another video.
 - **Lip-sync again.** Same settings → the tool says the same result is expected and asks before repeating. Changed settings → a new version is made at once. The earlier version stays.
 - **Settings by step.** (Since 1.5.5 one open list with headings — see below.) The red entry at the end destroys the tool.
@@ -358,7 +358,7 @@ The same rules hold as for the file way: total deletion of the tool is not possi
 
 ## The map of the automatic mode (new in 1.5.4)
 
-Main menu → **Do it all automatically** → *Run now*: after you choose the video, the tool prints **the plan as a map** — each step with a short name, in order, and a **🔑** beside every step that is sent to an online service (translation, an API voice, a lip-sync service) and so needs your key. Steps done on this computer carry no key. The **last confirmation comes immediately under the map**, so you see exactly what will run before you say yes.
+Main menu → **Do everything automatically** → *Run now*: after you choose the video, the tool prints **the plan as a map** — each step with a short name, in order, and a **🔑** beside every step that is sent to an online service (translation, an API voice, a lip-sync service) and so needs your key. Steps done on this computer carry no key. The **last confirmation comes immediately under the map**, so you see exactly what will run before you say yes.
 
 ## The three questions at the start (new in 1.5.5)
 

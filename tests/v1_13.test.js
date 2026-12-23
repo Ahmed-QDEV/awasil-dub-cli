@@ -55,7 +55,7 @@ await test("a language cannot be ignored next to itself: dub ar + ignore ar mean
   assert.equal(L.resolveLangs("ar", "off").off, true);
 });
 await test("the questions: Arabic is in the list of question 1 and not in the list of question 3 when it is the dubbed language; a clash falls back to the verses; the explanation adds the Arabic line", () => {
-  assert.ok(LQ.audioLanguageChoices().some((c) => c.value === "ar" && /offered although above/.test(c.name)));
+  assert.ok(LQ.audioLanguageChoices().some((c) => c.value === "ar" && /check the text carefully/.test(c.name) && /words may be wrong/.test(c.hint)));
   assert.ok(!LQ.keepChoices("ar").some((c) => c.value === "ar")); assert.ok(LQ.keepChoices("en").some((c) => c.value === "ar"));
   assert.equal(LQ.keepAfterClash("ar"), LQ.KEEP_QURAN); assert.equal(LQ.keepAfterClash("en"), LQ.KEEP_NOTHING);
   assert.equal(LQ.quranExplain("en"), LQ.QURAN_EXPLAIN); assert.equal(LQ.quranExplain("ar").length, LQ.QURAN_EXPLAIN.length + 1); assert.match(LQ.quranExplain("ar").at(-1), /inside a sentence is split/);

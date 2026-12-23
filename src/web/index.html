@@ -20,15 +20,20 @@
   button:hover { background:#2b3542; } button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
   #copy, #save { font:13px system-ui, sans-serif; }
-  #log { flex:1; overflow:auto; padding:12px 16px; white-space:pre-wrap; word-break:break-word; }
+  #log { flex:1; min-height:80px; overflow:auto; padding:12px max(16px, calc((100% - 820px) / 2)); white-space:pre-wrap; word-break:break-word; }
   #log div { min-height:1.5em; }
   .title { color:var(--cyan); font-weight:700; margin-top:.4em; } .banner { color:var(--cyan); font-weight:700; }
   .info, .clock, .hint { color:var(--dim); } .ok, .final-ok { color:var(--green); } .final-ok, .final-warn { font-weight:700; }
   .warn, .final-warn, .cmd { color:var(--yellow); } .err { color:var(--red); } .cpu { color:var(--cyan); } .ram { color:var(--mag); } .gpu { color:var(--green); }
   .ask { color:var(--fg); font-weight:600; margin-top:.3em; } .answer { color:var(--cyan); }
   #status { padding:2px 16px; color:var(--dim); min-height:1.5em; }
-  #prompt { background:var(--panel); border-top:1px solid var(--line); padding:12px 16px; max-height:55vh; overflow:auto; display:none; }
-  #prompt .q { font-weight:700; margin-bottom:8px; white-space:pre-wrap; }
+  #prompt { background:var(--panel); border-top:1px solid var(--line); padding:0 max(16px, calc((100% - 820px) / 2)) 12px; max-height:68vh; overflow:auto; display:none; font-family:system-ui, sans-serif; }
+  #prompt .top { position:sticky; top:0; background:var(--panel); padding:12px 0 8px; z-index:1; }
+  #prompt .q { font-weight:700; white-space:pre-wrap; }
+  #prompt .find { width:100%; margin-top:8px; }
+  .opt { scroll-margin-top:110px; }
+  .opt .t { display:block; } .opt .h { display:block; color:var(--dim); font-size:13px; line-height:1.4; }
+  .opt[hidden], .hd[hidden], .more[hidden] { display:none; }
   .opts { display:flex; flex-direction:column; gap:4px; }
   .hd { margin:12px 0 2px; font-size:12px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); font-weight:600; } .hd:first-child { margin-top:0; }
   .opt { text-align:left; display:flex; gap:10px; width:100%; background:#1d242e; }
@@ -99,17 +104,40 @@ function closeAsk() { ask = null; promptEl.style.display = "none"; promptEl.text
 
 function openAsk(a) {
   ask = a; sel = a.type === "menu" ? (a.def || 0) : 0; promptEl.textContent = ""; promptEl.style.display = "block";
-  const q = document.createElement("div"); q.className = "q"; q.textContent = a.message; promptEl.appendChild(q);
+  const top = document.createElement("div"); top.className = "top"; const q = document.createElement("div"); q.className = "q"; q.textContent = a.message; top.appendChild(q); promptEl.appendChild(top);
   const errm = document.createElement("div"); errm.className = "err-msg";
   if (a.type === "menu") {
     const box = document.createElement("div"); box.className = "opts";
+    const parts = []; let group = 0, moreBtn = null, open = a.choices[sel] && a.choices[sel].more;
     a.choices.forEach((c, i) => {
-      if (c.heading) { const h = document.createElement("div"); h.className = "hd"; h.textContent = c.heading; box.appendChild(h); }
+      let h = null;
+      if (c.heading) { h = document.createElement("div"); h.className = "hd"; h.textContent = c.heading; box.appendChild(h); group++; }
+      if (c.more && !moreBtn) { moreBtn = document.createElement("button"); moreBtn.className = "more"; moreBtn.textContent = "Show all " + a.choices.filter((x) => x.more).length + " ▾"; box.appendChild(moreBtn); }
       const b = document.createElement("button"); b.className = "opt" + (c.danger ? " danger" : "") + (i === sel ? " sel" : ""); b.dataset.i = i;
-      const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + "."; const t = document.createElement("span"); t.textContent = c.name;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + "."; const t = document.createElement("span"); const name = document.createElement("span"); name.className = "t"; name.textContent = c.name; t.appendChild(name);
+      if (c.hint) { const s = document.createElement("span"); s.className = "h"; s.textContent = c.hint; t.appendChild(s); }
       b.append(n, t); b.onclick = () => send(i); box.appendChild(b);
+      parts.push({ c, b, h, group });
     });
-    promptEl.appendChild(box); markSel(true);
+    // v1.6.1: a long list can be searched; entries marked "more" stay folded until asked for or searched
+    const filter = (text) => {
+      const want = text.trim().toLowerCase(); const seen = new Set();
+      parts.forEach((p) => {
+        const back = p.c.name.startsWith("←");
+        const show = want ? back || (p.c.name + " " + (p.c.hint || "")).toLowerCase().includes(want) : open || !p.c.more;
+        p.b.hidden = !show; if (show && !back) seen.add(p.group);
+      });
+      if (moreBtn) moreBtn.hidden = !!want || open;
+      parts.forEach((p) => { if (p.h) p.h.hidden = !seen.has(p.group) && !(moreBtn && !moreBtn.hidden && parts.some((x) => x.group === p.group && x.c.more)); });
+    };
+    if (moreBtn) moreBtn.onclick = () => { open = true; filter(""); };
+    if (a.choices.length > 15) {
+      const find = document.createElement("input"); find.type = "text"; find.className = "find"; find.placeholder = "Search …"; find.autocomplete = "off";
+      find.oninput = () => { filter(find.value); const first = parts.findIndex((p) => !p.b.hidden); if (first >= 0) { sel = first; promptEl.querySelectorAll(".opt").forEach((b, i) => b.classList.toggle("sel", i === sel)); } };
+      find.onkeydown = (e) => { if (e.key === "Enter" && !parts[sel].b.hidden) send(sel); };
+      top.appendChild(find);
+    }
+    promptEl.appendChild(box); filter(""); promptEl.scrollTop = 0; markSel(sel > 0);
   } else if (a.type === "confirm") {
     const row = document.createElement("div"); row.className = "row";
     const yes = document.createElement("button"), no = document.createElement("button");
@@ -130,6 +158,7 @@ function openAsk(a) {
     inp.focus(); inp.select();
   }
   promptEl.appendChild(errm);
+  if (a.type !== "menu" || sel === 0) promptEl.scrollTop = 0;
 }
 function markSel(scroll) {
   promptEl.querySelectorAll(".opt").forEach((b, i) => { b.classList.toggle("sel", i === sel); if (i === sel && scroll) b.scrollIntoView({ block: "nearest" }); });
@@ -138,8 +167,9 @@ function markSel(scroll) {
 document.addEventListener("keydown", (e) => {
   if (!ask || ask.type !== "menu" || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey) return;
   const n = ask.choices.length;
-  if (e.key === "ArrowDown") { sel = (sel + 1) % n; markSel(true); e.preventDefault(); }
-  else if (e.key === "ArrowUp") { sel = (sel - 1 + n) % n; markSel(true); e.preventDefault(); }
+  const step = (d) => { const b = promptEl.querySelectorAll(".opt"); for (let k = 0; k < n; k++) { sel = (sel + d + n) % n; if (!b[sel].hidden) break; } markSel(true); };
+  if (e.key === "ArrowDown") { step(1); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { step(-1); e.preventDefault(); }
   else if (e.key === "Home") { sel = 0; markSel(true); } else if (e.key === "End") { sel = n - 1; markSel(true); }
   else if (e.key === "Enter") { send(sel); e.preventDefault(); }
   else if (/^[0-9]$/.test(e.key)) { digitBuf += e.key; clearTimeout(digitTimer); digitTimer = setTimeout(() => (digitBuf = ""), 700); const k = Number(digitBuf) - 1; if (k >= 0 && k < n) { sel = k; markSel(true); } }

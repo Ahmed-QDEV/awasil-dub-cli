@@ -50,13 +50,15 @@ const API_FIELDS = [
 
 /** The entries of "API automation" — in the open Settings list since 1.5.5 (the same questions as before). */
 function apiEntries(s) {
+  const saved = KEY_PROVIDERS.filter((p) => hasKey(p));
+  const by = (table, id) => (id ? table[id]?.label || id : "ask each time");
   return [
-    { name: `Save / change an API key   [${KEY_PROVIDERS.map((p) => `${p} ${hasKey(p) ? "✔" : "✖"}`).join("  ")}]`, value: "api-key" },
-    { name: `Translation provider: ${s.translateProvider || "ask each time"}`, value: "api-tp" },
-    { name: `Voice provider: ${s.ttsProvider || "ask each time"}`, value: "api-vp" },
-    { name: `Fish Audio model: ${s.fishModel}  (the FREE one is s2.1-pro-free)`, value: "api-fishmodel" },
-    { name: "Fish Audio on THIS computer: commands / download the model", value: "api-fishlocal" },
-    { name: "Models, voices, regions …", value: "api-adv" },
+    { name: "Keys for online services", value: "api-key", hint: saved.length ? `Saved: ${saved.join(", ")}` : "None saved; only online services need one" },
+    { name: `Who translates: ${by(TRANSLATE_PROVIDERS, s.translateProvider)}`, value: "api-tp" },
+    { name: `Who speaks the dub: ${by(TTS_PROVIDERS, s.ttsProvider)}`, value: "api-vp" },
+    { name: `Fish Audio plan: ${s.fishModel === "s2.1-pro-free" ? "free" : s.fishModel === "s2.1-pro" ? "PAID" : s.fishModel}`, value: "api-fishmodel" },
+    { name: "Run Fish Audio on this computer", value: "api-fishlocal", hint: "Shows the commands, or downloads the model" },
+    { name: "Advanced: model names, voice ids, regions", value: "api-adv" },
   ];
 }
 async function handleApi(c, s) {
@@ -194,8 +196,8 @@ async function engineMenu() {
     if (c === "back") return;
     if (c === "engine") {
       const e = await askMenu("Which engine?", [
-        { name: `Seed-VC — the original choice. Large (${sizeText("seedvc")}); an NVIDIA graphics card is recommended, on the processor it can be very slow`, value: "seedvc" },
-        { name: `MeanVC2 — small (${sizeText("meanvc2")}) and made to be fast; runs on the processor. How well it does with Urdu has not been tested here`, value: "meanvc2" },
+        { name: "Large — needs an NVIDIA card to be quick", value: "seedvc", hint: `Seed-VC (the original choice), ${sizeText("seedvc")}; very slow on the processor` },
+        { name: "Small and fast — runs on the processor", value: "meanvc2", hint: `MeanVC2, ${sizeText("meanvc2")}; not tested with Urdu` },
         { name: "← Cancel", value: null },
       ], mv ? 1 : 0);
       if (e) saveSettings({ voiceEngine: e });
@@ -253,14 +255,15 @@ async function diskMenu() {
 /** v1.0.0: how the dub is mixed and how the Urdu is made to fit — the defaults of the questions asked at the start of step 3. */
 /** The entries of "Dubbing style and fitting" — in the open Settings list since 1.5.5. */
 function fittingEntries(s) {
+  const style = s.mixStyle === "natgeo" ? ["National Geographic", "The original stays faint under the Urdu"] : s.mixStyle === "news" ? ["News", "The original is almost silent under the Urdu"] : ["Standard", "The English is removed"];
   return [
-    { name: `Dubbing style: ${s.mixStyle === "natgeo" ? "National Geographic (the original stays faint under the Urdu; −24 LKFS)" : s.mixStyle === "news" ? "News (the original almost silent under the Urdu)" : "Standard (the English is removed)"}`, value: "fit-style" },
-    { name: `National Geographic numbers: original ${s.natgeoBackgroundLu} LU below the Urdu · final loudness ${s.natgeoTargetLufs} LUFS · true peak ≤ ${s.natgeoTruePeakDb} dBTP`, value: "fit-natgeo" },
-    { name: `Slow the picture where the Urdu does not fit at the cap: ${s.videoSlow === false ? "NO" : `YES, never below ×${s.videoSlowMin}`}`, value: "fit-slow" },
-    { name: `Borrow silence as the last resort (up to half of the shorter silence, then half of the other): ${s.silenceBorrow === false ? "NO" : "YES"}`, value: "fit-borrow" },
-    { name: `Join stretches closer than ${s.joinGapSec}s into one line (one translation, one voice take; 0 = off; at most ${s.joinMaxLines} stretches / ${s.joinMaxSec}s)`, value: "fit-join" },
-    { name: `Shorten the voice's own pauses (commas, full stops) before speeding it up: ${s.squeezePauses === false ? "NO" : `YES (never below ${s.pauseFloorSec}s)`}`, value: "fit-squeeze" },
-    { name: `Short lines the AI may merge with a neighbour: spoken in ≤ ${s.shortLineSec}s, silence between ≤ ${s.mergeMaxGapSec}s`, value: "fit-short" },
+    { name: `Dubbing style: ${style[0]}`, value: "fit-style", hint: style[1] },
+    { name: "National Geographic sound levels", value: "fit-natgeo", hint: `Used by that style only: original ${s.natgeoBackgroundLu} LU lower · ${s.natgeoTargetLufs} LUFS · peak ${s.natgeoTruePeakDb} dBTP` },
+    { name: `Slow the picture if a sentence is too long: ${s.videoSlow === false ? "NO" : "YES"}`, value: "fit-slow", ...(s.videoSlow === false ? {} : { hint: `Never below ×${s.videoSlowMin}` }) },
+    { name: `Use nearby silence as a last resort: ${s.silenceBorrow === false ? "NO" : "YES"}`, value: "fit-borrow", hint: "Lets a long sentence run into the pause beside it" },
+    { name: `Join phrases closer than ${s.joinGapSec}s`, value: "fit-join", hint: `One translation and one voice take (up to ${s.joinMaxLines} phrases, ${s.joinMaxSec}s; 0 = off)` },
+    { name: `Shorten the voice's pauses before speeding up: ${s.squeezePauses === false ? "NO" : "YES"}`, value: "fit-squeeze", ...(s.squeezePauses === false ? {} : { hint: `Never below ${s.pauseFloorSec}s` }) },
+    { name: `Let the AI merge very short lines`, value: "fit-short", hint: `Lines up to ${s.shortLineSec}s, with at most ${s.mergeMaxGapSec}s between them` },
   ];
 }
 async function handleFitting(c, s) {
@@ -325,31 +328,31 @@ async function destroyTool() {
 function settingsEntries(s, st) {
   st.disk ??= totals(listComponents(s)); // the sizes are measured once per visit and again after a change (measuring a Python environment takes a moment)
   const list = [
-    { name: `Language of the recording (translated and dubbed): ${langName(s.dubLang)} [${s.dubLang}]`, value: "dublang" },
-    { name: `Language to dub INTO (target): ${targetSummary(s)}`, value: "targetlang" },
-    { name: `Kept exactly as recorded, not dubbed: ${keepSummary(s)}`, value: "ignorelang" },
-    { name: `Languages the chosen voice model speaks (${s.targetEngine === "api" ? "asked from the service" : "free local engine"})`, value: "modellangs" },
+    { name: `Language of the recording: ${langName(s.dubLang)}`, value: "dublang" },
+    { name: `Language to dub INTO: ${targetSummary(s)}`, value: "targetlang" },
+    { name: `Kept as recorded: ${keepSummary(s)}`, value: "ignorelang" },
+    { name: "Which languages can the chosen voice speak?", value: "modellangs" },
     ...apiEntries(s),
     { name: `Make the Urdu sound like the speaker: ${{ ask: "ask me once per run", on: "ON", off: "OFF" }[s.voiceConvert] || s.voiceConvert}${s.voiceRefFile ? " · own reference sample" : ""}`, value: "vc" },
-    { name: `Saved voices for the voice copy: ${listVoices(config.voices.dir).length} saved${s.voiceProfile ? ` · used every time: ${s.voiceProfile}` : ""}`, value: "voices" },
+    { name: `Saved voices: ${listVoices(config.voices.dir).length}${s.voiceProfile ? ` · always use ${s.voiceProfile}` : ""}`, value: "voices" },
     ...fittingEntries(s),
-    { name: `Pauses: ${s.pauseBetweenSec}s between sentences · ${s.pauseBeforeRecitationSec}s before the recitation · ${s.pauseAfterRecitationSec}s after it`, value: "pauses" },
-    { name: `Speed-up cap when fitting: ×${s.tempoCap}`, value: "cap" },
-    { name: `Voice-copy engine: ${s.voiceEngine === "meanvc2" ? "MeanVC2" : "Seed-VC"}`, value: "engine" },
-    { name: `edge-tts voice for the helper script: ${voiceFor(s.targetLang, s.ttsVoice)}`, value: "voice" },
-    { name: `Big-block size: ${s.blockChars} characters per block  (smaller = more blocks)`, value: "block" },
-    { name: `Finding the cuts by listening (Whisper): ${s.blockUseAsr ? "ON" : "OFF — pauses + text length only"}, model ${s.blockSplitModel}`, value: "blockasr" },
-    { name: `Vocabulary hint (used only when the dubbed language is English): ${s.vocabulary ? s.vocabulary.slice(0, 34) + "…" : "(off)"}`, value: "vocab" },
-    { name: `Extra phrases to keep in the original voice (the Salam greeting is always kept): ${s.keepPhrases || "(none)"}`, value: "keep" },
-    { name: `Silence level: ${s.silenceAuto !== false ? "AUTOMATIC (fits each recording)" : s.silenceDb + " dB (fixed)"}`, value: "db" },
-    { name: `Text model: ${s.whisperModel}  (large-v3 = most accurate, the default · medium = faster)`, value: "model" },
-    { name: `Language-detection model: ${s.detectModel}  (runs on every chunk — medium is faster than large-v3)`, value: "detect" },
-    { name: `Wav2Lip picture quality: ${qualityOf(s).label.split(" — ")[0]}`, value: "w2lq" },
-    { name: `Wav2Lip face enhancement (GFPGAN — NOT recommended for human faces: waxy skin; slow): ${enhanceLevelOf(s) === "off" ? "OFF" : enhanceLevelOf(s)}`, value: "w2le" },
-    { name: "Check everything (installed parts, internet, APIs, keys, disk space)", value: "check" },
-    { name: "Update the tool (looks on GitHub, shows what would change, replaces only the changed files after you agree; old files are kept)", value: "update" },
+    { name: "Pauses around sentences and recitation", value: "pauses", hint: `${s.pauseBetweenSec}s between sentences · ${s.pauseBeforeRecitationSec}s before the recitation · ${s.pauseAfterRecitationSec}s after` },
+    { name: `Fastest the voice may be sped up: ×${s.tempoCap}`, value: "cap" },
+    { name: `How the speaker's voice is copied: ${s.voiceEngine === "meanvc2" ? "small and fast" : "large, best with an NVIDIA card"}`, value: "engine", hint: s.voiceEngine === "meanvc2" ? "MeanVC2" : "Seed-VC" },
+    { name: "Voice for making the audio yourself", value: "voice", hint: `Used by the helper script (edge-tts): ${voiceFor(s.targetLang, s.ttsVoice)}` },
+    { name: `Text per voice block: ${s.blockChars} characters`, value: "block", hint: "Smaller = more blocks" },
+    { name: `Find sentence cuts by listening: ${s.blockUseAsr ? "ON" : "OFF"}`, value: "blockasr", hint: s.blockUseAsr ? `More reliable; model ${s.blockSplitModel}` : "Cuts by pauses and text length only" },
+    { name: "Words to spell correctly", value: "vocab", hint: s.vocabulary ? `English recordings only: ${s.vocabulary.slice(0, 34)}…` : "Off" },
+    { name: "Extra phrases to keep in the original voice", value: "keep", hint: s.keepPhrases || "None (the Salam greeting is always kept)" },
+    { name: `How silence is detected: ${s.silenceAuto !== false ? "automatic" : `fixed at ${s.silenceDb} dB`}`, value: "db" },
+    { name: `Transcription accuracy: ${s.whisperModel === "large-v3" ? "highest" : s.whisperModel === "medium" ? "faster, less accurate" : s.whisperModel}`, value: "model", hint: `Model ${s.whisperModel}` },
+    { name: `Recognising which language is spoken: ${s.detectModel === "large-v3" ? "most accurate" : s.detectModel === "medium" ? "faster" : s.detectModel}`, value: "detect", hint: `Model ${s.detectModel}; runs on every piece of audio` },
+    { name: `Lip-sync picture quality: ${qualityOf(s).label.split(" — ")[0]}`, value: "w2lq" },
+    { name: `Sharpen the face after lip-sync: ${enhanceLevelOf(s) === "off" ? "OFF" : enhanceLevelOf(s)}`, value: "w2le", hint: "Not recommended: skin looks waxy, and it is slow (GFPGAN)" },
+    { name: "Check that everything is ready", value: "check", hint: "Installed parts, internet, keys, disk space" },
+    { name: "Update the tool", value: "update", hint: "Shows what would change first; old files are kept" },
     { name: `Downloads and disk space  ${gray(totalsShort(st.disk))}`, value: "disk" },
-    { name: `Recommended computer (estimates)  ${gray(`this one: ${levelOf(machineInfo()).replace("below", "BELOW the minimum")}`)}`, value: "specs" },
+    { name: `Recommended computer  ${gray(`this one: ${levelOf(machineInfo()).replace("below", "BELOW the minimum")}`)}`, value: "specs" },
   ];
   return Object.fromEntries(list.map((e) => [e.value, e]));
 }
@@ -425,9 +428,11 @@ async function settingsMenu() {
   }
 }
 
-function menuLangs() {
+/** v1.6.1: what stays as recorded, under "Transcribe" (nothing to say when the whole recording is dubbed). */
+function keptHint() {
   const L = settingsLangs(getSettings());
-  return L.off ? `${L.dubName} — the whole recording` : `${L.dubName} + ${L.ignoreName}`;
+  const kept = [L.off ? "" : L.ignoreName, L.quran ? "Quranic verses" : ""].filter(Boolean);
+  return kept.length ? `Kept as recorded: ${kept.join(" and ")}` : "";
 }
 
 /** `options.captions` (tests only) replaces parts of STEP 4 "Video editing": io / settingsStore / deps / hooks. */
@@ -457,12 +462,12 @@ export async function main(options = {}) {
   }
   for (;;) {
     const c = await askMenu("What do you want to do?", [
-      { name: `Transcribe a video  (${menuLangs()}, each in its own language)`, value: "1" },
-      { name: "Review / edit the transcript  (then the translation request is built)", value: "2" },
-      { name: "I have the Urdu translation → make the Urdu audio", value: "3" },
-      { name: "Text to voice  (speak any text — no video, no transcription needed)", value: "t" },
-      { name: "Video editing  (lip-sync, captions, translated captions, short clips)", value: "4" },
-      { name: "Do it all automatically  (set up once, then only the video — runs by itself when everything is ready)", value: "5" },
+      { name: "Do everything automatically", value: "5", hint: "You choose the video; it runs by itself once everything is ready" },
+      { name: `Transcribe a video — spoken: ${settingsLangs(getSettings()).dubName}`, value: "1", ...(keptHint() ? { hint: keptHint() } : {}) },
+      { name: "Review / edit the transcript", value: "2", hint: "Then the translation request is built" },
+      { name: "I have the Urdu translation", value: "3", hint: "Makes the Urdu audio from it" },
+      { name: "Text to voice", value: "t", hint: "Reads any text aloud; no video needed" },
+      { name: "Video editing", value: "4", hint: "Lip-sync, captions, short clips" },
       { name: "Settings", value: "s" },
       { name: "Quit", value: "q" },
     ]);

@@ -49,7 +49,7 @@ await test("the picker: the free local languages first (Urdu, the tested one, at
   for (const code of C.LOCAL_LANGS) assert.ok(e.some((x) => x.kind === "api" && x.code === code), `${code} is in the API group as well`);
   assert.ok(e.filter((x) => x.kind === "api").length >= 85);
   for (const x of e) assert.equal(C.entryLabel(x).includes("🔑"), x.kind === "api");
-  assert.match(C.entryLabel(e[0]), /free, on this computer.*tested/); assert.match(C.entryLabel(e[0]), /^Urdu \[ur\]/);
+  assert.equal(C.entryLabel(e[0]), "Urdu — tested");
   const names = e.filter((x) => x.kind === "api").map((x) => x.name); assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), "API languages by name");
 });
 await test("languageLines: the count, where the list comes from, and a warning when the list may be shorter than the real one", () => {

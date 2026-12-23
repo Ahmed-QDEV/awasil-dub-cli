@@ -27,7 +27,7 @@ Write exactly one JSON object. Wait until `state.json` shows `"busy": false` bef
 | `action` | Fields | What it does |
 |---|---|---|
 | `check` | — | Live check of everything: programs, local models, API keys (a real call), disk. Result: ✔ ready / ⚠ what to fix. **Always do this first.** |
-| `dub` | `file` (full path); optional `translateProvider`, `voiceProvider`, `lipsync` (`none` \| `wav2lip` \| `service`), `lipsyncProvider` | The whole job unattended: transcribe → translate → Urdu voice → dub → optional lip-sync. Runs only when `check` says everything is ready; downloads missing local models first. Without the optional fields it uses the plan the person saved in the tool (main menu 5); with no saved plan you must give `translateProvider` and `voiceProvider` (for example `"deepseek"`, `"elevenlabs"`). |
+| `dub` | `file` (full path); optional `translateProvider`, `voiceProvider`, `lipsync` (`none` \| `wav2lip` \| `service`), `lipsyncProvider` | The whole job unattended: transcribe → translate → Urdu voice → dub → optional lip-sync. Runs only when `check` says everything is ready; downloads missing local models first. Without the optional fields it uses the plan the person saved in the tool (main menu, "Do everything automatically"); with no saved plan you must give `translateProvider` and `voiceProvider` (for example `"deepseek"`, `"elevenlabs"`). |
 | `get-settings` | — | Returns all settings and which API keys are saved (never the keys). |
 | `set-settings` | `settings`: `{ "name": value }` | Changes settings. Names and kinds of value must match `get-settings`. `settingsVersion` cannot be changed. |
 | `set-key` | `provider`, `value` | Saves an API key (the key is never written to `agent/tasks/` or the transcript). Providers are listed in the error if the name is wrong. |
@@ -56,7 +56,7 @@ When the tool needs a choice, `state.json` → `question` appears:
 
 ```json
 { "id": 7, "type": "menu", "message": "What do you want to do?",
-  "choices": [ { "index": 0, "name": "Transcribe a video …" }, { "index": 5, "name": "Settings" } ],   // a choice may carry "section": the heading above it (Settings is one list with headings); "index" counts options only
+  "choices": [ { "index": 0, "name": "Transcribe a video …" }, { "index": 5, "name": "Settings" } ],   // a choice may carry "hint": a short explanation, and "section": the heading above it (Settings is one list with headings); "index" counts options only
   "howToAnswer": "write agent/answer.json: {\"id\": <id>, \"value\": <index of the option>}" }
 ```
 

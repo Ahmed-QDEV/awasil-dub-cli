@@ -13,6 +13,18 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
+## [1.6.1] — 2026-12-23 — Clearer menus
+
+- **Short names, gray explanations (changed).** Menu and Settings entries have short names that say what they do; a gray line under an entry appears only where it can change the decision or explains something unclear. Model and engine names moved into that line. The terminal and the assistant interfaces show it too.
+- **Main menu (changed).** "Do everything automatically" comes first. "Transcribe a video" names the spoken language and, under it, what is kept as recorded.
+- **Languages (changed).** Accuracy is told in plain words instead of error rates. The target list has two headed groups; on the web page the online languages are folded behind "Show all", and every long list has a search box.
+- **Web page (changed).** A normal font for the options, a narrower centred column on wide screens, more room for the options.
+- **Hidden question (fixed).** A question could open scrolled out of view after a long list; it now stays at the top.
+- **Verification.** New `tests/v1_14.test.js`; the whole suite; the page driven and photographed in a desktop browser at phone and computer sizes.
+- **Not tried.** A real phone; a real terminal window on Windows.
+
+Everything in 1.6.0 remains as it is.
+
 ## [1.6.0] — 2026-12-22 — Arabic as a source language, only the spoken words of a verse, verses inside sentences, no verse numbers, nothing can hang
 
 - **Arabic can be dubbed (new).** Arabic is offered as the language of the recording although its error is above the 10 % limit (the list says so); Arabic lectures are dubbed into the target language and every recognised recitation stays in the original voice. The engine listens in Arabic for every chunk; the dubbed lines carry the tag `AR`, the kept recitation `QR`. A language can no longer be ignored next to itself (a kept Arabic is moved to the Quranic verses when Arabic becomes the dubbed language, with a notice), and question 3 explains how a verse inside a sentence is handled.

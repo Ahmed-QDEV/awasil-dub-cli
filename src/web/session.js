@@ -32,7 +32,7 @@ export function createSession({ now = () => new Date() } = {}) {
   /** What the page needs to draw a question — never the values behind the choices. */
   const view = (id, spec) => ({
     id, type: spec.type, message: stripAnsi(spec.message),
-    choices: spec.choices?.map((c) => ({ name: stripAnsi(itemName(c)), danger: isDanger(c), ...(c && c.heading ? { heading: stripAnsi(String(c.heading)) } : {}) })),
+    choices: spec.choices?.map((c) => ({ name: stripAnsi(itemName(c)), danger: isDanger(c), ...(c && c.hint ? { hint: stripAnsi(String(c.hint)) } : {}), ...(c && c.more ? { more: true } : {}), ...(c && c.heading ? { heading: stripAnsi(String(c.heading)) } : {}) })),
     def: spec.type === "menu" ? spec.defIndex : spec.def, min: spec.min, max: spec.max, extensions: spec.extensions,
   });
 

@@ -44,28 +44,28 @@ globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "s" },
   // the engine of the free local language first: Persian
   { match: /^Settings$/, value: "targetlang" },
-  { match: /Language to dub INTO — free local/, value: "local:fa" },
+  { match: /Language to dub INTO/, value: "local:fa" },
   // an API language: Arabic → model (Eleven v3 first) → key → the service's own list
   { match: /^Settings$/, value: "targetlang" },
-  { match: /Language to dub INTO — free local/, value: "api:ar" },
+  { match: /Language to dub INTO/, value: "api:ar" },
   { match: /Voice model for Arabic/, value: 0 },
   { match: /Paste your ElevenLabs API key/, value: "xi-test-key-0123456789" },
   { match: /^Settings$/, value: "modellangs" },
   // Bengali is not in the service's list for Eleven v3 → warned, refused when the person says no
   { match: /^Settings$/, value: "targetlang" },
-  { match: /Language to dub INTO — free local/, value: "api:bn" },
+  { match: /Language to dub INTO/, value: "api:bn" },
   { match: /Voice model for Bengali/, value: 0 },
   { match: /Use it anyway\?/, value: false },
   // Hindi (a language with no free local model): the key is saved already, so no key question
   { match: /^Settings$/, value: "targetlang" },
-  { match: /Language to dub INTO — free local/, value: "api:hi" },
+  { match: /Language to dub INTO/, value: "api:hi" },
   { match: /Voice model for Hindi/, value: 0 },
   // English is the language to translate → refused
   { match: /^Settings$/, value: "targetlang" },
-  { match: /Language to dub INTO — free local/, value: "local:en" },
+  { match: /Language to dub INTO/, value: "local:en" },
   // back to the tested language, free
   { match: /^Settings$/, value: "targetlang" },
-  { match: /Language to dub INTO — free local/, value: "local:ur" },
+  { match: /Language to dub INTO/, value: "local:ur" },
   { match: /^Settings$/, value: "modellangs" },
   { match: /^Settings$/, value: "back" },
   // ---- the steps can be started in any order: step 2 and step 3 with nothing ready do not stop, they offer what is missing

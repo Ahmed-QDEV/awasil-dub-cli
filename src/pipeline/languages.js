@@ -89,6 +89,14 @@ export function accuracyLabel(code, { ignore = false, dub = "en" } = {}) {
   return `${ok} — ${l.wer <= 5 ? "excellent" : "good"} (${unit} ${l.wer}%)`;
 }
 
+/** v1.6.1: the accuracy in plain words for the question "which language is spoken"; a hint only where it can change the decision. */
+export function shortAccuracy(code) {
+  const l = BY_CODE.get(code);
+  if (!l) return { label: "accuracy unknown", hint: "" };
+  if (l.wer > LISTED_MAX_ERROR) return { label: "check the text carefully", hint: `About ${Math.round(l.wer)} of every 100 words may be wrong: correct them in step 2` };
+  return { label: l.wer <= 5 ? "excellent accuracy" : "good accuracy", hint: "" };
+}
+
 const SCRIPT_RE = {
   latin: /[A-Za-zÀ-ɏ]/g,
   arabic: /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/g,

@@ -36,8 +36,12 @@ function showLanguages(provider, model, { live, error }) {
 export async function chooseTarget() {
   const s0 = getSettings();
   const entries = pickerEntries();
-  const v = await askMenu("Language to dub INTO — free local languages first, then the API languages (🔑 = needs a key). Only Urdu has been tested end to end", [
-    ...entries.map((e) => ({ name: entryLabel(e), value: `${e.kind}:${e.code}` })),
+  const v = await askMenu("Language to dub INTO", [
+    ...entries.map((e, i) => ({
+      name: entryLabel(e), value: `${e.kind}:${e.code}`,
+      ...(e.kind === "api" ? { more: true } : {}),
+      ...(e.kind !== entries[i - 1]?.kind ? { heading: e.kind === "local" ? "Free — on this computer" : "🔑 Online services — need a key" } : {}),
+    })),
     { name: "← Cancel", value: null },
   ], `local:${normalizeCode(s0.targetLang)}`);
   if (!v) return;
@@ -48,7 +52,7 @@ export async function chooseTarget() {
   const models = modelsForLanguage(code);
   if (!models.length) return say.err(`No API voice model is known for ${langName(code)}.`);
   const idx = await askMenu(`Voice model for ${langName(code)} — a key is asked next if none is saved`, [
-    ...models.map((m, i) => ({ name: `${m.providerLabel} · ${m.label} — ${m.note}   ${hasKey(m.keyName) ? "key ✔ saved" : "key ✖ not saved yet"}`, value: i })),
+    ...models.map((m, i) => ({ name: `${m.provider === "azure" ? "Microsoft neural voices" : m.note[0].toUpperCase() + m.note.slice(1)}${hasKey(m.keyName) ? " — key ✔ saved" : ""}`, value: i, hint: `${m.providerLabel} · ${m.label}` })),
     { name: "← Back", value: null },
   ]);
   if (idx === null || idx === undefined) return;

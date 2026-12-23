@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.6.0)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.6.1)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -340,6 +340,10 @@ Required: `id`, `text`, `active` (#RRGGBB). `box` is optional. The `ar` name is 
 - **review.txt, tag `QR`:** `[start - end] QR[?] | ﴿ref﴾ <exact Quran text>`. Same role as `AR` (kept untouched; may not overlap EN lines), but its text is **not masked**. The reference in `﴿ ﴾` (or typed in round brackets) is read back as `quran: {ref}`; a `QR` line without a reference is a kept Arabic unit without a recognised verse (text `…`). When a file has at least one verse line, the last line is a comment `# Quran text: Tanzil Project (https://tanzil.net), Creative Commons Attribution 3.0 — used unmodified.` (`QURAN_CREDIT`). `AR` and `QR` are both read as `ar`; `EN` text that is only Arabic letters stays an error/warning as before.
 - **Roles with only the verses kept** (`ignoreLang: "off"` and `ignoreQuran`): the speech engine works with the pair (dubbed language, `ar`) (`engineLangs`), the passages recognised as verses keep role `ar` and tag `QR`, and every other Arabic unit with text goes back to role `en`, `uncertain: true` (`releaseNonVerses`), with a warning. `job.stats` gains `quran` (count), `quranRefs` (list) and `quranBack` (count of passages sent back).
 - **Menu choices** may carry a `heading` (`{ heading }` entries, no name and no value, are folded into the next option by `withHeadings`; numbering and answers count real options only). The web page receives `heading` on the first option of a section; `agent/state.json` → `question.choices[].section` carries the same text for assistants. `index` always counts real options.
+
+## v1.6.1 additions
+
+A menu choice may carry `hint` (a short gray explanation shown under the name; also in the agent question view) and `more` (the web page folds such choices behind "Show all"). Neither changes the choice's index or value.
 
 ## v1.6.0 additions
 

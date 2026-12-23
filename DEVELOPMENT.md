@@ -323,6 +323,9 @@ Order suggested: (3) first — it is only files; then (1) the platform switches;
 - **Settings is one flat list** laid out by `settingsLayout.js`; to add a setting, add its entry in `settingsEntries` (or `apiEntries` / `fittingEntries`) AND its value to one section of `SECTIONS` (a test fails otherwise), then handle it in `handleSetting`.
 - **Smoke tests** that call `main()` seed `welcomeDone: true` in `settings.json` (the welcome questions are asked once, and not in `--answers` runs).
 
+## v1.6.1 notes
+- **Option texts:** the name says what the option does, in few words; `hint` only when it can change the decision or explains an unclear term. Technical names (models, engines) belong in the hint.
+
 ## v1.6.0 notes
 - **Arabic as the language to dub** is an exception to the 10 % rule (`DUB_EXCEPTIONS` in `languages.js`): the tool is needed for Arabic lectures, so the list shows Arabic with an honest label instead of hiding it. Any other language above the limit stays hidden. A language cannot be ignored next to itself: `resolveLangs` reads `dub === ignore` as `off`, and `askAudioLanguage` moves a kept Arabic to the Quranic verses (`keepAfterClash`).
 - **Verse text and numbers:** the tool never shows or stores a verse number. `matchQuran` returns a `ref` for tests and logs only; `markVerses` does not copy it into a unit; `reviewFile.js` writes the spoken words only. The matcher's job is to say WHICH WORDS are a verse, not where the verse is.

@@ -330,10 +330,10 @@ await test("random layouts: every block ≤ 2999 characters unless ONE piece alo
 console.log("A8 · menu numbering");
 await test("the main menu is 1 Transcribe · 2 Review · 3 Urdu audio · 4 Video editing (v0.15.0; was Lip-sync, now an option inside it) · S · Q — no old step 5, no separate 'build the request' item", () => {
   const idx = fs.readFileSync(path.join(root, "src", "index.js"), "utf8");
-  const menu = [...idx.matchAll(/value: "([1-5sq])" \}/g)].map((m) => m[1]).filter((v) => "12345sq".includes(v));
+  const menu = [...idx.slice(idx.indexOf('"What do you want to do?"'), idx.indexOf('value: "q"') + 10).matchAll(/value: "([1-5sq])"/g)].map((m) => m[1]).filter((v) => "12345sq".includes(v));
   // v1.2.3: the screen numbers the options itself ("1.", "2." …) — the names must NOT carry a number or a letter of their own
   assert.ok(idx.includes('{ name: "I have the Urdu translation') && idx.includes('{ name: "Video editing') && !/name: [`"][0-9SQ]  /.test(idx));
-  assert.ok(menu.join() === "1,2,3,4,5,s,q" && idx.includes('Do it all automatically') && !/Build the translation request for your AI/.test(idx), menu.join());
+  assert.ok(menu.join() === "5,1,2,3,4,s,q" && idx.includes('Do everything automatically') && !/Build the translation request for your AI/.test(idx), menu.join());
   for (const f of ["src/workflow/stages.js", "src/index.js", "src/pipeline/lipsync.js"]) {
     const t = fs.readFileSync(path.join(root, f), "utf8");
     const code = t.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n"); // comments may say "was step 5 before v0.9.0"

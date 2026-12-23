@@ -66,7 +66,7 @@ await reply(w3.id, w3.choices.length - 1);
 
 const main1 = await nextAsk();
 assert.equal(main1.type, "menu"); assert.match(main1.message, /What do you want to do/);
-assert.deepEqual(main1.choices.map((c) => c.name.split(/\s/)[0]), ["Transcribe", "Review", "I", "Text", "Video", "Do", "Settings", "Quit"]);
+assert.deepEqual(main1.choices.map((c) => c.name.split(/\s/)[0]), ["Do", "Transcribe", "Review", "I", "Text", "Video", "Settings", "Quit"]);
 assert.ok(main1.choices.every((c) => !("value" in c)), "the page never gets the values behind the options");
 
 // a wrong answer is refused, nothing happens
@@ -78,13 +78,13 @@ assert.equal((await reply(main1.id, 6)).ok, true);
 const set1 = await nextAsk(); assert.equal(set1.message, "Settings");
 assert.equal(set1.choices.at(-2).danger, true); assert.match(set1.choices.at(-2).name, /^Destroy the tool/);
 assert.ok(set1.choices.slice(0, 5).every((c) => !c.danger));
-assert.deepEqual(set1.choices.slice(0, 3).map((c) => c.name.split(":")[0]), ["Language of the recording (translated and dubbed)", "Language to dub INTO (target)", "Kept exactly as recorded, not dubbed"]);
+assert.deepEqual(set1.choices.slice(0, 3).map((c) => c.name.split(":")[0]), ["Language of the recording", "Language to dub INTO", "Kept as recorded"]);
 assert.match(set1.choices[0].heading, /^Languages/, "the first option carries the heading of its section");
 assert.ok(!("heading" in set1.choices[1]), "only the first option of a section carries the heading");
 const headings = set1.choices.filter((c) => c.heading).map((c) => c.heading);
 assert.ok(headings.length >= 4 && new Set(headings).size === headings.length, headings.join(" | "));
 // an entry opens its own screen directly (no group to open first) → back → back → Quit
-const vi = set1.choices.findIndex((c) => /^Saved voices for the voice copy/.test(c.name)); assert.ok(vi >= 0, "a saved-voices entry exists");
+const vi = set1.choices.findIndex((c) => /^Saved voices:/.test(c.name)); assert.ok(vi >= 0, "a saved-voices entry exists");
 await reply(set1.id, vi); const g3 = await nextAsk(); assert.match(g3.message, /Saved voices/);
 await reply(g3.id, g3.choices.length - 1); const set2 = await nextAsk(); assert.equal(set2.message, "Settings");
 await reply(set2.id, set2.choices.length - 1); const main2 = await nextAsk(); assert.match(main2.message, /What do you want to do/);

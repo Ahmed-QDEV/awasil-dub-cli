@@ -68,7 +68,7 @@ export function questionView(p) {
   if (!p) return null;
   return {
     id: p.id, type: p.type, message: p.message,
-    choices: p.choices?.map((c, i) => ({ index: i, name: c.name, ...(c.heading ? { section: c.heading } : {}), ...(c.danger ? { blocked: "Total deletion is only done by the person" } : {}) })),
+    choices: p.choices?.map((c, i) => ({ index: i, name: c.name, ...(c.heading ? { section: c.heading } : {}), ...(c.hint ? { hint: c.hint } : {}), ...(c.danger ? { blocked: "Total deletion is only done by the person" } : {}) })),
     default: p.def,
     howToAnswer: p.type === "menu" ? 'write agent/answer.json: {"id": <id>, "value": <index of the option>}'
       : p.type === "confirm" ? 'write agent/answer.json: {"id": <id>, "value": true or false}'

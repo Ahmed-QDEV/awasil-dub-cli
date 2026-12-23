@@ -3,7 +3,7 @@
 //   2. which language the dub should reach (the target picker, targetScreen.js),
 //   3. what is kept exactly as recorded: nothing, the Quranic verses, or a language.
 // This file holds the choices, the wording and the mapping to the settings (pure, no printing); workflow/languageScreens.js asks.
-import { LANGUAGES, ignoreLanguagesFor, OFF, accuracyLabel, langName, checkPair } from "./languages.js";
+import { LANGUAGES, ignoreLanguagesFor, OFF, shortAccuracy, langName, checkPair } from "./languages.js";
 
 export const KEEP_NOTHING = "none";
 export const KEEP_QURAN = "quran";
@@ -24,15 +24,18 @@ export const quranExplain = (dub = "en") => (String(dub) === "ar" ? [...QURAN_EX
 /** What replaces "kept as recorded" when the dubbed language changes to the very language that was kept: for Arabic, the Quranic verses (the natural choice for an Arabic lecture); otherwise nothing. */
 export const keepAfterClash = (newDub) => (String(newDub) === "ar" ? KEEP_QURAN : KEEP_NOTHING);
 
-/** The menu of question 1: every language that can be translated and dubbed (within the accuracy limit). */
-export const audioLanguageChoices = () => LANGUAGES.map((l) => ({ name: `${l.name} (${l.code}) — ${accuracyLabel(l.code, { dub: l.code })}`, value: l.code }));
+/** The menu of question 1: every language that can be translated and dubbed. A language over the accuracy limit says so, with what it means. */
+export const audioLanguageChoices = () => LANGUAGES.map((l) => {
+  const a = shortAccuracy(l.code);
+  return { name: `${l.name} (${l.code}) — ${a.label}`, value: l.code, ...(a.hint ? { hint: a.hint } : {}) };
+});
 
 /** The menu of question 3 for the dubbed language `dub`. A language that is the target can never be kept (the caller passes the target code in `exclude`). */
 export function keepChoices(dub = "en", exclude = []) {
   return [
-    { name: "Quranic verses — the recitation stays exactly as recorded; everything else is dubbed", value: KEEP_QURAN },
-    { name: "Nothing — the whole recording is dubbed", value: KEEP_NOTHING },
-    ...ignoreLanguagesFor(dub).filter((l) => !exclude.includes(l.code)).map((l) => ({ name: `${l.name} (${l.code}) — every word in this language stays as recorded; ${accuracyLabel(l.code, { ignore: true, dub })}`, value: l.code })),
+    { name: "Quranic verses", value: KEEP_QURAN, hint: "The recitation stays exactly as recorded; everything else is dubbed" },
+    { name: "Nothing — dub the whole recording", value: KEEP_NOTHING },
+    ...ignoreLanguagesFor(dub).filter((l) => !exclude.includes(l.code)).map((l, i) => ({ name: `${l.name} (${l.code})`, value: l.code, ...(i === 0 ? { heading: "A whole language — every word of it stays as recorded" } : {}) })),
   ];
 }
 

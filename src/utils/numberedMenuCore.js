@@ -104,6 +104,8 @@ export function menuLines({ message, items, cursor, pageSize = 12, style = {}, c
     const mark = on ? "❯".padEnd(w) : `${i + 1}.`.padEnd(w);
     const danger = isDanger(items[i]);
     lines.push(on ? (danger ? bold(red(`${mark} ${names[i]}`)) : cyan(`${mark} ${names[i]}`)) : `${gray(mark)} ${danger ? red(names[i]) : names[i]}`);
+    // v1.6.1: the gray explanation under an option (only options that need one carry it)
+    if (items[i]?.hint) lines.push(gray(`${" ".repeat(w + 1)}${fit(items[i].hint, columns - w - 3)}`));
   }
   if (end < names.length) lines.push(gray(`  ${names.length - end} more below`));
   return lines;

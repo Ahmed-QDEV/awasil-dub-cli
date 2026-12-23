@@ -139,8 +139,8 @@ export function pickerEntries() {
 
 /** Text of the menu line of one entry. A key sign stands next to the API languages only. */
 export const entryLabel = (e) => (e.kind === "local"
-  ? `${e.name} [${e.code}] — free, on this computer${e.tested ? "  (tested)" : "  (not tested yet)"}`
-  : `🔑 ${e.name} [${e.code}] — API · ${e.models} model${e.models === 1 ? "" : "s"}`);
+  ? `${e.name}${e.tested ? " — tested" : " — not tested yet"}`
+  : `🔑 ${e.name}`);
 
 /** Short lines that list the languages of one model. `max` names are shown, the rest is counted. */
 export function languageLines(provider, model, live = null, { max = 40 } = {}) {

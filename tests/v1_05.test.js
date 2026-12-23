@@ -220,8 +220,8 @@ await test("a danger item is drawn red; settings are sorted by topic (since 1.5.
   for (const g of ["Languages", "Online services", "Voice and dubbing style", "Transcription", "Lip-sync", "The tool"]) assert.ok(layout.includes(`heading: "${g}`), g);
   assert.match(idx, /value: "destroy", danger: true/);
   const main = idx.slice(idx.indexOf('"What do you want to do?"'));
-  const order = ["Transcribe a video", "Review / edit", "I have the Urdu translation", "Video editing", "Do it all automatically", "Settings", "Quit"].map((t) => main.indexOf(t));
-  assert.deepEqual([...order].sort((a, b) => a - b), order, "the automatic mode sits between Video editing and Settings");
+  const order = ["Do everything automatically", "Transcribe a video", "Review / edit", "I have the Urdu translation", "Video editing", '"Settings"', '"Quit"'].map((t) => main.indexOf(t));
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "the automatic mode heads the main menu");
   assert.ok(order.every((x) => x > 0));
 });
 
