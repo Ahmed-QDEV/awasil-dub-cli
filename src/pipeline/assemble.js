@@ -1,12 +1,12 @@
 // assemble.js — Step 3b (menu 3 since v0.9.0; it was step 4): Urdu audio + the ORIGINAL audio → the dubbed audio, on the original timeline.
 //   Urdu: edge silence trimmed → speed-up if the schedule says so (pitch kept) → loudness matched (LUFS) to the Arabic that is kept.
 //   Original: copied untouched everywhere except the English spans (see mixer.js).
-import { reverbGraph, makeToneFill } from "./roomMatch.js";
+import { reverbFilter, makeToneFill } from "./roomMatch.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ffmpeg, probeDuration, measureLufs, mapLimit } from "../utils/ffmpeg.js";
 import { AppError } from "../utils/AppError.js";
-import { mixTimeline } from "./mixer.js";
+import { mixTimeline, clipPeak } from "./mixer.js";
 import { measurePauses, elasticOf, squeezeGraph, PAUSE_FLOOR_SEC } from "./pauses.js";
 import { duckSpans, buildDucks, broadcastNormalize, NATGEO_DEFAULTS, isUnderlayStyle } from "./natgeo.js";
 import config from "../config.js";
@@ -71,6 +71,9 @@ const atempo = (t) => (Math.abs(t - 1) < 0.005 ? null : `atempo=${t.toFixed(4)}`
  * @param mix      v1.0.0: null = the standard mix (the English is muted). {style:"natgeo", opts, audioDuration} = the National Geographic style (see natgeo.js):
  *                 the original stays under the Urdu, ducked; the whole mix is then set to broadcast loudness. Only the "fit" render should use it.
  */
+/** Below this peak (16-bit sample value, about -60 dBFS) a sentence counts as silent. */
+const SILENT_PEAK = 33;
+
 export async function renderDub({ plan, events, prepared, originalAudio, workDir, outPath, target, keepMix = null, mix = null, toneEq = "", room = null, pauseFloor = PAUSE_FLOOR_SEC, onProgress = () => {} }) {
   await fs.rm(workDir, { recursive: true, force: true });
   await fs.mkdir(workDir, { recursive: true });
@@ -87,9 +90,10 @@ export async function renderDub({ plan, events, prepared, originalAudio, workDir
       source = path.join(workDir, `${c.ttsId}_sq.wav`);
       await ffmpeg(["-i", info.rawPath, "-filter_complex", sq.graph, "-map", "[out]", "-c:a", "pcm_s16le", source]);
     }
-    if (room?.reverb) { // v1.1.0: the room's reverb on the dubbed voice (afir with a synthetic impulse response)
-      await ffmpeg(["-i", source, "-i", room.reverb.irFile, "-filter_complex", reverbGraph({ pre, post, rt60: room.reverb.rt60, wet: room.reverb.wet }), "-c:a", "pcm_s16le", dest]);
-    } else await ffmpeg(["-i", source, "-af", [...pre, ...post].join(","), "-c:a", "pcm_s16le", dest]);
+    const echo = room?.reverb ? reverbFilter(room.reverb.rt60, room.reverb.wet) : null; // v1.1.0: the room's reverb on the dubbed voice
+    await ffmpeg(["-i", source, "-af", [...pre, echo, ...post].filter(Boolean).join(","), "-c:a", "pcm_s16le", dest]);
+    // v1.6.2: a sentence that cannot be heard is never mixed in: the speech would be muted and nothing put in its place
+    if (clipPeak(dest) < SILENT_PEAK) throw new AppError(`The voice of ${c.ttsId} came out silent (${clipPeak(info.rawPath) < SILENT_PEAK ? "its audio file holds no sound" : "it was lost while being processed"}: ${info.rawPath}). No dub was written.`, "DUB_SILENT");
     onProgress(++done, plan.length);
   });
   let mixed = path.join(workDir, "mix.wav");

@@ -199,7 +199,7 @@ await test("matchTone measures original speech vs the dubbed clips through the i
 });
 
 // ---- room matching (roomMatch.js)
-import { findGaps, pickQuietest, decayRate, median, rt60From, wetFor, irArgs, reverbGraph, matchRoom, roomSummary } from "../src/pipeline/roomMatch.js";
+import { findGaps, pickQuietest, decayRate, median, rt60From, wetFor, reverbFilter, matchRoom, roomSummary } from "../src/pipeline/roomMatch.js";
 console.log("roomMatch.js");
 await test("gaps between events, the quietest pause, decay → RT60 → a light wet gain", () => {
   const g = findGaps([{ start: 2, end: 4 }, { start: 4.2, end: 6 }, { start: 8, end: 9 }], 12);
@@ -210,7 +210,9 @@ await test("gaps between events, the quietest pause, decay → RT60 → a light 
   assert.equal(median([3, 1, 2]), 2); assert.equal(median([1, 2, 3, 4]), 2.5); assert.equal(median([]), null);
   assert.equal(rt60From(60 / 0.1), null, "a dry room"); assert.ok(Math.abs(rt60From(100 / 1.2) - 0.72) < 1e-9); assert.equal(rt60From(1), 1.5);
   assert.equal(wetFor(null), 0); assert.ok(wetFor(0.3) > 0.1 && wetFor(0.3) < wetFor(1.2)); assert.equal(wetFor(5), 0.35);
-  assert.ok(irArgs(0.6, 44100, "x.wav").join(" ").includes("exp(-6.9078*t/0.600)")); assert.match(reverbGraph({ pre: ["atempo=0.9"], post: ["volume=1dB"], rt60: 0.6, wet: 0.2 }), /^\[0:a\]atempo=0\.9,apad=pad_dur=0\.60\[dry\];\[dry\]\[1:a\]afir=dry=1:wet=0\.2,volume=1dB$/);
+  assert.match(reverbFilter(0.6, 0.2), /^aformat=sample_fmts=fltp,aecho=1:1:23\|37\|53\|71\|97\|127:[\d.|]+$/, "the voice passes through at full level (1:1)");
+  const gains = reverbFilter(1.5, 0.35).split(":").at(-1).split("|").map(Number);
+  assert.ok(Math.abs(Math.hypot(...gains) - 0.35) < 0.01 && gains[0] > gains.at(-1), "the echoes die away and carry the wet share");
 });
 await test("matchRoom: picks the quietest pause as room tone and a reverb from the decay; says why when it adds nothing", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "room-")); const calls = [];
@@ -230,19 +232,6 @@ await test("matchRoom: picks the quietest pause as room tone and a reverb from t
   assert.equal(roomSummary(null)[0], "Room: nothing matched.");
   assert.equal(dubBaseName({ source: "api", tone: true, room: true }), "dub_ur_api_eq_room_std"); assert.match(describeDub("dub_ur_api_eq_room_std"), /tone matched · room matched/);
 });
-await test("the reverb really runs through ffmpeg's afir (a short tone keeps its channels and gets a tail)", async () => {
-  const { spawnSync } = await import("node:child_process");
-  if (spawnSync("ffmpeg", ["-version"]).status !== 0) return;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afir-"));
-  const run = (a) => spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...a], { cwd: dir });
-  assert.equal(run(["-f", "lavfi", "-i", "sine=f=300:d=1", "-ac", "1", "-ar", "44100", "in.wav"]).status, 0);
-  assert.equal(run(irArgs(0.5, 44100, "ir.wav")).status, 0);
-  const r = run(["-i", "in.wav", "-i", "ir.wav", "-filter_complex", reverbGraph({ pre: [], post: ["aformat=sample_fmts=s16:sample_rates=44100:channel_layouts=stereo"], rt60: 0.5, wet: 0.2 }), "out.wav"]);
-  assert.equal(r.status, 0, String(r.stderr));
-  const d = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=channels,duration", "-of", "csv=p=0", path.join(dir, "out.wav")]).stdout.toString().trim().split(",");
-  assert.equal(d[0], "2"); assert.ok(Number(d[1]) > 1.3, "the tail rings after the tone");
-});
-
 // ---- ElevenLabs: choosing or cloning a voice (elevenVoices.js)
 import { parseVoices, describeVoice as describeElevenVoice, listVoices as listElevenVoices, cloneVoice as cloneElevenVoice } from "../src/api/elevenVoices.js";
 console.log("elevenVoices.js");
@@ -347,7 +336,7 @@ await test("in a real terminal (pty): ↓, a number, ↑, Enter choose the right
   const py = spawnSync("python3", ["-c", "import pty"]);
   if (py.status !== 0 || process.platform === "win32") return; // no pty here: the logic above is what is tested
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nm-")); fs.mkdirSync(path.join(dir, "src/utils"), { recursive: true });
-  for (const f of ["numberedMenu.js", "numberedMenuCore.js"]) fs.copyFileSync(new URL(`../src/utils/${f}`, import.meta.url), path.join(dir, "src/utils", f));
+  for (const f of ["numberedMenu.js", "numberedMenuCore.js", "keyboard.js"]) fs.copyFileSync(new URL(`../src/utils/${f}`, import.meta.url), path.join(dir, "src/utils", f));
   fs.cpSync(new URL("./stubs", import.meta.url), path.join(dir, "node_modules"), { recursive: true });
   fs.writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
   fs.writeFileSync(path.join(dir, "run.mjs"), 'import { numberedSelect } from "./src/utils/numberedMenu.js";\nconst v = await numberedSelect({ message: "Pick one", choices: [{ name: "Alpha", value: "a" }, { name: "Beta", value: "b" }, { name: "Gamma", value: "c" }], def: "a" });\nconsole.log("RESULT=" + v);\n');

@@ -1,6 +1,6 @@
 // roomMatch.js — v1.1.0: "match the room": (1) ROOM TONE — where the original speech is muted, the room's own background sound is laid back (a real quiet stretch of the
 // recording, looped), so the dub does not sit in a dead-silent hole; (2) REVERB — an estimate of how long the room rings (from how fast the sound dies after the speaker stops)
-// and a light matching reverb on the dubbed voice (a synthetic decaying-noise impulse response through ffmpeg's afir filter).
+// and a light matching reverb on the dubbed voice (a few short echoes added to it with ffmpeg's aecho filter; the voice itself is passed through unchanged).
 // HONEST LIMITS: both are APPROXIMATIONS from the recording itself. The reverb amount is a rule of thumb (not a measured wet/dry ratio), the room tone is a short loop of a real pause
 // (so it can repeat audibly if the recording is very quiet/very noisy), and none of it can remove noise already inside the original speech. Not yet heard on a real video.
 // Every function that touches ffmpeg takes an injectable `ffmpeg` (like toneMatch.js).
@@ -61,16 +61,17 @@ export function rt60From(rate) {
 /** How much reverb to add (0–1 wet gain) for a room that rings `rt60` seconds. A rule of thumb, kept light on purpose. Pure. */
 export const wetFor = (rt60) => (rt60 ? +Math.min(0.35, 0.08 + 0.22 * rt60).toFixed(2) : 0);
 
-/** The ffmpeg arguments that make the impulse response file (exponentially decaying noise). Pure. */
-export function irArgs(rt60, rate, out) {
-  return ["-f", "lavfi", "-i", `anoisesrc=d=${rt60.toFixed(2)}:c=white:r=${rate}:a=0.5:seed=7`, "-af", `volume='exp(-6.9078*t/${rt60.toFixed(3)})':eval=frame,aformat=sample_fmts=fltp:channel_layouts=mono`, "-c:a", "pcm_f32le", out];
-}
+// v1.6.2: the reverb is plain echoes ADDED to the voice. The earlier convolution filter (afir) returned only the processed sound, scaled down to
+// near silence, so a whole dub could be inaudible. aecho keeps the direct voice by construction and behaves the same in every ffmpeg version.
+const ECHO_MS = [23, 37, 53, 71, 97, 127];
 
-/** The filter_complex that puts the reverb between `pre` and `post` filter lists. Pure. */
-export function reverbGraph({ pre = [], post = [], rt60, wet }) {
-  const a = [...pre, `apad=pad_dur=${Math.min(rt60, 1).toFixed(2)}`].join(",");
-  const b = post.length ? `,${post.join(",")}` : "";
-  return `[0:a]${a}[dry];[dry][1:a]afir=dry=1:wet=${wet}${b}`;
+/** The ffmpeg filter that puts a room of `rt60` seconds around the voice. The echoes together carry `wet`² of the voice's energy. Pure. */
+export function reverbFilter(rt60, wet) {
+  const delays = ECHO_MS.filter((ms) => ms < rt60 * 1000);
+  const shape = delays.map((ms) => Math.exp((-6.9078 * ms) / 1000 / rt60));
+  const norm = Math.sqrt(shape.reduce((a, g) => a + g * g, 0));
+  const gains = shape.map((g) => Math.max(0.001, (g / norm) * wet).toFixed(3));
+  return `aformat=sample_fmts=fltp,aecho=1:1:${delays.join("|")}:${gains.join("|")}`;
 }
 
 async function levelOf(file, start, dur, ffmpeg) {
@@ -81,7 +82,7 @@ async function levelOf(file, start, dur, ffmpeg) {
 /**
  * Looks at the original recording and returns { tone, reverb, notes }.
  *  tone   = { file, level, length } a quiet stretch cut out as a mono-to-stereo wav (null when none is usable)
- *  reverb = { rt60, wet, irFile } or null (dry room, or too little to judge)
+ *  reverb = { rt60, wet } or null (dry room, or too little to judge)
  * @param events all events of the timeline (speech anywhere: used to find real pauses); duration in seconds of the original audio
  */
 export async function matchRoom({ originalAudio, events, duration, workDir, ffmpeg = realFfmpeg, wantTone = true, wantReverb = true, maxProbes = 12 }) {
@@ -116,9 +117,7 @@ export async function matchRoom({ originalAudio, events, duration, workDir, ffmp
     const rate = rates.length >= 3 ? median(rates) : null;
     const rt60 = rate === null ? null : rt60From(rate);
     if (rt60) {
-      const irFile = path.join(workDir, "ir.wav");
-      await ffmpeg(irArgs(rt60, config.audio.mixRate, irFile));
-      reverb = { rt60, wet: wetFor(rt60), irFile };
+      reverb = { rt60, wet: wetFor(rt60) };
       notes.push(`Reverb: the room rings about ${rt60.toFixed(2)} s (from ${rates.length} pauses); a light matching reverb (${Math.round(reverb.wet * 100)} %) is added to the dubbed voice.`);
     } else notes.push(rate === null ? "Reverb: too few clean pauses to judge the room — none added." : "Reverb: the room is dry — none added.");
   }

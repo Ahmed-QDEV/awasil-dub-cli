@@ -21,6 +21,7 @@ import { createTracker } from "./eta.js";
 import { repairMixed } from "./autofix.js";
 import { frameLevels, autoThreshold, uncoveredSound } from "./levels.js";
 import { renderReview } from "./reviewFile.js";
+import { removeInventedText } from "./invented.js";
 import { analysisCopyArgs, normaliseCleanMode } from "./analysisFilter.js";
 import { jobPath, saveJob, writeJson } from "../jobs.js";
 import config from "../config.js";
@@ -195,7 +196,7 @@ export async function transcribeJob({ job, settings, onStatus = () => {}, onLine
   for (const c of chunks) {
     const l = lang.get(c.id);
     const r = text.get(c.id);
-    const t = r?.text || "";
+    const t = removeInventedText(r?.text || ""); // v1.6.2: phrases nobody said
     // An Arabic chunk is kept even with no text (the sound is what we need); other empties are noise.
     if (!t && l.lang !== "ar") continue;
     raw.push({

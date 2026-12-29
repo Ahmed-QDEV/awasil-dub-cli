@@ -165,14 +165,21 @@ function markSel(scroll) {
   const s = promptEl.querySelector(".opt.sel"); if (s) s.focus({ preventScroll: true });
 }
 document.addEventListener("keydown", (e) => {
+  // v1.6.2: Y and N answer a yes-or-no question, also with the keyboard set to Arabic
+  if (ask && ask.type === "confirm" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.code === "KeyY" || e.key === "y" || e.key === "غ") { send(true); e.preventDefault(); }
+    else if (e.code === "KeyN" || e.key === "n" || e.key === "ى") { send(false); e.preventDefault(); }
+    return;
+  }
   if (!ask || ask.type !== "menu" || e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey) return;
+  const digit = e.key.replace(/[\u0660-\u0669\u06f0-\u06f9]/, (d) => d.charCodeAt(0) & 0xf);
   const n = ask.choices.length;
   const step = (d) => { const b = promptEl.querySelectorAll(".opt"); for (let k = 0; k < n; k++) { sel = (sel + d + n) % n; if (!b[sel].hidden) break; } markSel(true); };
   if (e.key === "ArrowDown") { step(1); e.preventDefault(); }
   else if (e.key === "ArrowUp") { step(-1); e.preventDefault(); }
   else if (e.key === "Home") { sel = 0; markSel(true); } else if (e.key === "End") { sel = n - 1; markSel(true); }
   else if (e.key === "Enter") { send(sel); e.preventDefault(); }
-  else if (/^[0-9]$/.test(e.key)) { digitBuf += e.key; clearTimeout(digitTimer); digitTimer = setTimeout(() => (digitBuf = ""), 700); const k = Number(digitBuf) - 1; if (k >= 0 && k < n) { sel = k; markSel(true); } }
+  else if (/^[0-9]$/.test(digit)) { digitBuf += digit; clearTimeout(digitTimer); digitTimer = setTimeout(() => (digitBuf = ""), 700); const k = Number(digitBuf) - 1; if (k >= 0 && k < n) { sel = k; markSel(true); } }
 });
 
 // ---- file browser (lists folders and the files the question accepts; the page never sees file contents)

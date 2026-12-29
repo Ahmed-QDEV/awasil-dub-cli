@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.6.1)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.6.2)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -355,3 +355,9 @@ A menu choice may carry `hint` (a short gray explanation shown under the name; a
 - **`job.stats`:** `quran` (kept verse stretches, including parts cut out of sentences), `quranSplit` (lines that held a verse inside a sentence), `quranSkipped` (lines not checked because the time budget was spent), `quranBack` (as before). `quranRefs` is gone.
 - **Limits in `quran.js` (`LIMITS`):** `maxMs` 1500 per passage, `maxWords` 120 per window (stride 100), a loop guard (30+ words with less than a quarter distinct → no match), a pass budget of 120 s (`markVerses` → `skipped`), `minVote`, `maxPieces` 4, `minMatchedShare` 0.6, `minSolidPiece` 5 / `minSolidTotal` 8 for several pieces, `snapFrom` 5.
 - **The request for the AI:** with `ignoreLang: off` and `ignoreQuran`, the paragraph about recordings stays and the marker of a kept line is `>>> QURANIC RECITATION (stays as recorded): <text>` (`recordingMarker`).
+
+## v1.6.2 additions
+
+- `room.reverb` is `{ rt60, wet }`; no impulse response file is written. The effect is the ffmpeg filter `aecho` with unity input and output gain.
+- A dubbed sentence whose rendered file peaks below about -60 dBFS stops the render with the error `DUB_SILENT`.
+- Yes-or-no answers typed in a terminal are read as text: `y`, `yes`, `غ`, `نعم` / `n`, `no`, `ى`, `لا`.

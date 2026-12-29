@@ -54,6 +54,9 @@ function loadClip(file) {
   }
 }
 
+/** The largest sample (0–32767) of a 16-bit stereo WAV. */
+export const clipPeak = (file) => loadClip(file).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
 /**
  * @param {{originalWav:string, outWav:string,
  *          clips:{file:string,start:number,maxEnd?:number|null}[],

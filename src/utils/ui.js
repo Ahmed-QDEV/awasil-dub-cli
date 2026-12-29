@@ -6,6 +6,7 @@ import path from "node:path";
 import chalk from "chalk";
 import inquirer from "inquirer";
 import { numberedSelect } from "./numberedMenu.js";
+import { readYesNo } from "./keyboard.js";
 import { withHeadings } from "./numberedMenuCore.js";
 import { scriptedPrompt } from "./scripted.js";
 import { hintLines } from "./friendlyErrors.js";
@@ -213,6 +214,10 @@ export async function askText(message, def = "", extra = {}) {
 export async function askConfirm(message, def = true) {
   status(null); // Batch v0.9.0: the animation must never run under a question
   if (web) return web.ask({ type: "confirm", message, def });
+  if (!scripted && process.stdin.isTTY) { // v1.6.2: typed by hand, so that an Arabic keyboard is understood too
+    const { v } = await prompt([{ type: "input", name: "v", message: `${message} ${def ? "(Y/n)" : "(y/N)"}`, validate: (t) => readYesNo(t, def) !== null || "Type y or n" }]);
+    return readYesNo(v, def);
+  }
   const { v } = await prompt([{ type: "confirm", name: "v", message, default: def }]);
   return v;
 }

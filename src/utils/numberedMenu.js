@@ -1,5 +1,6 @@
 // numberedMenu.js — v1.2.0: the terminal side of the numbered menu (see numberedMenuCore.js for the layout and the keys).
 import readline from "node:readline";
+import { westernDigits } from "./keyboard.js";
 import chalk from "chalk";
 import { itemName, itemValue, menuLines, moveCursor, jumpTo, startIndex, rowsOf } from "./numberedMenuCore.js";
 
@@ -28,11 +29,12 @@ export function numberedSelect({ message, choices, def, pageSize = 12, stdin = p
       if (key.ctrl && key.name === "c") { stdout.write("\x1b[?25h\n"); process.exit(130); }
       if (key.name === "up" || key.name === "down" || key.name === "home" || key.name === "end") { typed = ""; cursor = moveCursor(cursor, items.length, key.name); return draw(); }
       if (key.name === "return" || key.name === "enter") return finish(itemValue(items[cursor]), itemName(items[cursor]));
-      if (/^[0-9]$/.test(str || "")) {
+      const digit = westernDigits(str); // v1.6.2: Arabic digits choose too
+      if (/^[0-9]$/.test(digit)) {
         const now = Date.now();
         if (now - typedAt > 1200) typed = "";
         typedAt = now;
-        ({ typed, cursor } = jumpTo(typed, str, items.length, cursor));
+        ({ typed, cursor } = jumpTo(typed, digit, items.length, cursor));
         return draw();
       }
     };

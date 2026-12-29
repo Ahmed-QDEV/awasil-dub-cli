@@ -13,6 +13,16 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
+## [1.6.2] — 2026-12-29 — the dubbed voice is heard
+
+- **Silent dub (fixed).** The dubbed voice could be silent wherever speech had been replaced. Cause: when the recording's room was judged to ring, the reverb step returned only the processed sound, turned down by more than 50 dB, without the voice itself. The voice now passes through unchanged and short echoes are added, so the effect is lighter than before. The preview had the same fault. A sentence that would come out silent now stops the step and is named.
+- **Arabic keyboard (fixed).** Y and N are understood when the keyboard writes "غ" and "ى", on the web page and in the terminal, and Arabic digits choose menu numbers. In a terminal a yes-or-no answer is now typed and confirmed with Enter.
+- **Invented phrases (fixed).** "اشتركوا في القناة" and close variants, and "ترجمة نانسي قنقر", which the engine writes although nobody says them, are removed from the transcript.
+- **Verification.** New `tests/v1_15.test.js` renders a dub with real ffmpeg 6.1 and measures that the voice is heard; the whole suite.
+- **Not tried.** Windows, a real terminal with an Arabic keyboard, other ffmpeg versions, a real recording, listening to the new echo.
+
+Everything else in 1.6.1 remains as it is.
+
 ## [1.6.1] — 2026-12-23 — Clearer menus
 
 - **Short names, gray explanations (changed).** Menu and Settings entries have short names that say what they do; a gray line under an entry appears only where it can change the decision or explains something unclear. Model and engine names moved into that line. The terminal and the assistant interfaces show it too.

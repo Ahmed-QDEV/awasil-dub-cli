@@ -1,4 +1,4 @@
-# Awasil Dub CLI — User Guide (v1.6.1)
+# Awasil Dub CLI — User Guide (v1.6.2)
 
 A local tool that **replaces the speech of one language (English by default, set in Settings; 18 languages) in a video (or an audio file) with Urdu speech (tested so far only on English, Arabic and Urdu), and keeps everything else as it is**: the Arabic, "Assalamu alaikum", the silences, the music, and any other sound.
 
@@ -240,10 +240,14 @@ From **Settings → API automation**. Everything is off by default.
 ## The tests
 `npm test` (the release guard and then **all** the quick test files, including the Video editing tests; it **does not stop at the first failure** and prints a summary at the end) · `npm run smoke` (**all** the stage tests in full in the same way: by hand, automatically by API with a real video, with blocks, with repair, a simulated Seed-VC installation, lip-sync through Video editing, the Video editing menu, the settings, and the dubbing style) · `npm run test:all` (both) · `npm run check` (the release guard alone).
 
+## Arabic keyboard (version 1.6.2)
+
+With the keyboard set to Arabic, **غ** means yes (the Y key) and **ى** means no (the N key). Arabic digits choose a menu number. This works on the web page and in the terminal.
+
 ## Matching tone, room and noise (version 1.1.0)
 - **Tone (EQ):** the spectrum of the original and of the dubbed audio is measured and the dubbed audio is adjusted (up to ±6 dB) without changing the loudness.
 - **Room noise:** a real quiet passage from the original is repeated under the muted English parts (the standard style only) so the background does not become digital silence.
-- **Reverb:** the reverb time is estimated from how the sound fades after speech stops (at least 3 pauses are needed) and a similar reverb is added.
+- **Reverb:** the reverb time is estimated from how the sound fades after speech stops (at least 3 pauses are needed) and a few short echoes are added to the dubbed voice. The voice itself is not changed by them.
 - Automatic with the local voice; with an API voice it asks "Match tone and room?". To switch off: `toneMatch`, `roomMatch` or `noiseMatch` = false in the settings.
 - Limits: an approximation, not a copy; it does not bring back noise inside the original speech; it has not yet been judged by ear.
 - Free lip-sync: Wav2Lip (the lip-sync menu). The tool installs and runs it itself (code, Python environment, packages, weights with a check of their fingerprint) and then puts the clips back into the video; nothing is uploaded to any service. On a processor without a graphics card it will be slow (the speed is not measured, so the first clip is a test). It was not tried on the real program.
