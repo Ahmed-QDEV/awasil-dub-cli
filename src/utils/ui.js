@@ -179,6 +179,8 @@ export const say = {
    * specs: [{ path | original:true, label }] — files directly in the job's output folder only; anything else is left out. @returns {boolean} true when the page got it
    */
   media: (jobId, specs) => { if (!web || !jobId) return false; return !!web.media(mediaItems(config.jobs.dir, String(jobId), specs)); },
+  /** v1.7.0: a picture the tool just made, shown on the web page (the terminal has its path already). */
+  image: (file, label) => Boolean(web?.image(file, label)),
   /** v1.0.0: a clock line ("🕐 14:05:09 …") — the tool start, a step start, the end of every operation that took more than a minute. */
   clock: (t) => emit("clock", "🕐 " + t, chalk.gray("🕐 ") + chalk.gray(t)),
   /** v1.2.1: one line of the computer's hardware at start; each kind has its own colour (processor cyan, memory magenta, graphics green). */

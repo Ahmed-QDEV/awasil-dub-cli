@@ -25,13 +25,13 @@ export const DEFAULT_SETTINGS = {
     manualArabicShaping: false,
   },
   export: {
-    mode: "full", // full | clips
     outputDir: "Captions", // relative to the tool's folder (v0.15.0; was ./output)
     quality: "high", // high | fast
     clipsCount: 3,
     clipMin: 30,
     clipMax: 60,
     saveSrt: true,
+    clipsVertical: true, // short clips are made 9:16
   },
   fontsDir: "", // empty = the fonts folder inside the tool
   themesDir: "", // empty = the themes folder inside the tool

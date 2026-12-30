@@ -4,6 +4,8 @@
 //   • the page can be reloaded or opened on another tab and gets everything again (snapshot()),
 //   • the "Copy terminal" button gets the full text of the session (transcriptText()).
 // Secrets (API keys typed into a hidden field) are never written to the transcript.
+import fs from "node:fs";
+import path from "node:path";
 import { itemName, itemValue, isDanger } from "../utils/numberedMenuCore.js";
 
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -46,6 +48,9 @@ export function createSession({ now = () => new Date() } = {}) {
     return i >= 0 ? i : 0;
   };
 
+  /** Pictures the page may show, in the order they were handed over. */
+  const images = [];
+
   return {
     /** One printed line. `kind` decides the colour on the page: title info ok warn final-ok final-warn err hint plain cmd clock cpu ram gpu banner. */
     line: (kind, text) => push(kind, String(text ?? "")),
@@ -57,6 +62,16 @@ export function createSession({ now = () => new Date() } = {}) {
       if (!Array.isArray(items) || !items.length) return null;
       return push("media", items.map((i) => `▶ ${i.label}: ${i.path}`).join("\n"), { media: { items: items.slice(0, 2) } });
     },
+    /** v1.7.0: a PNG the tool made, shown in the page. Only files handed over here can be asked for, by their number. */
+    image(file, label) {
+      let real;
+      try { real = fs.realpathSync(file); } catch { return null; }
+      if (path.extname(real).toLowerCase() !== ".png") return null;
+      const n = String(images.push(real) - 1);
+      return push("media", `▶ ${label}: ${real}`, { media: { items: [{ label, job: "@image", file: n, kind: "image", name: path.basename(real), path: real }] } });
+    },
+    /** The file behind a picture number, or null. */
+    imageFile: (n) => images[/^\d+$/.test(String(n)) ? Number(n) : -1] ?? null,
     status(text) { statusText = text ? stripAnsi(text) : null; emit({ type: "status", text: statusText }); },
 
     /**

@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { runWizard } from "../../src/captions/wizard.js";
+import { ownUrduCues } from "../../src/captions/ownText.js";
 import { createSettingsStore, createIntegratedStore, SettingsError } from "../../src/captions/settings.js";
 
 // Scripted io: every answer is a choice value or a text. choose() takes the value directly; "" = the default.
@@ -27,8 +28,9 @@ function scriptedIo(answers) {
       assert.ok(options.some((o) => o.value === a), `"${a}" not among options of "${q}": ${options.map((o) => o.value)}`);
       return a;
     },
-    confirm: async (q, def) => { const a = next("confirm", q); return a === "" ? def : a === "y"; },
+    confirm: async (q, def) => { optionsLog.push({ q, confirm: true, values: [], labels: [] }); const a = next("confirm", q); return a === "" ? def : a === "y"; },
     wait: async () => { next("wait"); },
+    image: (file) => { out.push(`[image] ${file}`); },
     progress() {},
     progressEnd() {},
   };
@@ -45,40 +47,52 @@ async function standaloneStore(dir) {
   return store;
 }
 
-test("full dry-run: 4 parts, translate, edit, style, export clips and full video — all inside Captions/", async () => {
+const READY = "Ready. What now?";
+const LANG_Q = /What language is spoken/;
+
+test("full dry-run: text, look, preview, start, then short clips — nothing asked twice, all inside Captions/, nothing written over", async () => {
   const dir = await tmpDir();
   const video = path.join(dir, "lecture.mp4");
   await fs.writeFile(video, "fake");
   const store = await standaloneStore(dir);
   const io = scriptedIo([
+    "settings", "clipLength", "1", "10", "back",
     "start",
-    video, "ar",                      // part 1
-    "translate", "en", "fiqh",         // translation
+    video, "ar",
+    "text",
+    "translate", "en", "fiqh",
     "editLine", "1", "Fixed first line",
     "replace", "[EN]", "",
     "switch", "quran", "1-2", "on", "switch",
-    "next",                            // → part 3
+    "back",
+    "look",
     "style", "circle",
-    "addFont", "System font (Arial)", "My Gold", "amiri", "gold",   // the first name is a duplicate, so it is refused; the second is accepted
+    "advanced", "System font (Arial)", "My Gold", "amiri", "gold",   // the default fonts are locked → straight to a new one; the first name is a duplicate
     "shadow", "5", "color:active", "#00ffaa", "size", "6.5",
     "box", "y", "#101010", "0.5", "words", "3", "done",
-    "frame", "vertical", "preview", "next",
-    "full", "", "", "high", "y", "y", // part 4: the full video
-    "again",
-    "clips", "2", "1", "10", "", "", "fast", "y", "y",
-    "finish",
+    "advanced", "back",
+    "frame", "vertical", "preview", "back",
+    "start",                          // the full video: no more questions
+    "start", video, "ar", "",          // again: "start" is the default
+    "start", video, "ar", "clips", "2",
     "exit",
   ]);
   await runWizard({ io, settingsStore: store, deps: { dryRun: true, retryDelayMs: 0, root: dir } });
   const text = io.out.join("\n");
   assert.match(text, /STEP 4 — Video editing/);
-  assert.match(text, /part 1 of 4/);
-  assert.match(text, /part 4 of 4/);
-  assert.match(text, /already used/); // the duplicate name was refused
-  assert.match(text, /Amiri/); // warning: the Amiri files are not in this temporary fonts folder
+  assert.match(text, /1 of 2: Choose the video/);
+  assert.match(text, /2 of 2: Check and start/);
+  assert.match(text, /already used/);
+  assert.match(text, /Amiri/);
+  assert.match(text, /\[image\] .*preview\.png/, "the page is handed the preview picture");
+  assert.equal(io.optionsLog.filter((o) => o.confirm).length, 1, "the only yes/no is the background box inside the font editor");
+  const ready = io.optionsLog.find((o) => o.q === READY);
+  assert.deepEqual(ready.values, ["start", "preview", "text", "look", "clips", "back"]);
+  assert.equal(ready.def, "start");
   const saved = await store.load();
   assert.equal(saved.captions.style, "circle");
   assert.equal(saved.captions.font, "user:my-gold");
+  assert.equal(saved.captions.frame, "vertical");
   for (const k of ["theme", "size", "position", "maxWordsPerLine"]) assert.equal(k in saved.captions, false);
   const preset = JSON.parse(await fs.readFile(path.join(dir, "fonts", "my-gold.preset.json"), "utf8"));
   assert.equal(preset.shadow, 5);
@@ -87,21 +101,17 @@ test("full dry-run: 4 parts, translate, edit, style, export clips and full video
   assert.equal(preset.box.color, "#101010");
   assert.equal(preset.maxWordsPerLine, 3);
   assert.equal(preset.font, "@amiri");
-  // the look menu never offers direct look settings; editing needs a user-added font
-  const menus = io.optionsLog.filter((o) => o.q.includes("What would you like to change"));
-  assert.ok(menus.length >= 2);
-  for (const m of menus) for (const forbidden of ["theme", "size", "position", "words", "shadow"]) assert.ok(!m.values.includes(forbidden), forbidden);
-  assert.ok(!menus[0].values.includes("editFont"), "locked default font must not offer editing");
-  assert.ok(menus[menus.length - 1].values.includes("editFont"), "a user-added font can be edited");
-  // lip-sync is offered only when the main tool provides it
-  const modeMenu = io.optionsLog.find((o) => o.q.includes("What do you want to export"));
-  assert.ok(!modeMenu.values.includes("lipsync"));
-  // everything the tool makes is under the tool's folder: videos + SRT + preview in Captions/, the rest in Captions/operations/
+  const looks = io.optionsLog.filter((o) => o.q.includes("The look:"));
+  assert.ok(looks.length >= 2);
+  for (const m of looks) assert.deepEqual(m.values, ["style", "font", "frame", "preview", "advanced", "back"]);
+  assert.ok(io.optionsLog.some((o) => o.values.includes("editFont")), "a user-added font can be edited");
+  assert.ok(io.optionsLog.every((o) => !o.values.includes("lipsync")), "lip-sync is offered only when the main tool provides it");
   const files = await fs.readdir(path.join(dir, "Captions"));
   assert.ok(files.includes("lecture_captioned.mp4"), files.join());
+  assert.ok(files.includes("lecture_captioned_2.mp4"), "the second run does not write over the first: " + files.join());
   assert.ok(files.includes("preview.png"));
   assert.ok(files.some((f) => f.endsWith(".en.srt")));
-  assert.ok(files.filter((f) => f.endsWith(".mp4")).length >= 3); // full + two clips
+  assert.equal(files.filter((f) => f.endsWith(".mp4")).length, 4, files.join()); // two full + two clips
   assert.equal(files.filter((f) => /\.(ass|json)$/.test(f)).length, 0, "internal files must not be next to the videos");
   assert.ok(await exists(path.join(dir, "Captions", "operations", "captions.ass")));
   assert.equal(await exists(path.join(dir, "output")), false);
@@ -111,7 +121,7 @@ test("full dry-run: 4 parts, translate, edit, style, export clips and full video
   assert.doesNotMatch(srt, /\[EN\]/);
 });
 
-test("videos made by steps 1–3 are offered first; the language starts on Urdu; lip-sync opens from part 4 with the job", async () => {
+test("a video the tool dubbed: choose it, start — no language, no confirmation, no folder or name questions", async () => {
   const dir = await tmpDir();
   const dubbed = path.join(dir, "dub_fit.mp4");
   const synced = path.join(dir, "dub_fit_lipsync.mp4");
@@ -124,40 +134,47 @@ test("videos made by steps 1–3 are offered first; the language starts on Urdu;
       { path: synced, jobId: "2026-12-01_talk", base: "2026-12-01_talk_urdu_lipsync", label: "2026-12-01_talk — Urdu dub + lip-sync" },
       { path: dubbed, jobId: "2026-12-01_talk", base: "2026-12-01_talk_urdu", label: "2026-12-01_talk — Urdu dub" },
     ],
+    ownUrdu: () => ownUrduCues({ plan: [{ ttsId: "a", start: 0, end: 2 }], events: [{ type: "ur", ttsId: "a", text: "سلام دنیا" }] }),
     lipSync: async (arg) => { calls.push(arg); },
   };
-  const io = scriptedIo([
-    "start",
-    "dub:1", "",                 // pick the plain dub; the language question starts on its default
-    "next", "next",              // parts 2 and 3 untouched
-    "lipsync",                   // part 4 → the lip-sync flow of the main tool
-    "full", "", "", "high", "y", "y",
-    "finish",
-    "exit",
-  ]);
+  const io = scriptedIo(["lipsync", "start", "dub:1", "start", "exit"]);
   await runWizard({ io, settingsStore: store, deps: { dryRun: true, retryDelayMs: 0, root: dir }, hooks });
-  const source = io.optionsLog.find((o) => o.q === "Pick the video to edit:");
-  assert.deepEqual(source.values, ["dub:0", "dub:1", "file", "cancel"]);
-  const lang = io.optionsLog.find((o) => o.q.includes("What language is spoken"));
-  assert.equal(lang.def, "ur");
-  assert.ok(lang.labels.find((l) => l.startsWith("Arabic")).includes("%"), "the language menu shows the measured error");
-  assert.ok(io.optionsLog.find((o) => o.q.includes("What do you want to export")).values.includes("lipsync"));
-  assert.deepEqual(calls, [{ jobId: "2026-12-01_talk" }]);
+  assert.deepEqual(calls, [{}], "lip-sync is the hub's own entry");
+  assert.deepEqual(io.optionsLog.map((o) => o.q), [io.optionsLog[0].q, io.optionsLog[0].q, "Pick the video to edit:", READY, io.optionsLog[0].q]);
+  assert.deepEqual(io.optionsLog[2].values, ["dub:0", "dub:1", "file", "cancel"]);
+  assert.match(io.out.join("\n"), /Text: Urdu.* · lines: 1 \(the tool's own text\)/);
   const files = await fs.readdir(path.join(dir, "Captions"));
   assert.ok(files.includes("2026-12-01_talk_urdu_captioned.mp4"), files.join());
 });
 
-test("a video chosen by path has no job: lip-sync is asked without one (the main tool then asks which video)", async () => {
+test("a dubbed video without its own text is transcribed in the job's language; the text menu can listen again", async () => {
+  const dir = await tmpDir();
+  const dubbed = path.join(dir, "dub_fit.mp4");
+  await fs.writeFile(dubbed, "fake");
+  const store = await standaloneStore(dir);
+  const hooks = { listDubbed: async () => [{ path: dubbed, jobId: "j1", base: "j1_fa", label: "j1", lang: "fa" }], ownUrdu: () => null };
+  const io = scriptedIo(["start", "dub:0", "text", "again", "__cancel", "again", "", "back", "back", "cancel", "exit"]);
+  await runWizard({ io, settingsStore: store, deps: { dryRun: true, retryDelayMs: 0, root: dir }, hooks });
+  const spoken = io.optionsLog.filter((o) => LANG_Q.test(o.q));
+  assert.equal(spoken.length, 2, "asked only when listening again was chosen");
+  assert.equal(spoken[0].def, "fa");
+  assert.ok(spoken[0].labels.find((l) => l.startsWith("Arabic")).includes("%"), "the language menu shows the measured error");
+  assert.ok(spoken[0].values.includes("__cancel"));
+});
+
+test("own settings are used without asking: quality, no subtitle file, save folder", async () => {
   const dir = await tmpDir();
   const video = path.join(dir, "clip.mp4");
   await fs.writeFile(video, "fake");
   const store = await standaloneStore(dir);
-  const calls = [];
-  const hooks = { listDubbed: async () => [], lipSync: async (arg) => { calls.push(arg); } };
-  const io = scriptedIo(["start", video, "ar", "next", "next", "lipsync", "full", "", "", "high", "y", "y", "finish", "exit"]);
-  await runWizard({ io, settingsStore: store, deps: { dryRun: true, root: dir }, hooks });
-  assert.deepEqual(calls, [{ jobId: undefined }]);
-  assert.ok(!io.optionsLog.some((o) => o.q === "Pick the video to edit:"), "no dubbed videos → straight to the path question");
+  const io = scriptedIo(["settings", "quality", "fast", "srt", "out", "Mine", "back", "start", video, "ar", "start", "exit"]);
+  await runWizard({ io, settingsStore: store, deps: { dryRun: true, root: dir } });
+  const saved = await store.load();
+  assert.equal(saved.export.quality, "fast");
+  assert.equal(saved.export.saveSrt, false);
+  const files = await fs.readdir(path.join(dir, "Mine"));
+  assert.ok(files.includes("clip_captioned.mp4"), files.join());
+  assert.ok(!files.some((f) => f.endsWith(".srt")), files.join());
 });
 
 test("settings: the API key goes to the shared key store, never into settings.json, and is masked on screen", async () => {
@@ -210,7 +227,7 @@ test("v1.2.0: transcription, translation and export each end with ONE clock line
   const video = path.join(dir, "lecture.mp4");
   await fs.writeFile(video, "fake");
   const store = await standaloneStore(dir);
-  const io = scriptedIo(["start", video, "ar", "translate", "en", "fiqh", "next", "next", "full", "", "", "high", "y", "y", "finish", "exit"]);
+  const io = scriptedIo(["start", video, "ar", "text", "translate", "en", "fiqh", "back", "start", "exit"]);
   let k = 0;
   await runWizard({ io, settingsStore: store, deps: { dryRun: true, retryDelayMs: 0, root: dir, clock: () => new Date(2026, 11, 2, 14, 5, 9 + 100 * (k++ % 2)) } });
   const out = io.out.join("\n");

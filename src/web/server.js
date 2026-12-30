@@ -88,7 +88,7 @@ export function startWebServer({ session, port = 0, token = crypto.randomBytes(1
       let body = ""; req.on("data", (d) => { body += d; if (body.length > 1e5) req.destroy(); });
       req.on("end", () => {
         let j; try { j = JSON.parse(body || "{}"); } catch { return json(res, 400, { ok: false, error: "Bad request" }); }
-        const m = jobsDir ? resolveMedia(jobsDir, String(j.job || ""), String(j.file || "")) : null;
+        const m = lookup(String(j.job || ""), String(j.file || ""));
         if (!m) return json(res, 404, { ok: false, error: "That file is not available." });
         return json(res, 200, reveal(m.file) ? { ok: true, path: m.file } : { ok: false, error: "The folder could not be opened. The path is shown under the player." });
       });
@@ -108,9 +108,16 @@ export function startWebServer({ session, port = 0, token = crypto.randomBytes(1
     return undefined;
   });
 
+  /** A result or original of a job, or (v1.7.0) a picture the session handed over. */
+  function lookup(job, file) {
+    if (job !== "@image") return jobsDir ? resolveMedia(jobsDir, job, file) : null;
+    const picture = session.imageFile(file);
+    try { return picture ? { file: picture, size: fs.statSync(picture).size, type: "image/png" } : null; } catch { return null; }
+  }
+
   /** One result (or the original) of a job, in pieces when the browser asks for a Range (needed to play and to jump around in a video). */
   function sendMedia(req, res, u) {
-    const m = jobsDir ? resolveMedia(jobsDir, u.searchParams.get("job") || "", u.searchParams.get("file") || "") : null;
+    const m = lookup(u.searchParams.get("job") || "", u.searchParams.get("file") || "");
     if (!m) { res.writeHead(404); return res.end("Not found"); }
     const range = parseRange(req.headers.range, m.size);
     if (range === "invalid") { res.writeHead(416, { "content-range": `bytes */${m.size}` }); return res.end(); }

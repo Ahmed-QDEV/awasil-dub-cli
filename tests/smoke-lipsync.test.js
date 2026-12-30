@@ -90,25 +90,14 @@ const dubOut = (ext, lipsync = false) => { // v1.0.0 (update): the dub files are
   return J("output", hit || `(no dub .${ext})`);
 };
 fs.writeFileSync(process.env.DUB_SETTINGS_PATH, JSON.stringify({ lipsyncMergeGapSec: 0, lipsyncPadSec: 0, videoSlow: false })); // two Urdu stretches → two clips
-// v0.15.0: lip-sync is an option of STEP 4 "Video editing" → part 4 (export). Menu 4 → start → the finished dub from the Jobs list (so the lip-sync flow is NOT asked
-// "which video") → language → parts 2 and 3 untouched → part 4 → lip-sync. The captions part runs in test mode (dryRun): no Whisper, no export.
+// v1.7.0: lip-sync is the FIRST entry of STEP 4 "Video editing" (no captions project first). Menu 4 → lip-sync; with one dubbed video it is not asked "which video".
 const enterLipSync = () => [
   { match: /What do you want to do/, value: "4" },
-  { match: /Video editing — what do you want to do/, value: "start" },
-  { match: /Pick the video to edit/, value: "dub:0" },
-  { match: /What language is spoken/, value: "ur" },
-  { match: /use its own translated text/, value: true }, // v1.0.0: the captions come from the tool's own text, no Whisper
-  { match: /What would you like to do\?/, value: "next" },
-  { match: /What would you like to change/, value: "next" },
-  { match: /What do you want to export/, value: "lipsync" },
+  { match: /Video editing — what do you want to do/, value: "lipsync" },
 ];
-// back out of the captions project (part 4 → 3 → 2 → 1 → cancel at the video question) and out of the Video editing menu; `check` runs on the way
+// back out of the Video editing menu; `check` runs on the way
 const leaveCaptions = (check) => [
-  { match: /What do you want to export/, value: () => { check?.(); return "back"; } },
-  { match: /What would you like to change/, value: "back" },
-  { match: /What would you like to do\?/, value: "back" },
-  { match: /Pick the video to edit/, value: "cancel" },
-  { match: /Video editing — what do you want to do/, value: "exit" },
+  { match: /Video editing — what do you want to do/, value: () => { check?.(); return "exit"; } },
 ];
 globalThis.__ANSWERS = [
   { match: /What do you want to do/, value: "1" },

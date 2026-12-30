@@ -49,7 +49,7 @@ assert.match(out, /STEP 4 — Video editing/);
 assert.match(out, /Caption styles:/);
 assert.match(out, /Starting colors for new fonts/);
 assert.match(out, /Amiri/, "the fonts that ship with the tool are listed");
-assert.match(out, /Video editing · part 1 of 4/);
+assert.match(out, /Captions · 1 of 2: Choose the video/);
 
 const { getKey } = await import(pathToFileURL(path.join(proj, "src", "api", "keys.js")).href);
 assert.equal(getKey("claude"), KEY, "the key is in the tool's shared encrypted key store (the same one steps 2–3 use for translation)");

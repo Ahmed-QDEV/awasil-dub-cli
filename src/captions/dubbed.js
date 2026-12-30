@@ -20,7 +20,7 @@ export function listDubbedVideos({ jobs, readdir = fs.readdirSync, pathOf = jobP
     files.sort((a, b) => Number(b.includes("_lipsync")) - Number(a.includes("_lipsync")) || a.localeCompare(b));
     for (const f of files) {
       const stem = path.basename(f, path.extname(f));
-      out.push({ path: pathOf(job, "output", f), jobId: job.id, base: `${job.id}_${stem}`, label: `${job.id}  —  ${describeDub(stem)}` });
+      out.push({ path: pathOf(job, "output", f), jobId: job.id, base: `${job.id}_${stem}`, label: `${job.id}  —  ${describeDub(stem)}`, ...(job.targetLang ? { lang: job.targetLang } : {}) });
     }
   }
   return out;

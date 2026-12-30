@@ -13,6 +13,28 @@ Versions from newest to oldest.
 
 Important: no result of running 0.8.0 on a real video has been received, so everything in it is "tested by simulation" until it is tried.
 
+## [1.7.0] — 2026-12-30 — Captions in two screens
+
+**Changed**
+- Adding captions is now two screens: **choose the video**, then **check and start**. A normal run on a dubbed video is three choices (menu entry, video, Start) instead of about twelve questions.
+- A video the tool dubbed is not asked for its spoken language or whether to use its own text; both are known. Listening to it again is under **Text**.
+- Starting asks nothing: no confirmation, folder, file name, quality or subtitle questions, and no "what next?". A taken file name gets a number.
+- Text and look are sub-menus opened only when wanted; font details are under **Look → Advanced**.
+- Short clips ask only how many. Their length and shape (tall 9:16 by default) are in the step's Settings.
+- Lip-sync is reached from the first entry of the Video editing menu only (no longer from inside a captions project).
+
+**New**
+- The preview picture is shown in the web page.
+- Video editing Settings: quality, subtitle file, short-clip shape and length.
+
+**Verification**
+- The whole flow runs in tests with scripted answers and a fake engine (choose, text, look, preview, start, clips, settings), with the menu-level smoke tests and the picture-serving routes; the full test suite passes.
+
+**Not tried**
+- A real run with real FFmpeg export through the new screens, Windows, a phone browser.
+
+Everything in 1.6.2 remains as it is.
+
 ## [1.6.2] — 2026-12-29 — the dubbed voice is heard
 
 - **Silent dub (fixed).** The dubbed voice could be silent wherever speech had been replaced. Cause: when the recording's room was judged to ring, the reverb step returned only the processed sound, turned down by more than 50 dB, without the voice itself. The voice now passes through unchanged and short echoes are added, so the effect is lighter than before. The preview had the same fault. A sentence that would come out silent now stops the step and is named.

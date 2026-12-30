@@ -27,10 +27,11 @@ export function createPromptIo(ui) {
     secret: (q) => ui.askSecret(q),
     async choose(q, options, def) {
       const at = options.findIndex((o) => o.value === def);
-      return ui.askMenu(q, options.map((o) => ({ name: o.label, value: o.value })), at >= 0 ? at : 0);
+      return ui.askMenu(q, options.map((o) => ({ name: o.label, value: o.value, ...(o.hint ? { hint: o.hint } : {}) })), at >= 0 ? at : 0);
     },
     confirm: (q, def = true) => ui.askConfirm(q, def),
     wait: (q) => ui.pause(q),
+    image: (file, label) => ui.say.image?.(file, label), // the web page shows a picture; the terminal already printed its path
     progress: (text) => ui.status(String(text)),
     progressEnd: () => ui.status(null),
     close() {},

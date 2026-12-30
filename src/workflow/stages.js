@@ -1,5 +1,5 @@
 // stages.js — the menu steps. Numbering: 1 Transcribe · 2 Review (also builds the translation request) · 3 Urdu audio + assembly · 4 Video editing (src/captions/).
-// Lip-sync lives here (lipSync) but since v0.15.0 it is opened from inside STEP 4 "Video editing" → part 4 (export); it used to be menu item 4 itself.
+// Lip-sync lives here (lipSync) but it is the first entry of STEP 4 "Video editing".
 import { voiceFor, targetFor } from "../pipeline/targets.js";
 import { supports } from "../pipeline/voiceCatalog.js";
 import { runPreview } from "./preview.js";

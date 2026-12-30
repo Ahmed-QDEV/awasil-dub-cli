@@ -1,4 +1,4 @@
-# Awasil Dub CLI — v1.6.2
+# Awasil Dub CLI — v1.7.0
 
 Replaces the **speech of one language** in a video (or audio file) with **Urdu speech**. By default that language is English and the language left alone is Arabic, but both are settings: **18 languages** can be dubbed and many more can be left untouched (see *Which languages*). **Tested so far only with English, Arabic and Urdu**; the other languages are supported by design but are untested. Everything else in the original audio — the ignored language (e.g. Arabic recitation), the Salam greeting, pauses, music, any other sound —
 stays exactly as it is, on the original timeline. Optionally puts the result back on the video. **STEP 4 · Video editing** then adds captions to the finished video (and holds the optional lip-sync).
@@ -22,7 +22,7 @@ Node 18+. The only npm packages are `chalk` and `inquirer`. Tested here on Linux
 | 1 | Transcribe | pick a **video or an audio file**; answer ONE question: clean wind/noise from the copy used for finding the words? | silence level fitted to the recording → cut at pauses → language per chunk → transcribe each in its own language → split mixed English/Arabic lines and the Salam greeting (both halves) → `review.txt` |
 | 2 | Review | edit `review.txt` (EN = replaced, AR/UR = kept) | offers to split older mixed lines, lists sound that no line covers, validates — then **builds the translation request by itself** (numbered English lines + Arabic as context, **short lines marked `SHORT`**) and creates `translation_ur.txt` holding `past here`; optional automatic translation with checking and retry |
 | 3 | Urdu audio + assembly | paste the AI's reply into `translation_ur.txt`, then make the Urdu voice; **answer every question ONCE, at the start** | voice copy (optional) → loudness → fit → `dub_fit.mp3` → video/audio result → optional shutdown |
-| 4 | **Video editing** | pick the finished dub (or any video) | **Lip-sync** (first entry of the menu) and **Awasil Captions**: transcribe → translate / review → caption look → export |
+| 4 | **Video editing** | pick the finished dub (or any video) | **Lip-sync** (first entry of the menu) and **Awasil Captions**: choose the video → check and start |
 | 5 | **Do everything automatically** | set it up ONCE (translation service, voice service, lip-sync); afterwards give only the video path and confirm once | checks every service LIVE and every local model; downloads missing local models first; says **“Everything is ready”** or what to fix; then transcribes (continuing an interrupted run), accepts the review file as it is, translates through the verified service, makes the Urdu voice and the dub, optionally lip-syncs, and ends with ONE ✔/⚠ line. It never confirms a destructive action and never replaces a result. |
 
 Menu numbering history: before v0.9.0 "build the translation request" was its own step 3; until v0.14.0 menu 4 was lip-sync itself; since v0.15.0 it is *Video editing* and lip-sync is an option inside it (again the first entry of its menu since v1.0.0).
@@ -33,6 +33,8 @@ Step 1 starts with the one cleaning question (default **No**; the last answer be
 **Wav2Lip picture quality:** Settings → *Wav2Lip picture quality* (standard / high / **maximum (default)**). The tool patches its own copy of Wav2Lip so the picture is not pushed through a lossy intermediate file, the source's colour labels are kept (same colours as the original), and the mouth is blended with a soft edge. The mouth model itself works at 96×96 pixels, so some softness is inherent. HDR / 10-bit videos get a warning before lip-sync.
 
 **Web page (1.5.0):** `Awasil Dub.bat` (or `node bin/dub-cli.js --web`) shows the SAME tool in a browser page: every line the terminal would print, and every question as buttons (menus with numbers and arrow keys, Yes/No, text fields, a file chooser with “Browse …”). **The button in the top corner, “Copy terminal”, copies the whole session — lines, questions and your answers (typed keys are never included)** — so it can be pasted into a message; “Save” downloads it as a text file. The page works only on your own computer (`127.0.0.1`, a random key in the address); the terminal window must stay open. The progress of long installs (Wav2Lip, Seed-VC, GFPGAN, Python, Git) is shown in the page too.
+
+**New in 1.7.0:** adding captions takes two screens instead of about twelve questions: choose the video, then check and press **Start**. A video this tool dubbed is not asked for its language, folder or file name; text, look and short clips are changed only if you open them; the preview picture is shown in the web page.
 
 **New in 1.6.2:** the dubbed voice is no longer lost when the room is matched; Y, N and menu numbers work with the keyboard set to Arabic.
 
@@ -104,14 +106,14 @@ Fitting an Urdu sentence into the room of its English one is **balanced — the 
 **Files in `output/`:** `dub_ur_<source>[_<voice copy>]_<style>[_slowed].mp3` · `.mp4` (video result) · `timing_report.txt` · `<same name>_lipsync.mp4` (step 4). **The name says what was done** — source of the Urdu voice (`local` · `api` · `blocks` · `own`), voice copy (`seedvc` · `meanvc2`), style (`std` · `natgeo`), `slowed` if the picture was slowed — e.g. `dub_ur_local_seedvc_natgeo_slowed.mp4`. Different choices make different files (none overwrites another); the same choices replace their own earlier file. Step 4 lists them all. There is **no `test_dub.mp3` any more** (it was a second full render that could overlap the Arabic and nobody listens to it in an unattended run); one left by an older version is removed when step 3 finishes successfully.
 
 ## STEP 4 — Video editing
-Opened from main menu → Video editing, in four parts plus **Lip-sync as the first entry of its menu** (it makes a new video, `<dub name>_lipsync.mp4`, from the dub picked in the job list — **lip-sync first, captions last**). The screens are the same as in steps 1–3, in **English only**.
-| Part | What happens |
+Opened from main menu → Video editing. **Lip-sync is the first entry of its menu** (it makes a new video, `<dub name>_lipsync.mp4` — **lip-sync first, captions last**). Adding captions takes two screens, in **English only**.
+| Screen | What happens |
 |---|---|
-| 1 · Video & transcription | pick one of the videos steps 1–3 made (or any file) and the spoken language. Whisper times every word; a transcript is cached per video + language + model |
-| 2 · Translation & review | translate with an AI (Claude · DeepSeek · local Ollama — **the same keys as step 2**), or import an SRT; edit by number, in a file, find & replace, mark Quran verses |
-| 3 · Caption look | *style* (full sentence · highlight · pop · circle · capsule) + *frame* (original / vertical) + a **font entry**; a preview image |
-| 4 · Export | the full video with captions, **short clips** chosen by the AI, an optional SRT |
-* **Captions for a video this tool dubbed use the tool's OWN Urdu text and the timing it really used** (`plan_fit.json`) — no second transcription (you may say no to transcribe it again, which also hears the kept Arabic). At the end of every export and of every lip-sync operation a **simple report** is printed (what was made, size, time, the recommended computer). The lip-synced video is `output/dub_fit_lipsync.mp4`, listed in the report.
+| 1 · Choose the video | one of the videos steps 1–3 made (the newest is already selected) or any file. Only a video the tool did not dub is asked for its spoken language |
+| 2 · Check and start | a short summary (text, look, save folder), then **Start** (already selected) · **Preview** one picture · **Text**: correct, translate with AI (Claude · DeepSeek · local Ollama — **the same keys as step 2**), import an SRT, mark Quran verses, listen again · **Look**: style, font, tall or as the video, advanced font settings · **Short clips** (asks only how many) |
+
+* **Captions for a video this tool dubbed use the tool's OWN translated text and the timing it really used** (`plan_fit.json`) — no second transcription (**Text → Listen to the video** transcribes it instead, which also hears the kept Arabic). A transcript is cached per video + language + model.
+* **Nothing is asked at export.** Files go to `Captions/`; a taken name gets a number, so nothing is written over. Quality, the `.srt` file, the folder and the short-clip length and shape are in this step's Settings.
 * **All look settings live in the font entry.** The default entries (system font, *Amiri Bold + Amiri Quran*, every file in `fonts/`) are **locked**; to customise, add a new font under a new name. Themes (`themes/*.json`) are only *starting colours*.
 * Amiri fonts ship in `fonts/` with their licences (SIL OFL 1.1 — keep the two `OFL-*.txt` files). **Safe area:** no caption ink inside 20 % of the left, right and bottom edges.
 * Results go to **`Captions/`**; internals in **`Captions/operations/`**. The AI keys are kept encrypted and shared by all the steps, not in `settings.json`.

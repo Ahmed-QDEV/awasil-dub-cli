@@ -1,4 +1,4 @@
-# SCHEMA — data contracts of Awasil Dub CLI (v1.6.2)
+# SCHEMA — data contracts of Awasil Dub CLI (v1.7.0)
 
 Every file the tool reads or writes by itself. A change to any of these is a change to the contract: bump the version, say so in `CHANGELOG.md`
 (under "Notes"), and keep reading the old shape where an older job folder may still hold it.
@@ -240,7 +240,7 @@ Folders (relative to the tool's folder): `Captions/` = what you take away (`<nam
 
 **Transcript cache** — `Captions/operations/transcript-<key>.json` = `{ "words": [...], "language": "ur" }`. Key = sha1(path | size | mtime | language | whisper model).
 
-**Videos offered in part 1** (`src/captions/dubbed.js`): for each job, every `Jobs/<id>/output/dub_*.mp4` (lip-synced ones first; the label is read from the name, e.g. "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed") — v1.0.0 update: names come from `src/pipeline/naming.js`; `job.json` keeps `dubBase` (the newest dub's name) and `ttsSource`. (Output names of captioned videos: `<jobId>_<dub name>`.)
+**Videos offered on the first screen** (`src/captions/dubbed.js`): for each job, every `Jobs/<id>/output/dub_*.mp4` (lip-synced ones first; the label is read from the name, e.g. "Urdu dub · local Urdu model · voice copied with Seed-VC · National Geographic style · picture slowed") — v1.0.0 update: names come from `src/pipeline/naming.js`; `job.json` keeps `dubBase` (the newest dub's name) and `ttsSource`. (Output names of captioned videos: `<jobId>_<dub name>`.)
 
 **Font entries** — `captions.font` holds an **entry id**; there are no global size / colour / shadow / position / words-per-line settings. Ids: `system` · `amiri` (Amiri Bold + Amiri Quran, found by internal family name; bundled in `fonts/`; default size 7 %) · `file:<name inside fonts/>` · `user:<slug>`. `system`, `amiri` and every `file:*` entry are **locked** (never editable or deletable, enforced in code: `PresetError` code `locked`). `captions.style` (how words appear) and `captions.frame` stay direct choices. `captions.safeMargin` (default 0.2) = fraction of width (each side) and height (bottom) where no caption ink may appear.
 
@@ -361,3 +361,8 @@ A menu choice may carry `hint` (a short gray explanation shown under the name; a
 - `room.reverb` is `{ rt60, wet }`; no impulse response file is written. The effect is the ffmpeg filter `aecho` with unity input and output gain.
 - A dubbed sentence whose rendered file peaks below about -60 dBFS stops the render with the error `DUB_SILENT`.
 - Yes-or-no answers typed in a terminal are read as text: `y`, `yes`, `غ`, `نعم` / `n`, `no`, `ى`, `لا`.
+
+## v1.7.0 additions
+- `captionsTool.export.mode` is gone (the screen decides: **Start** = full video, **Short clips** = clips). New: `captionsTool.export.clipsVertical` (default `true`, short clips are 9:16; the saved caption frame is not changed). `export.quality`, `export.saveSrt`, `export.clipMin` and `export.clipMax` are now changed in the step's Settings instead of being asked at each export.
+- A dubbed-video entry carries `lang` (the job's target language) when the job has one.
+- Web page: an entry of kind `media` may hold an item `{ label, job: "@image", file: "<n>", kind: "image", name, path }`. `GET|HEAD /media?job=@image&file=<n>` and `POST /api/reveal` accept only PNG files the running session handed over, by number.

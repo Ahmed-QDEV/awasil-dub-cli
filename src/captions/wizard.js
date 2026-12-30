@@ -1,7 +1,7 @@
-// STEP 4 of Awasil Dub CLI — "Video editing" (the Awasil Captions tool, merged in v0.15.0). Four parts, from the video to the captioned video:
-//   1) Video & transcription   2) Translation & review   3) Caption look   4) Export (also: lip-sync)
+// STEP 4 of Awasil Dub CLI — "Video editing" (the Awasil Captions tool, merged in v0.15.0). From the video to the captioned video in two screens (v1.7.0):
+//   1) Choose the video   2) Check and start (preview, text, look and short clips are reached from there). Lip-sync is the first entry of this menu.
 // All input/output goes through `io` (injectable) and every external program through `deps`, so the whole flow runs in tests without a terminal.
-// hooks (all optional): listDubbed() → videos made by steps 1–3 · lipSync({ jobId }) → the lip-sync flow of the main tool.
+// hooks (all optional): listDubbed() → videos made by steps 1–3 · ownUrdu(jobId) → the tool's own text of one · lipSync({}) → the lip-sync flow of the main tool.
 import { exportDone } from "../pipeline/finalLine.js";
 import { TARGET } from "../pipeline/languages.js";
 import { stepReport } from "../pipeline/summary.js";
@@ -14,7 +14,6 @@ import {
   PROVIDERS, providerReady, providerNeedsKey, createLlmClient, createMockClient, AiError, selectClips,
 } from "./services/llmService.js";
 import { translateCues } from "./services/translateService.js";
-import { transcriptCacheKey, readTranscriptCache } from "./services/whisperService.js";
 import { FONT_PROFILES, PROFILE_PREFIX, resolveProfile } from "./services/fontService.js";
 import {
   PresetError, POSITION_VALUES, DEFAULT_BOX, normalizeHex, checkNewName, createPreset, updatePreset, deletePreset, findEntry,
@@ -27,7 +26,7 @@ import { cleanPath, baseNameNoExt, formatClock } from "./utils/helpers.js";
 import { maskKey } from "./settings.js";
 import { timedOp as timedOperation } from "../utils/opClock.js";
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 2;
 
 async function exists(p) {
   try {
@@ -113,19 +112,48 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
     }
   }
 
-  async function step1(p) {
+  /** The language spoken in the video; `withCancel` adds a way out. null = cancelled. */
+  async function askSpoken(def, withCancel = false) {
+    // the language menu shows how well Whisper hears each language
+    const lang = await io.choose(
+      t("s1.askLang"),
+      [{ value: "auto", label: t("lang.auto") }, ...LANGUAGES.map((l) => ({ value: l.code, label: spokenLanguageLabel(l.code) })), ...(withCancel ? [{ value: "__cancel", label: t("nav.cancel") }] : [])],
+      def
+    );
+    return lang === "__cancel" ? null : lang;
+  }
+
+  /** Writes the text from the sound. An earlier transcription of the same video is reused unless `again`. @returns {Promise<boolean>} false = the person gave up */
+  async function transcribe(p, language, again = false) {
+    let useCache = !again;
+    for (;;) {
+      print(t("s1.transcribing", { model: settings.whisper.model }));
+      try {
+        const r = await timedOp("clock.transcription", () => prepareTranscript({ videoPath: p.video.path, language, settings, workDir: WORK_DIR, deps, useCache }));
+        p.tracks = { original: { lang: r.language, cues: r.cues }, translation: null };
+        p.active = "original";
+        p.ownText = false;
+        print(t("s1.done", { cues: r.cues.length, words: r.words.length }));
+        return true;
+      } catch (e) {
+        print(t("err.generic", { msg: e.message }));
+        if (/not found/i.test(e.message)) print(t("err.whisperHint"));
+        const a = await io.choose(t("err.choice"), [
+          { value: "retry", label: t("nav.retry") },
+          { value: "cancel", label: t("nav.cancel") },
+        ], "retry");
+        if (a === "cancel") return false;
+        useCache = false;
+      }
+    }
+  }
+
+  // v1.7.0: nothing is asked that the tool already knows. A video it dubbed has its own text, timing and language.
+  async function chooseVideo(p) {
     header(1);
     const picked = await pickVideo(p);
     if (!picked) return "cancel";
     const videoPath = picked.path;
-
-    // the language menu shows how well Whisper hears each language; a video dubbed by this tool is Urdu
-    const lang = await io.choose(
-      t("s1.askLang"),
-      [{ value: "auto", label: t("lang.auto") }, ...LANGUAGES.map((l) => ({ value: l.code, label: spokenLanguageLabel(l.code) }))],
-      picked.jobId ? TARGET.code : settings.whisper.language
-    );
-
     let src;
     try {
       src = await probe(videoPath, settings, deps);
@@ -134,51 +162,25 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
       print(t("err.ffmpegHint"));
       return "cancel";
     }
+    p.video = { path: videoPath, base: picked.base ?? baseNameNoExt(videoPath), src, jobId: picked.jobId };
+    p.lang = picked.lang ?? TARGET.code;
     print(t("s1.info", { name: path.basename(videoPath), dur: formatClock(src.duration), w: src.width, h: src.height }));
     // protective warning: captions first, lip-sync after, would spoil the picture around the mouth — only for the plain dub (a lip-synced one is already past that point)
     if (hooks.lipSync && picked.jobId && /_urdu$/.test(picked.base ?? "")) print(t("s1.lipsyncAdvice"));
 
-    let useCache = true;
-    if (!deps.dryRun) {
-      const key = await transcriptCacheKey(videoPath, { language: lang, model: settings.whisper.model });
-      if (await readTranscriptCache(WORK_DIR, key)) useCache = await io.confirm(t("s1.cacheFound"), true);
+    const own = picked.jobId && hooks.ownUrdu ? hooks.ownUrdu(picked.jobId) : null;
+    if (own?.cues.length) {
+      p.tracks = { original: { lang: p.lang, cues: own.cues }, translation: null };
+      p.active = "original";
+      p.ownText = true;
+      print(t("s1.ownDone", { cues: own.cues.length, words: own.words.length }));
+      return "next";
     }
-
-    // v1.0.0: a video this tool dubbed already HAS its Urdu text and timing: use them (instant, exact) instead of transcribing the Urdu again
-    if (picked.jobId && hooks.ownUrdu && (lang === TARGET.code || lang === "auto")) {
-      const own = hooks.ownUrdu(picked.jobId);
-      if (own?.cues.length && (await io.confirm(t("s1.ownText"), true))) {
-        p.video = { path: videoPath, base: picked.base ?? baseNameNoExt(videoPath), src, jobId: picked.jobId };
-        p.tracks = { original: { lang: TARGET.code, cues: own.cues }, translation: null };
-        p.active = "original";
-        print(t("s1.ownDone", { cues: own.cues.length, words: own.words.length }));
-        return "next";
-      }
-    }
-
-    for (;;) {
-      print(t("s1.transcribing", { model: settings.whisper.model }));
-      try {
-        const r = await timedOp("clock.transcription", () => prepareTranscript({ videoPath, language: lang, settings, workDir: WORK_DIR, deps, useCache }));
-        p.video = { path: videoPath, base: picked.base ?? baseNameNoExt(videoPath), src, jobId: picked.jobId };
-        p.tracks = { original: { lang: r.language, cues: r.cues }, translation: null };
-        p.active = "original";
-        print(t("s1.done", { cues: r.cues.length, words: r.words.length }));
-        return "next";
-      } catch (e) {
-        print(t("err.generic", { msg: e.message }));
-        if (/not found/i.test(e.message)) print(t("err.whisperHint"));
-        const a = await io.choose(t("err.choice"), [
-          { value: "retry", label: t("nav.retry") },
-          { value: "cancel", label: t("nav.cancel") },
-        ], "retry");
-        if (a === "cancel") return "cancel";
-        useCache = false;
-      }
-    }
+    const language = picked.jobId ? p.lang : await askSpoken(settings.whisper.language);
+    return (await transcribe(p, language)) ? "next" : "cancel";
   }
 
-  // ───────────── Part 2 ─────────────
+  // ───────────── The text ─────────────
   async function doTranslate(p) {
     const orig = p.tracks.original;
     const choices = LANGUAGES.filter((l) => l.code !== orig.lang).map((l) => ({
@@ -283,37 +285,39 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
     if (from - 1 + 25 < track.cues.length) print(t("s2.more", { next: from + 25 }));
   }
 
-  async function step2(p) {
-    header(2);
+  /** Everything about the words: correct, translate, mark verses, listen again. */
+  async function textMenu(p) {
     for (;;) {
       const track = p.tracks[p.active];
       const hasTr = Boolean(p.tracks.translation);
       print(t("s2.current", { track: trackLabel(p, p.active), count: track.cues.length }));
       const options = [
-        { value: "translate", label: t(hasTr ? "s2.retranslate" : "s2.translate") },
-        { value: "import", label: t("s2.importSrt") },
         { value: "view", label: t("s2.view") },
         { value: "editLine", label: t("s2.editLine") },
         { value: "editFile", label: t("s2.editFile") },
         { value: "replace", label: t("s2.replace") },
+        { value: "translate", label: t(hasTr ? "s2.retranslate" : "s2.translate") },
+        { value: "import", label: t("s2.importSrt") },
         { value: "quran", label: t("s2.quran") },
       ];
       if (hasTr) {
         const to = p.active === "original" ? "translation" : "original";
         options.push({ value: "switch", label: t("s2.switch", { to: trackLabel(p, to) }) });
       }
-      options.push({ value: "next", label: t("s2.continue") }, { value: "back", label: t("nav.back") });
+      options.push({ value: "again", label: t(p.ownText ? "s2.listen" : "s2.listenAgain"), hint: t("s2.listenHint") }, { value: "back", label: t("nav.done") });
 
-      const a = await io.choose(t("s2.menu"), options, "next");
-      if (a === "next") return "next";
-      if (a === "back") return "back";
+      const a = await io.choose(t("s2.menu"), options, "back");
+      if (a === "back") return;
       if (a === "translate") await doTranslate(p);
       else if (a === "import") await importTranslation(p);
       else if (a === "view") await viewLines(p);
       else if (a === "editLine") await editLine(p);
       else if (a === "editFile") await editViaFile(p);
       else if (a === "switch") p.active = p.active === "original" ? "translation" : "original";
-      else if (a === "quran") {
+      else if (a === "again") {
+        const language = await askSpoken(p.video.jobId ? p.lang : settings.whisper.language, true);
+        if (language) await transcribe(p, language, true); // a failed attempt leaves the text as it was
+      } else if (a === "quran") {
         const range = await io.ask(t("s2.askQuranRange"));
         const m = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(range);
         if (!m) continue;
@@ -325,8 +329,7 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
         ], "on");
         track.cues = setQuranFlag(track.cues, from, to, mark === "on");
         print(t("s2.quranDone"));
-      }
-      else if (a === "replace") {
+      } else if (a === "replace") {
         const find = await io.ask(t("s2.askFind"));
         if (!find) continue;
         const rep = await io.ask(t("s2.askReplace"), "");
@@ -337,7 +340,7 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
     }
   }
 
-  // ───────────── Part 3 ─────────────
+  // ───────────── The look ─────────────
   // Batch 4: no direct look settings here — only the style and the frame. Size, shadow, colours… belong to the "font entry",
   // and the default entries are locked: to customise, add a new font under a new name and edit that.
   const entryName = (e) => `${e.name.en}${e.locked ? "  (locked)" : ""}`;
@@ -491,135 +494,108 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
     }
   }
 
-  async function step3(p) {
-    header(3);
-    p.design = p.design ?? { ...settings.captions };
-    const d = p.design;
-    p.assets = await loadAssets(settings);
-    [...p.assets.themeWarnings, ...p.assets.fontWarnings].forEach((w) => print(t("warn.line", { msg: w })));
+  const currentEntry = (p) => {
+    const entry = findEntry(p.assets.entries, p.design.font) ?? p.assets.entries[0];
+    p.design.font = entry.id;
+    return entry;
+  };
 
+  async function saveLook(p) {
+    settings.captions = { ...settings.captions, style: p.design.style, font: p.design.font, frame: p.design.frame };
+    await save();
+  }
+
+  async function preview(p) {
+    print(t("s3.previewing"));
+    try {
+      const prev = await makePreview({
+        videoPath: p.video.path,
+        src: p.video.src,
+        cues: p.tracks[p.active].cues,
+        design: p.design,
+        assets: p.assets,
+        workDir: WORK_DIR,
+        outPath: path.resolve(root, settings.export.outputDir, "preview.png"),
+        lang: p.tracks[p.active].lang,
+        settings,
+        deps,
+      });
+      print(t("s3.previewSaved", { path: prev.path }));
+      io.image?.(prev.path, t("s3.previewLabel")); // the web page shows the picture itself
+      printWarnings(prev.warnings);
+    } catch (e) {
+      print(t("err.generic", { msg: e.message }));
+    }
+  }
+
+  /** The default fonts are locked: for them "advanced" goes straight to making a new one. */
+  async function advancedLook(p) {
+    const entry = currentEntry(p);
+    if (entry.locked) {
+      print(t("s3.lockedNote"));
+      return addFont(p);
+    }
+    const a = await io.choose(t("s3.advanced"), [
+      { value: "editFont", label: t("s3.editFont", { name: entry.name.en }) },
+      { value: "addFont", label: t("s3.addFont") },
+      { value: "back", label: t("nav.back") },
+    ], "editFont");
+    if (a === "editFont") await editFont(p);
+    else if (a === "addFont") await addFont(p);
+  }
+
+  async function lookMenu(p) {
     for (;;) {
-      const entry = findEntry(p.assets.entries, d.font) ?? p.assets.entries[0];
-      d.font = entry.id;
-      const a = entry.appearance;
-      print(`\n${t("s3.summary")}`);
-      print(`  ${t("s3.style")}: ${STYLES[d.style].name.en}`);
-      print(`  ${t("s3.font")}: ${entryName(entry)}`);
-      print(`     ${t("s3.size")} ${a.size}% · ${t("s3.fShadow")} ${a.shadow} · ${t("s3.fOutlineW")} ${a.outlineWidth} · ${t(`pos.${a.position}`)} · ${t("s3.words")} ${a.maxWordsPerLine}`);
-      print(`     ${colorRows.map(([k, key]) => `${t(key)} ${a.colors[k]}`).join(" · ")}`);
-      print(`  ${t("s3.frame")}: ${t(`frame.${d.frame}`)}`);
-      if (entry.locked) print(`  ${t("s3.lockedNote")}`);
-
-      const menu = [
-        { value: "style", label: t("s3.style") },
-        { value: "font", label: t("s3.font") },
-        { value: "addFont", label: t("s3.addFont") },
-        ...(entry.locked ? [] : [{ value: "editFont", label: t("s3.editFont", { name: entry.name.en }) }]),
-        { value: "frame", label: t("s3.frame") },
+      const entry = currentEntry(p);
+      const d = p.design;
+      const choice = await io.choose(t("s3.menu"), [
+        { value: "style", label: `${t("s3.style")}: ${STYLES[d.style].name.en}` },
+        { value: "font", label: `${t("s3.font")}: ${entry.name.en}` },
+        { value: "frame", label: `${t("s3.frame")}: ${t(`frame.short.${d.frame}`)}` },
         { value: "preview", label: t("s3.preview") },
-        { value: "next", label: t("s3.continue") },
-        { value: "back", label: t("nav.back") },
-      ];
-      const choice = await io.choose(t("s3.menu"), menu, "next");
-
-      if (choice === "back") return "back";
-      if (choice === "next") {
-        settings.captions = { ...settings.captions, style: d.style, font: d.font, frame: d.frame };
-        await save();
-        return "next";
-      }
+        { value: "advanced", label: t("s3.advanced"), hint: t("s3.advancedHint") },
+        { value: "back", label: t("nav.done") },
+      ], "back");
+      if (choice === "back") return saveLook(p);
       if (choice === "style") {
-        d.style = await io.choose(
-          t("s3.style"),
-          STYLE_IDS.map((id) => ({ value: id, label: `${STYLES[id].name.en} — ${STYLES[id].desc.en}` })),
-          d.style
-        );
+        d.style = await io.choose(t("s3.style"), STYLE_IDS.map((id) => ({ value: id, label: `${STYLES[id].name.en} — ${STYLES[id].desc.en}` })), d.style);
       } else if (choice === "font") {
         p.assets = await loadAssets(settings); // re-scans the folder: a font that was just added shows up
         if (!p.assets.fonts.length) print(t("s3.noFonts", { dir: p.assets.fontsDir }));
         d.font = await io.choose(t("s3.font"), p.assets.entries.map((e) => ({ value: e.id, label: entryName(e) })), d.font);
-      } else if (choice === "addFont") await addFont(p);
-      else if (choice === "editFont") await editFont(p);
-      else if (choice === "frame") {
+      } else if (choice === "frame") {
         d.frame = await io.choose(t("s3.frame"), [
           { value: "original", label: t("frame.original") },
           { value: "vertical", label: t("frame.vertical") },
         ], d.frame);
-      } else if (choice === "preview") {
-        print(t("s3.previewing"));
-        try {
-          const prev = await makePreview({
-            videoPath: p.video.path,
-            src: p.video.src,
-            cues: p.tracks[p.active].cues,
-            design: d,
-            assets: p.assets,
-            workDir: WORK_DIR,
-            outPath: path.resolve(root, settings.export.outputDir, "preview.png"),
-            lang: p.tracks[p.active].lang,
-            settings,
-            deps,
-          });
-          print(t("s3.previewSaved", { path: prev.path }));
-          printWarnings(prev.warnings);
-        } catch (e) {
-          print(t("err.generic", { msg: e.message }));
-        }
-      }
+      } else if (choice === "preview") await preview(p);
+      else await advancedLook(p);
     }
   }
 
-  // ───────────── Part 4 (export, and lip-sync) ─────────────
-  async function step4(p) {
-    header(4);
-    for (;;) {
-      const e = { ...settings.export };
-      const mode = await io.choose(t("s4.askMode"), [
-        { value: "full", label: t("s4.modeFull") },
-        { value: "clips", label: t("s4.modeClips") },
-        ...(hooks.lipSync ? [{ value: "lipsync", label: t("s4.modeLipSync") }] : []),
-        { value: "back", label: t("nav.back") },
-      ], e.mode);
-      if (mode === "back") return "back";
-      if (mode === "lipsync") {
-        await hooks.lipSync({ jobId: p.video.jobId });
-        continue;
-      }
-
-      const design = { ...p.design };
-      let clipsCount = e.clipsCount;
-      let clipMin = e.clipMin;
-      let clipMax = e.clipMax;
-      if (mode === "clips") {
-        clipsCount = parsePositiveInt(await io.ask(t("s4.askCount"), String(e.clipsCount)), e.clipsCount);
-        clipMin = parsePositiveInt(await io.ask(t("s4.askMin"), String(e.clipMin)), e.clipMin);
-        clipMax = parsePositiveInt(await io.ask(t("s4.askMax"), String(e.clipMax)), e.clipMax);
-        if (design.frame === "original" && (await io.confirm(t("s4.askVerticalForClips"), true))) design.frame = "vertical";
-      }
-
-      const outDir = path.resolve(root, cleanPath(await io.ask(t("s4.askOut"), e.outputDir)) || e.outputDir);
-      const defaultBase = mode === "full" ? `${p.video.base}_captioned` : p.video.base;
-      const baseName = (await io.ask(t("s4.askName"), defaultBase)) || defaultBase;
-      const quality = await io.choose(t("s4.askQuality"), [
-        { value: "high", label: t("quality.high") },
-        { value: "fast", label: t("quality.fast") },
-      ], e.quality);
-      const saveSrt = await io.confirm(t("s4.askSrt"), e.saveSrt);
-      if (!(await io.confirm(t("s4.confirm", { out: outDir }), true))) continue;
-
-      const track = p.tracks[p.active];
-      let clips = [];
+  // ───────────── Making the video ─────────────
+  /** @param {"full"|"clips"} mode @returns {Promise<boolean>} true when the videos were made */
+  async function make(p, mode, clipsCount = settings.export.clipsCount) {
+    const e = settings.export;
+    const design = { ...p.design };
+    if (mode === "clips" && e.clipsVertical) design.frame = "vertical";
+    await saveLook(p);
+    const outDir = path.resolve(root, e.outputDir);
+    const baseName = mode === "full" ? `${p.video.base}_captioned` : p.video.base; // a taken name gets a number (pipeline.js): nothing is written over
+    const track = p.tracks[p.active];
+    let clips = [];
+    try {
       if (mode === "clips") {
         const client = await getClient();
         if (!client) {
           print(t("s4.noClient"));
-          continue;
+          return false;
         }
         print(t("s4.selecting"));
         const sel = await selectClips({
           cues: track.cues,
           videoDuration: p.video.src.duration,
-          clipsCount, minDuration: clipMin, maxDuration: clipMax,
+          clipsCount, minDuration: e.clipMin, maxDuration: e.clipMax,
           client,
           retries: settings.llmMaxRetries,
           delayMs: retryDelay,
@@ -629,64 +605,82 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
         clips = sel.clips;
         clips.forEach((c, i) => print(`  ${i + 1}. ${c.title}  [${formatClock(c.start_time)} → ${formatClock(c.end_time)}]`));
       }
+      const { results, warnings } = await timedOp("clock.export", () => exportVideos({
+        videoPath: p.video.path,
+        src: p.video.src,
+        cues: track.cues,
+        lang: track.lang,
+        design,
+        assets: p.assets,
+        workDir: WORK_DIR,
+        outDir,
+        baseName,
+        mode,
+        clips,
+        quality: e.quality,
+        saveSrt: e.saveSrt,
+        settings,
+        deps,
+        onItem: (i, n) => print(t("s4.rendering", { i, n })),
+        onProgress: (done, total) => io.progress && io.progress(`${Math.min(100, Math.round((done / total) * 100))}%`),
+      }));
+      if (io.progressEnd) io.progressEnd();
+      printWarnings(warnings);
+      print(`\n${t("s4.done", { count: results.length })}`);
+      results.forEach((r) => {
+        print(`  ${r.path}`);
+        if (r.srtPath) print(`  ${r.srtPath}`);
+      });
+      // v1.0.0: the simple report at the end of the operation (what was made, how long)
+      stepReport({ title: "video editing (step 4)", files: results.flatMap((r) => [r.path, r.srtPath].filter(Boolean)), facts: [`${results.length} video(s) written to ${outDir}.`] }).forEach((l) => print(l));
+      print(`✔ ${exportDone({ count: results.length, dir: outDir }).text}`); // v1.2.3: the last line of the operation
+      return true;
+    } catch (err) {
+      if (io.progressEnd) io.progressEnd();
+      print(t("err.generic", { msg: err.message }));
+      print(t("err.ffmpegHint"));
+      return false;
+    }
+  }
 
-      try {
-        const { results, warnings } = await timedOp("clock.export", () => exportVideos({
-          videoPath: p.video.path,
-          src: p.video.src,
-          cues: track.cues,
-          lang: track.lang,
-          design,
-          assets: p.assets,
-          workDir: WORK_DIR,
-          outDir,
-          baseName,
-          mode,
-          clips,
-          quality,
-          saveSrt,
-          settings,
-          deps,
-          onItem: (i, n) => print(t("s4.rendering", { i, n })),
-          onProgress: (done, total) => io.progress && io.progress(`${Math.min(100, Math.round((done / total) * 100))}%`),
-        }));
-        if (io.progressEnd) io.progressEnd();
-        printWarnings(warnings);
-        print(`\n${t("s4.done", { count: results.length })}`);
-        results.forEach((r) => {
-          print(`  ${r.path}`);
-          if (r.srtPath) print(`  ${r.srtPath}`);
-        });
-        // v1.0.0: the simple report at the end of the operation (what was made, how long)
-        stepReport({ title: "video editing (step 4)", files: results.flatMap((r) => [r.path, r.srtPath].filter(Boolean)), facts: [`${results.length} video(s) written to ${outDir}.`] }).forEach((l) => print(l));
-        print(`✔ ${exportDone({ count: results.length, dir: outDir }).text}`); // v1.2.3: the last line of the operation
-        settings.export = { ...settings.export, mode, outputDir: path.resolve(root, e.outputDir) === outDir ? e.outputDir : outDir, quality, saveSrt, clipsCount, clipMin, clipMax };
-        await save();
-      } catch (err) {
-        if (io.progressEnd) io.progressEnd();
-        print(t("err.generic", { msg: err.message }));
-        print(t("err.ffmpegHint"));
-        continue;
+  // v1.7.0: ONE screen after the video — what will be made, "start", and the few things that can be changed first.
+  async function readyScreen(p) {
+    header(2);
+    p.design = p.design ?? { ...settings.captions };
+    p.assets = await loadAssets(settings);
+    [...p.assets.themeWarnings, ...p.assets.fontWarnings].forEach((w) => print(t("warn.line", { msg: w })));
+    for (;;) {
+      const entry = currentEntry(p);
+      print(`\n  ${t("go.text", { track: languageLabel(p.tracks[p.active].lang), count: p.tracks[p.active].cues.length })}${p.active === "translation" ? t("go.translated") : p.ownText ? t("go.own") : ""}`);
+      print(`  ${t("go.look", { style: STYLES[p.design.style].name.en, font: entry.name.en, frame: t(`frame.short.${p.design.frame}`) })}`);
+      print(`  ${t("go.folder", { dir: path.resolve(root, settings.export.outputDir) })}`);
+      const choice = await io.choose(t("go.menu"), [
+        { value: "start", label: t("go.start") },
+        { value: "preview", label: t("go.preview") },
+        { value: "text", label: t("go.editText"), hint: t("go.editTextHint") },
+        { value: "look", label: t("go.editLook"), hint: t("go.editLookHint") },
+        { value: "clips", label: t("go.clips"), hint: t("go.clipsHint") },
+        { value: "back", label: t("go.back") },
+      ], "start");
+      if (choice === "back") return "back";
+      if (choice === "start" && (await make(p, "full"))) return "done";
+      if (choice === "preview") await preview(p);
+      else if (choice === "text") await textMenu(p);
+      else if (choice === "look") await lookMenu(p);
+      else if (choice === "clips") {
+        const count = parsePositiveInt(await io.ask(t("s4.askCount"), String(settings.export.clipsCount)), settings.export.clipsCount);
+        settings.export.clipsCount = count;
+        if (await make(p, "clips", count)) return "done";
       }
-
-      const next = await io.choose(t("s4.after"), [
-        { value: "again", label: t("s4.again") },
-        { value: "finish", label: t("s4.finish") },
-      ], "finish");
-      if (next === "finish") return "next";
     }
   }
 
   // ───────────── A new captioning project ─────────────
   async function newProject(preset) {
     const p = { presetVideo: preset };
-    const steps = [null, step1, step2, step3, step4];
-    let n = 1;
-    while (n >= 1 && n <= TOTAL_STEPS) {
-      const r = await steps[n](p);
-      if (r === "cancel") return;
-      n += r === "back" ? -1 : 1;
-      if (n < 1) n = 1;
+    for (;;) {
+      if ((await chooseVideo(p)) === "cancel") return;
+      if ((await readyScreen(p)) === "done") return;
     }
   }
 
@@ -704,6 +698,10 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
         { value: "wlang", label: t("set.whisperLang", { v: settings.whisper.language }) },
         { value: "fonts", label: t("set.fontsDir", { v: settings.fontsDir || t("set.default") }) },
         { value: "out", label: t("set.outDir", { v: settings.export.outputDir }) },
+        { value: "quality", label: t("set.quality", { v: t(`quality.${settings.export.quality}`) }) },
+        { value: "srt", label: t("set.srt", { v: t(settings.export.saveSrt ? "set.on" : "set.off") }) },
+        { value: "clipFrame", label: t("set.clipFrame", { v: t(settings.export.clipsVertical ? "frame.short.vertical" : "frame.short.original") }) },
+        { value: "clipLength", label: t("set.clipLength", { min: settings.export.clipMin, max: settings.export.clipMax }) },
         { value: "back", label: t("nav.back") },
       ], "back");
       if (a === "back") return;
@@ -729,6 +727,15 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
         );
       } else if (a === "fonts") {
         settings.fontsDir = cleanPath(await io.ask(t("set.askFonts"), settings.fontsDir));
+      } else if (a === "quality") {
+        settings.export.quality = await io.choose(t("set.pickQuality"), [{ value: "high", label: t("quality.high") }, { value: "fast", label: t("quality.fast") }], settings.export.quality);
+      } else if (a === "srt") {
+        settings.export.saveSrt = !settings.export.saveSrt; // two values: choosing the line switches them
+      } else if (a === "clipFrame") {
+        settings.export.clipsVertical = !settings.export.clipsVertical;
+      } else if (a === "clipLength") {
+        settings.export.clipMin = parsePositiveInt(await io.ask(t("s4.askMin"), String(settings.export.clipMin)), settings.export.clipMin);
+        settings.export.clipMax = Math.max(settings.export.clipMin, parsePositiveInt(await io.ask(t("s4.askMax"), String(settings.export.clipMax)), settings.export.clipMax));
       } else if (a === "out") {
         settings.export.outputDir = cleanPath(await io.ask(t("set.askOut"), settings.export.outputDir)) || settings.export.outputDir; // relative paths start at the tool's folder
       }
@@ -754,7 +761,7 @@ export async function runWizard({ io, settingsStore, deps, presetVideo, hooks = 
   if (presetVideo) await newProject(presetVideo);
   for (;;) {
     const a = await io.choose(t("menu.title"), [
-      // v1.0.0: lip-sync is an entry of its own, FIRST (it used to be hidden at the end of part 4, after the three captions parts, and was not found).
+      // lip-sync is an entry of its own, FIRST: it is done before the captions.
       ...(hooks.lipSync ? [{ value: "lipsync", label: t("menu.lipsync") }] : []),
       { value: "start", label: t("menu.start") },
       { value: "settings", label: t("menu.settings") },
